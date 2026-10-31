@@ -35,11 +35,10 @@
    - Do not deploy from an unreviewed branch.
 
 5. **Base44 — deployment gate**
-   - Do not run `base44 deploy` until the target app is explicitly confirmed.
-   - The repository currently hardcodes Base44 App ID `6ae5cbb4b622045a0030a6b8` and `urban-auto-clip-flow.base44.app`.
-   - The separately inspected Voom Studio AI app has App ID `6ae5de7da764c8825610ef62` and URL `voom-studio-ai.base44.app`.
-   - These identifiers do not match. Treat this as a blocking target-environment mismatch; do not change IDs or deploy until the owner confirms whether this repository should remain attached to Urban Auto Clip Flow or be migrated to Voom Studio AI.
-   - Use Base44 CLI only after target confirmation and a reviewed export/backup. Keep app IDs and credentials in ignored local config or secure environment variables, never in source files.
+   - Confirmed target: **Voom Studio AI** (`voom-studio-ai.base44.app`, App ID `6ae5de7da764c8825610ef62`).
+   - This PR aligns the repository's Base44 app ID and API URL with that target; it does not prove that the Base44 app has been exported, linked, or deployed.
+   - Before any deployment, export/backup the existing Base44 app and inspect entities, functions, auth, connectors, and data compatibility.
+   - Keep access tokens and OAuth/API credentials in secure environment variables or Base44 secrets; never commit them.
 
 ## CI added by this PR
 
@@ -53,7 +52,7 @@ This is a validation pipeline, not a deployment pipeline. It does not call Base4
 
 ## Current known blockers / follow-up gates
 
-- Confirm the intended Base44 target app (the two App IDs above differ).
+- Verify the Voom Studio AI app export/backup and resource compatibility before any deployment.
 - Inspect whether the existing Base44 app can be exported/linked through the CLI on the current plan.
 - Add a deployment workflow only after target app identity, credentials, preview/staging behavior, and rollback procedure are verified.
 - The repository currently has no existing `.github/workflows` workflow; the new CI is the first automated validation gate.
