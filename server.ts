@@ -14,6 +14,18 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Fail closed: the application has no verified user authentication or tenant boundary yet.
+// Keep every data, AI, publishing, and OAuth endpoint unavailable until those controls
+// are implemented and reviewed. This guard intentionally runs before JSON body parsing.
+app.use(["/api", "/entities", "/oauth", "/auth"], (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(503).json({
+    error: "api_temporarily_disabled",
+    message:
+      "The API is disabled until authenticated user identity, tenant isolation, and authorization are implemented and reviewed.",
+  });
+});
+
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
