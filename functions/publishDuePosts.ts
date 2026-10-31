@@ -156,8 +156,19 @@ export async function dispatchPlatformVideoPost(params: {
   api_endpoint: string;
   connector_mode: "oauth_api" | "chrome_fleet" | "disconnected";
 }> {
-  const { platform, videoUrl, caption, productName, oauthTokens, channelsState } = params;
+  const { platform } = params;
   const apiEndpoint = PLATFORM_API_ENDPOINTS[platform];
+
+  // Fail closed: do not send content to a social platform until a reviewed approval workflow exists.
+  return {
+    status: "needs_connection",
+    error:
+      "Social publishing is disabled. Enable it only after authenticated user identity, explicit per-post approval, and verified platform callbacks are implemented.",
+    api_endpoint: apiEndpoint,
+    connector_mode: "disconnected",
+  };
+
+  const { videoUrl, caption, productName, oauthTokens, channelsState } = params;
   const token = oauthTokens[platform]?.trim();
 
   // Validate video URL before calling external API
