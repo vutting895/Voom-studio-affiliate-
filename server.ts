@@ -392,7 +392,7 @@ let channelsState: Array<{
   account_handle: string;
   platform: "tiktok" | "youtube" | "instagram" | "facebook";
   proxy_region: string;
-  status: "connected" | "needs_connection";
+  status: "needs_connection" | "needs_connection";
   daily_limit: number;
   posts_today: number;
   avatar_url: string;
@@ -405,9 +405,9 @@ let channelsState: Array<{
     account_handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
     platform: "tiktok",
     proxy_region: "TH-BKK Residential #104",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 12,
-    posts_today: 8,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -418,9 +418,9 @@ let channelsState: Array<{
     account_handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
     platform: "youtube",
     proxy_region: "TH-BKK Residential #209",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 10,
-    posts_today: 5,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "google_sso",
@@ -431,9 +431,9 @@ let channelsState: Array<{
     account_handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
     platform: "instagram",
     proxy_region: "TH-CNX Residential #312",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 10,
-    posts_today: 4,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -444,9 +444,9 @@ let channelsState: Array<{
     account_handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
     platform: "facebook",
     proxy_region: "TH-NON Residential #418",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 12,
-    posts_today: 6,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -1422,8 +1422,8 @@ let publishDuePostsWorkflowState = {
   interval_seconds: 180,
   last_run_at: new Date().toISOString(),
   next_run_at: new Date(Date.now() + 180 * 1000).toISOString(),
-  total_runs: 6,
-  total_posted: 12,
+  total_runs: 0,
+  total_posted: 0,
   recent_runs: [
     {
       run_id: "wf_run_9021a",
@@ -2121,9 +2121,9 @@ interface AutoPilotStageLog {
 let autoPilotState = {
   enabled: false,
   interval_seconds: 180,
-  total_cycles_completed: 14,
-  total_videos_rendered: 38,
-  total_posts_published: 64,
+  total_cycles_completed: 0,
+  total_videos_rendered: 0,
+  total_posts_published: 0,
   last_run_at: new Date().toISOString(),
   recent_logs: [
     {
