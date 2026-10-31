@@ -1417,7 +1417,7 @@ let publishDuePostsWorkflowState = {
   workflow_name: "publishDuePostsScheduledWorkflow",
   target_function: "publishDuePosts",
   target_entity: "ScheduledPost",
-  enabled: true,
+  enabled: false,
   cron_expression: "*/3 * * * *",
   interval_seconds: 180,
   last_run_at: new Date().toISOString(),
@@ -1565,43 +1565,14 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 });
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
-app.post("/api/workflows/publishDuePosts", async (req, res) => {
-  const {
-    enabled,
-    interval_seconds,
-    cron_expression,
-    run_now,
-    force_all_queued,
-  } = req.body || {};
-
-  if (typeof enabled === "boolean") {
-    publishDuePostsWorkflowState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 15) {
-    publishDuePostsWorkflowState.interval_seconds = interval_seconds;
-    const mins = Math.max(1, Math.round(interval_seconds / 60));
-    publishDuePostsWorkflowState.cron_expression =
-      cron_expression || `*/${mins} * * * *`;
-    publishDuePostsWorkflowState.next_run_at = new Date(
-      Date.now() + interval_seconds * 1000
-    ).toISOString();
-  } else if (typeof cron_expression === "string" && cron_expression.trim()) {
-    publishDuePostsWorkflowState.cron_expression = cron_expression.trim();
-  }
-
+// Fail closed until the endpoint is protected by authenticated identity and explicit approval.
+app.post("/api/workflows/publishDuePosts", (_req, res) => {
+  publishDuePostsWorkflowState.enabled = false;
   restartPublishDuePostsWorkflowTimer();
-
-  let lastExecution: PublishDuePostsExecution | undefined;
-  if (run_now) {
-    lastExecution = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
-    });
-  }
-
-  res.json({
+  res.status(503).json({
+    error:
+      "Scheduled publishing is disabled until authenticated user identity, tenant authorization, and explicit approval controls are implemented.",
     workflow: publishDuePostsWorkflowState,
-    last_execution: lastExecution,
   });
 });
 
@@ -2148,7 +2119,7 @@ interface AutoPilotStageLog {
 }
 
 let autoPilotState = {
-  enabled: true,
+  enabled: false,
   interval_seconds: 180,
   total_cycles_completed: 14,
   total_videos_rendered: 38,
@@ -2225,289 +2196,20 @@ app.get("/api/functions/autoPilotStatus", (_req, res) => {
 });
 
 app.post("/api/functions/autoPilotToggle", (req, res) => {
-  const { enabled, interval_seconds } = req.body || {};
-  if (typeof enabled === "boolean") {
-    autoPilotState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 30) {
-    autoPilotState.interval_seconds = interval_seconds;
-  }
-  res.json(autoPilotState);
+  autoPilotState.enabled = false;
+  res.status(503).json({
+    error:
+      "AutoPilot is disabled until authenticated user identity, tenant authorization, and explicit per-action approval are implemented.",
+    auto_pilot: autoPilotState,
+  });
 });
 
 // End-to-End Automated Pipeline Execution (Import -> Analyze -> Render -> Auto-Post)
-app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
-  const {
-    product_link,
-    marketplace,
-    product_name_hint,
-    channels = ["tiktok", "youtube", "instagram", "facebook"],
-    publish_immediately = true,
-  } = req.body || {};
-
-  const now = new Date().toISOString();
-  const sampleItem =
-    trendingCatalog[autoPilotState.total_cycles_completed % trendingCatalog.length];
-
-  const targetLink = product_link?.trim() || sampleItem.product_link;
-  const targetMarketplace = marketplace || sampleItem.marketplace;
-  const targetHint = product_name_hint?.trim() || sampleItem.product_name;
-  const targetBrand = sampleItem.brand;
-  const targetPrice = sampleItem.price;
-
-  // Stage 1: Import
-  const importLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "import",
-    title: `1. Import สินค้าจาก ${targetMarketplace.toUpperCase()}`,
-    detail: `ดึงข้อมูลลิงก์ ${targetLink.slice(0, 58)}...`,
-    status: "completed",
-  };
-
-  // Stage 2: Gemini 3.8 Flash Script & Voiceover Synthesis
-  let synthesized: Partial<VideoProject> = {};
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const prompt = `คุณคือ AI Sales Agent ของระบบปักตะกร้าอัตโนมัติ (Affiliate Video Studio)
-สร้างข้อมูลสคริปต์วิดีโอสั้นและบทพากย์ไทยสำหรับสินค้า:
-- ลิงก์: ${targetLink}
-- ชื่อสินค้า: ${targetHint}
-- แพลตฟอร์ม: ${targetMarketplace}
-ตอบกลับเป็น JSON ตามโครงสร้างที่กำหนด`;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              product_name: { type: Type.STRING },
-              brand: { type: Type.STRING },
-              price: { type: Type.STRING },
-              key_benefits: { type: Type.ARRAY, items: { type: Type.STRING } },
-              hook: { type: Type.STRING },
-              voiceover_text: { type: Type.STRING },
-              video_prompt: { type: Type.STRING },
-              script_scenes: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    scene_number: { type: Type.INTEGER },
-                    duration_seconds: { type: Type.INTEGER },
-                    visual_description: { type: Type.STRING },
-                    voiceover_line: { type: Type.STRING },
-                    on_screen_text: { type: Type.STRING },
-                  },
-                },
-              },
-              caption_tiktok: { type: Type.STRING },
-              caption_youtube: { type: Type.STRING },
-              caption_instagram: { type: Type.STRING },
-              caption_facebook: { type: Type.STRING },
-              hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-          },
-        },
-      });
-      synthesized = JSON.parse((response.text ?? "{}").trim());
-    } catch {
-      // Fallback handled below
-    }
-  }
-
-  if (!synthesized.product_name) {
-    synthesized = {
-      product_name: targetHint,
-      brand: targetBrand,
-      price: targetPrice,
-      key_benefits: [
-        "คัดสรรจากสินค้าขายดี ยอดรีวิว 4.9 ดาวบน Marketplace",
-        "คุ้มค่าเกินราคา ใช้งานง่าย ตอบโจทย์ชีวิตประจำวัน",
-        "จัดส่งไวในไทย พร้อมโปรโมชั่นลดพิเศษในตะกร้า",
-      ],
-      hook: `ใครกำลังเล็ง ${targetHint.slice(0, 28)}... หยุดดูคลิปนี้ก่อนตัดสินใจซื้อ!`,
-      voiceover_text: `บอกเลยว่าตัวนี้คุ้มมาก! ${targetHint} ดีไซน์สวย วัสดุเกรดพรีเมียม ใช้งานจริงแล้วประทับใจสุดๆ ตอนนี้มีโปรโมชั่นลดราคาพิเศษ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!`,
-      video_prompt:
-        "9:16 vertical commercial lifestyle video of Thai creator demonstrating trending affiliate product in modern bright room, crisp lighting.",
-      script_scenes: [
-        {
-          scene_number: 1,
-          duration_seconds: 3,
-          visual_description: "ครีเอเตอร์โชว์สินค้าหน้ากล้องพร้อมรอยยิ้ม ดึงสายตา 3 วินาทีแรก",
-          voiceover_line: `หยุดดูคลิปนี้ก่อน! นี่คือไอเท็มขายดีที่คนตามหาเยอะมาก`,
-          on_screen_text: "ไอเท็มฮิตขายดีประจำสัปดาห์!",
-        },
-        {
-          scene_number: 2,
-          duration_seconds: 5,
-          visual_description: "สาธิตการใช้งานจริงและซูมรายละเอียดวัสดุคุณภาพสูง",
-          voiceover_line: "ใช้งานง่าย ประหยัดเวลา คุณภาพเกินราคาไปไกลมาก",
-          on_screen_text: "วัสดุพรีเมียม คุ้มราคาสุดๆ",
-        },
-        {
-          scene_number: 3,
-          duration_seconds: 4,
-          visual_description: "ชี้ที่ปุ่มตะกร้าเหลืองด้านล่างซ้ายของจอ",
-          voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ กดรับโค้ดส่งฟรีได้เลยตอนนี้!",
-          on_screen_text: `กดตะกร้าเหลือง ${targetPrice} ส่งฟรี`,
-        },
-      ],
-      caption_tiktok: `ป้ายยาของดี ${targetHint} ใช้ดีจริงไม่จกตา พิกัดในตะกร้าเหลืองซ้ายมือเลย! #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`,
-      caption_youtube: `รีวิว ${targetHint} คุ้มไหม? #Shorts #ปักตะกร้า`,
-      caption_instagram: `ไอเท็มเด็ดต้องมีติดบ้าน ${targetHint} พิกัดหน้าโปรไฟล์`,
-      caption_facebook: `บอกต่อโปรเด็ด ${targetHint} สั่งซื้อได้ในคอมเมนต์`,
-      hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#ของดีบอกต่อ"],
-    };
-  }
-
-  const analyzeLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "analyze",
-    title: "2. Gemini 3.8 Flash สร้างบทพากย์ไทย & สคริปต์",
-    detail: `สร้างบทพากย์สำหรับ "${synthesized.product_name}" สำเร็จ`,
-    status: "completed",
-  };
-
-  // Stage 3: Render Video (nano-banana-pro + Veo 3.1)
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const renderedVideoUrl =
-    sampleVideos[autoPilotState.total_videos_rendered % sampleVideos.length];
-
-  const newProject: VideoProject = {
-    id: `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: targetLink,
-    marketplace: targetMarketplace,
-    product_name: synthesized.product_name,
-    brand: synthesized.brand || targetBrand,
-    price: synthesized.price || targetPrice,
-    key_benefits: synthesized.key_benefits,
-    target_audience: sampleItem.target_audience,
-    tone: sampleItem.tone,
-    hook: synthesized.hook,
-    voiceover_text: synthesized.voiceover_text,
-    video_prompt: synthesized.video_prompt,
-    script_scenes: synthesized.script_scenes,
-    caption_tiktok: synthesized.caption_tiktok,
-    caption_youtube: synthesized.caption_youtube,
-    caption_instagram: synthesized.caption_instagram,
-    caption_facebook: synthesized.caption_facebook,
-    hashtags: synthesized.hashtags,
-    video_url: renderedVideoUrl,
-    channels,
-    auto_post: true,
-    status: "ready",
-    created_date: now,
-    updated_date: now,
-    created_by_id: "usr_01",
-  };
-
-  videoProjects.unshift(newProject);
-
-  const renderLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "render",
-    title: "3. nano-banana-pro + Veo 3.1 เรนเดอร์วิดีโอเสร็จสมบูรณ์",
-    detail: `สร้างวิดีโอ 9:16 พร้อมเสียงพากย์ไทยตรงปาก (${newProject.id})`,
-    status: "completed",
-  };
-
-  // Stage 4: Auto-Publish or Queue across all selected channels & active Fleet accounts
-  const createdPosts: ScheduledPost[] = [];
-  const slots = ["08:00", "12:00", "20:30", "23:00"];
-
-  (channels as ("tiktok" | "youtube" | "instagram" | "facebook")[]).forEach((plat, idx) => {
-    const postRecord: ScheduledPost = {
-      id: `sp_${Math.random().toString(36).substring(2, 9)}`,
-      project_id: newProject.id,
-      product_name: newProject.product_name,
-      platform: plat,
-      caption:
-        plat === "youtube"
-          ? newProject.caption_youtube
-          : plat === "instagram"
-          ? newProject.caption_instagram
-          : plat === "facebook"
-          ? newProject.caption_facebook
-          : newProject.caption_tiktok,
-      video_url: newProject.video_url,
-      scheduled_at: slots[(scheduledPosts.length + idx) % slots.length],
-      status: publish_immediately ? "posted" : "queued",
-      published_url: publish_immediately
-        ? `https://www.${plat}.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`
-        : undefined,
-      created_date: now,
-      updated_date: now,
-      created_by_id: "usr_01",
-    };
-    scheduledPosts.unshift(postRecord);
-    createdPosts.push(postRecord);
-  });
-
-  // Also publish any existing 'queued' posts if publish_immediately is true
-  if (publish_immediately) {
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "queued"
-        ? {
-            ...sp,
-            status: "posted",
-            published_url:
-              sp.published_url ||
-              `https://www.${sp.platform}.com/@ai_sales_agent/video/${Math.floor(
-                7400000000000 + Math.random() * 9999999999
-              )}`,
-            updated_date: now,
-          }
-        : sp
-    );
-  }
-
-  // Increment Fleet account daily post counters
-  channelsState = channelsState.map((ch, i) =>
-    ch.status === "connected" && i === 0
-      ? { ...ch, posts_today: Math.min(ch.daily_limit, ch.posts_today + 1) }
-      : ch
-  );
-
-  const publishLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "publish",
-    title: publish_immediately
-      ? `4. โพสต์คลิปและปักตะกร้าอัตโนมัติลง ${channels.join(", ").toUpperCase()}`
-      : `4. จัดคิวโพสต์อัตโนมัติลง Smart Schedule`,
-    detail: `เผยแพร่ผ่าน Chrome Server Fleet สำเร็จ (${createdPosts.length} ช่องทาง)`,
-    status: "completed",
-  };
-
-  autoPilotState.total_cycles_completed += 1;
-  autoPilotState.total_videos_rendered += 1;
-  autoPilotState.total_posts_published += createdPosts.length;
-  autoPilotState.last_run_at = now;
-  autoPilotState.recent_logs = [
-    publishLog,
-    renderLog,
-    analyzeLog,
-    importLog,
-    ...autoPilotState.recent_logs,
-  ].slice(0, 16);
-
-  res.json({
-    project: newProject,
-    posts: createdPosts,
+app.post("/api/functions/runAutoPilotCycle", (_req, res) => {
+  autoPilotState.enabled = false;
+  res.status(503).json({
+    error:
+      "AutoPilot execution is disabled until authenticated user identity, tenant authorization, explicit per-action approval, and real render/publish verification are implemented.",
     auto_pilot: autoPilotState,
   });
 });
