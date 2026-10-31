@@ -1420,40 +1420,11 @@ let publishDuePostsWorkflowState = {
   enabled: false,
   cron_expression: "*/3 * * * *",
   interval_seconds: 180,
-  last_run_at: new Date().toISOString(),
-  next_run_at: new Date(Date.now() + 180 * 1000).toISOString(),
+  last_run_at: "",
+  next_run_at: "",
   total_runs: 0,
   total_posted: 0,
-  recent_runs: [
-    {
-      run_id: "wf_run_9021a",
-      function_name: "publishDuePosts" as const,
-      triggered_by: "scheduled_workflow" as const,
-      executed_at: new Date(Date.now() - 180 * 1000).toISOString(),
-      current_th_time: "15:10",
-      checked_queued_count: 2,
-      due_count: 2,
-      posted_count: 2,
-      needs_connection_count: 0,
-      failed_count: 0,
-      posts: [],
-      dispatch_logs: [
-        {
-          post_id: "sp_101",
-          product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-          platform: "tiktok" as const,
-          scheduled_at: "08:00",
-          previous_status: "queued" as const,
-          new_status: "posted" as const,
-          api_endpoint: "POST https://open.tiktokapis.com/v2/post/publish/video/init/",
-          connector_mode: "chrome_fleet" as const,
-          published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-          duration_ms: 48,
-          timestamp: new Date(Date.now() - 180 * 1000).toISOString(),
-        },
-      ],
-    },
-  ] as PublishDuePostsExecution[],
+  recent_runs: [],
 };
 
 async function executePublishDuePosts(options?: {
@@ -2124,41 +2095,8 @@ let autoPilotState = {
   total_cycles_completed: 0,
   total_videos_rendered: 0,
   total_posts_published: 0,
-  last_run_at: new Date().toISOString(),
-  recent_logs: [
-    {
-      id: "log_init_1",
-      timestamp: "2026-10-31T05:30:00Z",
-      stage: "import" as const,
-      title: "ดึงสินค้าขายดีจาก Shopee Affiliate",
-      detail: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ (฿1,990)",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_2",
-      timestamp: "2026-10-31T05:30:04Z",
-      stage: "analyze" as const,
-      title: "Gemini 3.8 Flash สร้างสคริปต์ & บทพากย์ไทย",
-      detail: "สร้าง Hook 3 วินาทีแรก + แบ่ง 3 ซีนตัดต่อ + แคปชั่น 4 แพลตฟอร์ม",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_3",
-      timestamp: "2026-10-31T05:30:09Z",
-      stage: "render" as const,
-      title: "nano-banana-pro + Veo 3.1 สร้างวิดีโอปากตรงเสียง",
-      detail: "เรนเดอร์คลิปแนวตั้ง 9:16 ความคมชัดสูงพร้อมซับไตเติลภาษาไทย",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_4",
-      timestamp: "2026-10-31T05:30:12Z",
-      stage: "publish" as const,
-      title: "Auto-Post ปักตะกร้าลง TikTok & YouTube Shorts",
-      detail: "เผยแพร่ผ่าน Acc_Alpha_01 (TH-BKK Residential #104) สำเร็จ",
-      status: "completed" as const,
-    },
-  ] as AutoPilotStageLog[],
+  last_run_at: "",
+  recent_logs: [],
 };
 
 const trendingCatalog = [
