@@ -1,0 +1,6 @@
+{
+  "name": "TikTok Empire Automator",
+  "description": "A dashboard for automating TikTok affiliate marketing pipelines, including AI-driven video creation, product importing, and multi-account management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
