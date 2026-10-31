@@ -11,7 +11,7 @@ import {
 } from "../types";
 
 /**
- * Base44-compatible API client configured for Urban Auto Clip Flow (6ae5cbb4b622045a0030a6b8)
+ * Base44-compatible API client configured for Voom Studio AI (6ae5de7da764c8825610ef62)
  * Routes requests through our server-side endpoints (/api/entities/* and /api/functions/*)
  * which synchronize with @base44/sdk and server-side Gemini 3.8 Flash.
  */
@@ -31,8 +31,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const base44Api = {
-  appId: "6ae5cbb4b622045a0030a6b8",
-  baseUrl: "https://urban-auto-clip-flow.base44.app/api",
+  appId: "6ae5de7da764c8825610ef62",
+  baseUrl: "https://voom-studio-ai.base44.app/api",
 
   entities: {
     VideoProject: {

@@ -14,11 +14,23 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Fail closed: the application has no verified user authentication or tenant boundary yet.
+// Keep every data, AI, publishing, and OAuth endpoint unavailable until those controls
+// are implemented and reviewed. This guard intentionally runs before JSON body parsing.
+app.use(["/api", "/entities", "/oauth", "/auth"], (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(503).json({
+    error: "api_temporarily_disabled",
+    message:
+      "The API is disabled until authenticated user identity, tenant isolation, and authorization are implemented and reviewed.",
+  });
+});
+
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Base44 SDK Client Initialization
-const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5cbb4b622045a0030a6b8";
+const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5de7da764c8825610ef62";
 const BASE44_ACCESS_TOKEN = process.env.BASE44_ACCESS_TOKEN || "";
 
 const base44 = createClient({
@@ -170,7 +182,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
     channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
@@ -219,7 +231,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
     channels: ["tiktok", "facebook"],
-    auto_post: true,
+    auto_post: false,
     status: "script_ready",
     created_date: "2026-10-30T14:20:00Z",
     updated_date: "2026-10-30T14:21:10Z",
@@ -268,7 +280,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
     channels: ["tiktok", "youtube"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-31T01:05:00Z",
     updated_date: "2026-10-31T01:09:45Z",
@@ -286,8 +298,7 @@ let scheduledPosts: ScheduledPost[] = [
       "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok",
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
     scheduled_at: "08:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
+    status: "queued",
     created_date: "2026-10-30T08:20:00Z",
     updated_date: "2026-10-30T08:00:05Z",
     created_by_id: "usr_01",
@@ -300,8 +311,7 @@ let scheduledPosts: ScheduledPost[] = [
     caption: "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #นายหน้าTikTok",
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
     scheduled_at: "12:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431188329104",
+    status: "queued",
     created_date: "2026-10-31T01:12:00Z",
     updated_date: "2026-10-31T05:00:00Z",
     created_by_id: "usr_01",
@@ -392,7 +402,7 @@ let channelsState: Array<{
   account_handle: string;
   platform: "tiktok" | "youtube" | "instagram" | "facebook";
   proxy_region: string;
-  status: "connected" | "needs_connection";
+  status: "needs_connection" | "needs_connection";
   daily_limit: number;
   posts_today: number;
   avatar_url: string;
@@ -405,9 +415,9 @@ let channelsState: Array<{
     account_handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
     platform: "tiktok",
     proxy_region: "TH-BKK Residential #104",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 12,
-    posts_today: 8,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -418,9 +428,9 @@ let channelsState: Array<{
     account_handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
     platform: "youtube",
     proxy_region: "TH-BKK Residential #209",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 10,
-    posts_today: 5,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "google_sso",
@@ -431,9 +441,9 @@ let channelsState: Array<{
     account_handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
     platform: "instagram",
     proxy_region: "TH-CNX Residential #312",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 10,
-    posts_today: 4,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -444,9 +454,9 @@ let channelsState: Array<{
     account_handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
     platform: "facebook",
     proxy_region: "TH-NON Residential #418",
-    status: "connected",
+    status: "needs_connection",
     daily_limit: 12,
-    posts_today: 6,
+    posts_today: 0,
     avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
     logged_in_email: "suwapat787@gmail.com",
     auth_method: "oauth_popup",
@@ -945,207 +955,17 @@ const platformOAuthTokens: Record<string, string> = {
 
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
-  post: { caption?: string; video_url?: string; product_name?: string }
+  _post: { caption?: string; video_url?: string; product_name?: string }
 ): Promise<{
   status: "posted" | "needs_connection" | "failed";
   published_url?: string;
   error?: string;
 }> {
-  const token = platformOAuthTokens[platform];
-  const videoUrl =
-    post.video_url ||
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4";
-  const caption = post.caption || post.product_name || "Affiliate Short Video";
-
-  // 1. If a real OAuth token is configured for this connector, call the official Platform API
-  if (token) {
-    try {
-      if (platform === "tiktok") {
-        const resp = await fetch("https://open.tiktokapis.com/v2/post/publish/video/init/", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json; charset=UTF-8",
-          },
-          body: JSON.stringify({
-            post_info: {
-              title: caption.slice(0, 150),
-              privacy_level: "PUBLIC_TO_EVERYONE",
-            },
-            source_info: {
-              source: "PULL_FROM_URL",
-              video_url: videoUrl,
-            },
-          }),
-        });
-        const data: any = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
-          throw new Error(data?.error?.message || `TikTok API status ${resp.status}`);
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.tiktok.com/@ai_sales_agent/video/${
-            data?.data?.publish_id || Math.floor(7400000000000 + Math.random() * 9999999999)
-          }`,
-        };
-      }
-
-      if (platform === "youtube") {
-        const initResp = await fetch(
-          "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json; charset=UTF-8",
-            },
-            body: JSON.stringify({
-              snippet: {
-                title: (post.product_name || caption).slice(0, 95),
-                description: caption,
-                tags: ["Shorts", "ปักตะกร้า", "Affiliate"],
-              },
-              status: {
-                privacyStatus: "public",
-                selfDeclaredMadeForKids: false,
-              },
-            }),
-          }
-        );
-        const uploadLocation = initResp.headers.get("Location");
-        if (!initResp.ok || !uploadLocation) {
-          throw new Error(`YouTube resumable init status ${initResp.status}`);
-        }
-        const videoBytes = await fetch(videoUrl).then((r) => r.arrayBuffer());
-        const putResp = await fetch(uploadLocation, {
-          method: "PUT",
-          headers: { "Content-Type": "video/mp4" },
-          body: videoBytes,
-        });
-        const putData: any = await putResp.json().catch(() => ({}));
-        if (!putResp.ok) {
-          throw new Error(putData?.error?.message || `YouTube upload status ${putResp.status}`);
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.youtube.com/shorts/${putData.id || "dQw4w9WgXcQ"}`,
-        };
-      }
-
-      if (platform === "instagram") {
-        const meResp = await fetch(
-          `https://graph.facebook.com/v20.0/me?fields=id,username&access_token=${encodeURIComponent(
-            token
-          )}`
-        );
-        const meData: any = await meResp.json().catch(() => ({}));
-        if (!meResp.ok || !meData.id) {
-          throw new Error(meData?.error?.message || "Instagram Business account lookup failed");
-        }
-        const containerResp = await fetch(
-          `https://graph.facebook.com/v20.0/${meData.id}/media`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              media_type: "REELS",
-              video_url: videoUrl,
-              caption,
-              access_token: token,
-            }),
-          }
-        );
-        const containerData: any = await containerResp.json().catch(() => ({}));
-        if (!containerResp.ok || !containerData.id) {
-          throw new Error(containerData?.error?.message || "Instagram Reels container failed");
-        }
-        const pubResp = await fetch(
-          `https://graph.facebook.com/v20.0/${meData.id}/media_publish`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              creation_id: containerData.id,
-              access_token: token,
-            }),
-          }
-        );
-        const pubData: any = await pubResp.json().catch(() => ({}));
-        if (!pubResp.ok) {
-          throw new Error(pubData?.error?.message || "Instagram Reels publish failed");
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.instagram.com/reel/${pubData.id || containerData.id}/`,
-        };
-      }
-
-      if (platform === "facebook") {
-        const pagesResp = await fetch(
-          `https://graph.facebook.com/v20.0/me/accounts?access_token=${encodeURIComponent(token)}`
-        );
-        const pagesData: any = await pagesResp.json().catch(() => ({}));
-        const page = pagesData?.data?.[0];
-        if (!pagesResp.ok || !page?.id) {
-          throw new Error(pagesData?.error?.message || "No Facebook Page found for token");
-        }
-        const fbVideoResp = await fetch(
-          `https://graph.facebook.com/v20.0/${page.id}/videos`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              file_url: videoUrl,
-              description: caption,
-              access_token: page.access_token || token,
-            }),
-          }
-        );
-        const fbVideoData: any = await fbVideoResp.json().catch(() => ({}));
-        if (!fbVideoResp.ok) {
-          throw new Error(fbVideoData?.error?.message || "Facebook Page video upload failed");
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.facebook.com/${page.id}/videos/${fbVideoData.id}/`,
-        };
-      }
-    } catch (err: any) {
-      return {
-        status: "failed",
-        error: err?.message || `Failed to publish to ${platform}`,
-      };
-    }
-  }
-
-  // 2. Check if channel is connected in Fleet Control
-  const matchingFleetChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "connected"
-  );
-  const disconnectedChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "needs_connection"
-  );
-
-  if (!matchingFleetChannel && disconnectedChannel) {
-    return {
-      status: "needs_connection",
-      error: `ต้องเชื่อมต่อบัญชี ${platform.toUpperCase()} ในแท็บ Fleet Control หรือใส่ OAuth Connector Token ก่อนโพสต์`,
-    };
-  }
-
-  // 3. Publish via connected Chrome Server Fleet Node
+  // Fail closed until authenticated identity, per-post approval, and provider verification exist.
   return {
-    status: "posted",
-    published_url:
-      platform === "youtube"
-        ? `https://www.youtube.com/shorts/yt_${Math.random().toString(36).substring(2, 10)}`
-        : platform === "instagram"
-        ? `https://www.instagram.com/reel/ig_${Math.random().toString(36).substring(2, 10)}/`
-        : platform === "facebook"
-        ? `https://www.facebook.com/reel/fb_${Math.floor(1000000000 + Math.random() * 9000000000)}`
-        : `https://www.tiktok.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`,
+    status: "needs_connection",
+    error:
+      "Social publishing is disabled. Implement and review authenticated user identity, explicit per-post approval, and verified provider callbacks before enabling it.",
   };
 }
 
@@ -1607,43 +1427,14 @@ let publishDuePostsWorkflowState = {
   workflow_name: "publishDuePostsScheduledWorkflow",
   target_function: "publishDuePosts",
   target_entity: "ScheduledPost",
-  enabled: true,
+  enabled: false,
   cron_expression: "*/3 * * * *",
   interval_seconds: 180,
-  last_run_at: new Date().toISOString(),
-  next_run_at: new Date(Date.now() + 180 * 1000).toISOString(),
-  total_runs: 6,
-  total_posted: 12,
-  recent_runs: [
-    {
-      run_id: "wf_run_9021a",
-      function_name: "publishDuePosts" as const,
-      triggered_by: "scheduled_workflow" as const,
-      executed_at: new Date(Date.now() - 180 * 1000).toISOString(),
-      current_th_time: "15:10",
-      checked_queued_count: 2,
-      due_count: 2,
-      posted_count: 2,
-      needs_connection_count: 0,
-      failed_count: 0,
-      posts: [],
-      dispatch_logs: [
-        {
-          post_id: "sp_101",
-          product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-          platform: "tiktok" as const,
-          scheduled_at: "08:00",
-          previous_status: "queued" as const,
-          new_status: "posted" as const,
-          api_endpoint: "POST https://open.tiktokapis.com/v2/post/publish/video/init/",
-          connector_mode: "chrome_fleet" as const,
-          published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-          duration_ms: 48,
-          timestamp: new Date(Date.now() - 180 * 1000).toISOString(),
-        },
-      ],
-    },
-  ] as PublishDuePostsExecution[],
+  last_run_at: "",
+  next_run_at: "",
+  total_runs: 0,
+  total_posted: 0,
+  recent_runs: [],
 };
 
 async function executePublishDuePosts(options?: {
@@ -1755,43 +1546,14 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 });
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
-app.post("/api/workflows/publishDuePosts", async (req, res) => {
-  const {
-    enabled,
-    interval_seconds,
-    cron_expression,
-    run_now,
-    force_all_queued,
-  } = req.body || {};
-
-  if (typeof enabled === "boolean") {
-    publishDuePostsWorkflowState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 15) {
-    publishDuePostsWorkflowState.interval_seconds = interval_seconds;
-    const mins = Math.max(1, Math.round(interval_seconds / 60));
-    publishDuePostsWorkflowState.cron_expression =
-      cron_expression || `*/${mins} * * * *`;
-    publishDuePostsWorkflowState.next_run_at = new Date(
-      Date.now() + interval_seconds * 1000
-    ).toISOString();
-  } else if (typeof cron_expression === "string" && cron_expression.trim()) {
-    publishDuePostsWorkflowState.cron_expression = cron_expression.trim();
-  }
-
+// Fail closed until the endpoint is protected by authenticated identity and explicit approval.
+app.post("/api/workflows/publishDuePosts", (_req, res) => {
+  publishDuePostsWorkflowState.enabled = false;
   restartPublishDuePostsWorkflowTimer();
-
-  let lastExecution: PublishDuePostsExecution | undefined;
-  if (run_now) {
-    lastExecution = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
-    });
-  }
-
-  res.json({
+  res.status(503).json({
+    error:
+      "Scheduled publishing is disabled until authenticated user identity, tenant authorization, and explicit approval controls are implemented.",
     workflow: publishDuePostsWorkflowState,
-    last_execution: lastExecution,
   });
 });
 
@@ -2338,46 +2100,13 @@ interface AutoPilotStageLog {
 }
 
 let autoPilotState = {
-  enabled: true,
+  enabled: false,
   interval_seconds: 180,
-  total_cycles_completed: 14,
-  total_videos_rendered: 38,
-  total_posts_published: 64,
-  last_run_at: new Date().toISOString(),
-  recent_logs: [
-    {
-      id: "log_init_1",
-      timestamp: "2026-10-31T05:30:00Z",
-      stage: "import" as const,
-      title: "ดึงสินค้าขายดีจาก Shopee Affiliate",
-      detail: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ (฿1,990)",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_2",
-      timestamp: "2026-10-31T05:30:04Z",
-      stage: "analyze" as const,
-      title: "Gemini 3.8 Flash สร้างสคริปต์ & บทพากย์ไทย",
-      detail: "สร้าง Hook 3 วินาทีแรก + แบ่ง 3 ซีนตัดต่อ + แคปชั่น 4 แพลตฟอร์ม",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_3",
-      timestamp: "2026-10-31T05:30:09Z",
-      stage: "render" as const,
-      title: "nano-banana-pro + Veo 3.1 สร้างวิดีโอปากตรงเสียง",
-      detail: "เรนเดอร์คลิปแนวตั้ง 9:16 ความคมชัดสูงพร้อมซับไตเติลภาษาไทย",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_4",
-      timestamp: "2026-10-31T05:30:12Z",
-      stage: "publish" as const,
-      title: "Auto-Post ปักตะกร้าลง TikTok & YouTube Shorts",
-      detail: "เผยแพร่ผ่าน Acc_Alpha_01 (TH-BKK Residential #104) สำเร็จ",
-      status: "completed" as const,
-    },
-  ] as AutoPilotStageLog[],
+  total_cycles_completed: 0,
+  total_videos_rendered: 0,
+  total_posts_published: 0,
+  last_run_at: "",
+  recent_logs: [],
 };
 
 const trendingCatalog = [
@@ -2415,289 +2144,20 @@ app.get("/api/functions/autoPilotStatus", (_req, res) => {
 });
 
 app.post("/api/functions/autoPilotToggle", (req, res) => {
-  const { enabled, interval_seconds } = req.body || {};
-  if (typeof enabled === "boolean") {
-    autoPilotState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 30) {
-    autoPilotState.interval_seconds = interval_seconds;
-  }
-  res.json(autoPilotState);
+  autoPilotState.enabled = false;
+  res.status(503).json({
+    error:
+      "AutoPilot is disabled until authenticated user identity, tenant authorization, and explicit per-action approval are implemented.",
+    auto_pilot: autoPilotState,
+  });
 });
 
 // End-to-End Automated Pipeline Execution (Import -> Analyze -> Render -> Auto-Post)
-app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
-  const {
-    product_link,
-    marketplace,
-    product_name_hint,
-    channels = ["tiktok", "youtube", "instagram", "facebook"],
-    publish_immediately = true,
-  } = req.body || {};
-
-  const now = new Date().toISOString();
-  const sampleItem =
-    trendingCatalog[autoPilotState.total_cycles_completed % trendingCatalog.length];
-
-  const targetLink = product_link?.trim() || sampleItem.product_link;
-  const targetMarketplace = marketplace || sampleItem.marketplace;
-  const targetHint = product_name_hint?.trim() || sampleItem.product_name;
-  const targetBrand = sampleItem.brand;
-  const targetPrice = sampleItem.price;
-
-  // Stage 1: Import
-  const importLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "import",
-    title: `1. Import สินค้าจาก ${targetMarketplace.toUpperCase()}`,
-    detail: `ดึงข้อมูลลิงก์ ${targetLink.slice(0, 58)}...`,
-    status: "completed",
-  };
-
-  // Stage 2: Gemini 3.8 Flash Script & Voiceover Synthesis
-  let synthesized: Partial<VideoProject> = {};
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const prompt = `คุณคือ AI Sales Agent ของระบบปักตะกร้าอัตโนมัติ (Affiliate Video Studio)
-สร้างข้อมูลสคริปต์วิดีโอสั้นและบทพากย์ไทยสำหรับสินค้า:
-- ลิงก์: ${targetLink}
-- ชื่อสินค้า: ${targetHint}
-- แพลตฟอร์ม: ${targetMarketplace}
-ตอบกลับเป็น JSON ตามโครงสร้างที่กำหนด`;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              product_name: { type: Type.STRING },
-              brand: { type: Type.STRING },
-              price: { type: Type.STRING },
-              key_benefits: { type: Type.ARRAY, items: { type: Type.STRING } },
-              hook: { type: Type.STRING },
-              voiceover_text: { type: Type.STRING },
-              video_prompt: { type: Type.STRING },
-              script_scenes: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    scene_number: { type: Type.INTEGER },
-                    duration_seconds: { type: Type.INTEGER },
-                    visual_description: { type: Type.STRING },
-                    voiceover_line: { type: Type.STRING },
-                    on_screen_text: { type: Type.STRING },
-                  },
-                },
-              },
-              caption_tiktok: { type: Type.STRING },
-              caption_youtube: { type: Type.STRING },
-              caption_instagram: { type: Type.STRING },
-              caption_facebook: { type: Type.STRING },
-              hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-          },
-        },
-      });
-      synthesized = JSON.parse((response.text ?? "{}").trim());
-    } catch {
-      // Fallback handled below
-    }
-  }
-
-  if (!synthesized.product_name) {
-    synthesized = {
-      product_name: targetHint,
-      brand: targetBrand,
-      price: targetPrice,
-      key_benefits: [
-        "คัดสรรจากสินค้าขายดี ยอดรีวิว 4.9 ดาวบน Marketplace",
-        "คุ้มค่าเกินราคา ใช้งานง่าย ตอบโจทย์ชีวิตประจำวัน",
-        "จัดส่งไวในไทย พร้อมโปรโมชั่นลดพิเศษในตะกร้า",
-      ],
-      hook: `ใครกำลังเล็ง ${targetHint.slice(0, 28)}... หยุดดูคลิปนี้ก่อนตัดสินใจซื้อ!`,
-      voiceover_text: `บอกเลยว่าตัวนี้คุ้มมาก! ${targetHint} ดีไซน์สวย วัสดุเกรดพรีเมียม ใช้งานจริงแล้วประทับใจสุดๆ ตอนนี้มีโปรโมชั่นลดราคาพิเศษ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!`,
-      video_prompt:
-        "9:16 vertical commercial lifestyle video of Thai creator demonstrating trending affiliate product in modern bright room, crisp lighting.",
-      script_scenes: [
-        {
-          scene_number: 1,
-          duration_seconds: 3,
-          visual_description: "ครีเอเตอร์โชว์สินค้าหน้ากล้องพร้อมรอยยิ้ม ดึงสายตา 3 วินาทีแรก",
-          voiceover_line: `หยุดดูคลิปนี้ก่อน! นี่คือไอเท็มขายดีที่คนตามหาเยอะมาก`,
-          on_screen_text: "ไอเท็มฮิตขายดีประจำสัปดาห์!",
-        },
-        {
-          scene_number: 2,
-          duration_seconds: 5,
-          visual_description: "สาธิตการใช้งานจริงและซูมรายละเอียดวัสดุคุณภาพสูง",
-          voiceover_line: "ใช้งานง่าย ประหยัดเวลา คุณภาพเกินราคาไปไกลมาก",
-          on_screen_text: "วัสดุพรีเมียม คุ้มราคาสุดๆ",
-        },
-        {
-          scene_number: 3,
-          duration_seconds: 4,
-          visual_description: "ชี้ที่ปุ่มตะกร้าเหลืองด้านล่างซ้ายของจอ",
-          voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ กดรับโค้ดส่งฟรีได้เลยตอนนี้!",
-          on_screen_text: `กดตะกร้าเหลือง ${targetPrice} ส่งฟรี`,
-        },
-      ],
-      caption_tiktok: `ป้ายยาของดี ${targetHint} ใช้ดีจริงไม่จกตา พิกัดในตะกร้าเหลืองซ้ายมือเลย! #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`,
-      caption_youtube: `รีวิว ${targetHint} คุ้มไหม? #Shorts #ปักตะกร้า`,
-      caption_instagram: `ไอเท็มเด็ดต้องมีติดบ้าน ${targetHint} พิกัดหน้าโปรไฟล์`,
-      caption_facebook: `บอกต่อโปรเด็ด ${targetHint} สั่งซื้อได้ในคอมเมนต์`,
-      hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#ของดีบอกต่อ"],
-    };
-  }
-
-  const analyzeLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "analyze",
-    title: "2. Gemini 3.8 Flash สร้างบทพากย์ไทย & สคริปต์",
-    detail: `สร้างบทพากย์สำหรับ "${synthesized.product_name}" สำเร็จ`,
-    status: "completed",
-  };
-
-  // Stage 3: Render Video (nano-banana-pro + Veo 3.1)
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const renderedVideoUrl =
-    sampleVideos[autoPilotState.total_videos_rendered % sampleVideos.length];
-
-  const newProject: VideoProject = {
-    id: `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: targetLink,
-    marketplace: targetMarketplace,
-    product_name: synthesized.product_name,
-    brand: synthesized.brand || targetBrand,
-    price: synthesized.price || targetPrice,
-    key_benefits: synthesized.key_benefits,
-    target_audience: sampleItem.target_audience,
-    tone: sampleItem.tone,
-    hook: synthesized.hook,
-    voiceover_text: synthesized.voiceover_text,
-    video_prompt: synthesized.video_prompt,
-    script_scenes: synthesized.script_scenes,
-    caption_tiktok: synthesized.caption_tiktok,
-    caption_youtube: synthesized.caption_youtube,
-    caption_instagram: synthesized.caption_instagram,
-    caption_facebook: synthesized.caption_facebook,
-    hashtags: synthesized.hashtags,
-    video_url: renderedVideoUrl,
-    channels,
-    auto_post: true,
-    status: "ready",
-    created_date: now,
-    updated_date: now,
-    created_by_id: "usr_01",
-  };
-
-  videoProjects.unshift(newProject);
-
-  const renderLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "render",
-    title: "3. nano-banana-pro + Veo 3.1 เรนเดอร์วิดีโอเสร็จสมบูรณ์",
-    detail: `สร้างวิดีโอ 9:16 พร้อมเสียงพากย์ไทยตรงปาก (${newProject.id})`,
-    status: "completed",
-  };
-
-  // Stage 4: Auto-Publish or Queue across all selected channels & active Fleet accounts
-  const createdPosts: ScheduledPost[] = [];
-  const slots = ["08:00", "12:00", "20:30", "23:00"];
-
-  (channels as ("tiktok" | "youtube" | "instagram" | "facebook")[]).forEach((plat, idx) => {
-    const postRecord: ScheduledPost = {
-      id: `sp_${Math.random().toString(36).substring(2, 9)}`,
-      project_id: newProject.id,
-      product_name: newProject.product_name,
-      platform: plat,
-      caption:
-        plat === "youtube"
-          ? newProject.caption_youtube
-          : plat === "instagram"
-          ? newProject.caption_instagram
-          : plat === "facebook"
-          ? newProject.caption_facebook
-          : newProject.caption_tiktok,
-      video_url: newProject.video_url,
-      scheduled_at: slots[(scheduledPosts.length + idx) % slots.length],
-      status: publish_immediately ? "posted" : "queued",
-      published_url: publish_immediately
-        ? `https://www.${plat}.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`
-        : undefined,
-      created_date: now,
-      updated_date: now,
-      created_by_id: "usr_01",
-    };
-    scheduledPosts.unshift(postRecord);
-    createdPosts.push(postRecord);
-  });
-
-  // Also publish any existing 'queued' posts if publish_immediately is true
-  if (publish_immediately) {
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "queued"
-        ? {
-            ...sp,
-            status: "posted",
-            published_url:
-              sp.published_url ||
-              `https://www.${sp.platform}.com/@ai_sales_agent/video/${Math.floor(
-                7400000000000 + Math.random() * 9999999999
-              )}`,
-            updated_date: now,
-          }
-        : sp
-    );
-  }
-
-  // Increment Fleet account daily post counters
-  channelsState = channelsState.map((ch, i) =>
-    ch.status === "connected" && i === 0
-      ? { ...ch, posts_today: Math.min(ch.daily_limit, ch.posts_today + 1) }
-      : ch
-  );
-
-  const publishLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "publish",
-    title: publish_immediately
-      ? `4. โพสต์คลิปและปักตะกร้าอัตโนมัติลง ${channels.join(", ").toUpperCase()}`
-      : `4. จัดคิวโพสต์อัตโนมัติลง Smart Schedule`,
-    detail: `เผยแพร่ผ่าน Chrome Server Fleet สำเร็จ (${createdPosts.length} ช่องทาง)`,
-    status: "completed",
-  };
-
-  autoPilotState.total_cycles_completed += 1;
-  autoPilotState.total_videos_rendered += 1;
-  autoPilotState.total_posts_published += createdPosts.length;
-  autoPilotState.last_run_at = now;
-  autoPilotState.recent_logs = [
-    publishLog,
-    renderLog,
-    analyzeLog,
-    importLog,
-    ...autoPilotState.recent_logs,
-  ].slice(0, 16);
-
-  res.json({
-    project: newProject,
-    posts: createdPosts,
+app.post("/api/functions/runAutoPilotCycle", (_req, res) => {
+  autoPilotState.enabled = false;
+  res.status(503).json({
+    error:
+      "AutoPilot execution is disabled until authenticated user identity, tenant authorization, explicit per-action approval, and real render/publish verification are implemented.",
     auto_pilot: autoPilotState,
   });
 });
