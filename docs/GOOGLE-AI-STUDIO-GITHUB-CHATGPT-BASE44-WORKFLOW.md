@@ -65,6 +65,20 @@ This is a validation pipeline, not a deployment pipeline. It does not call Base4
 - Do not remove this guard until authenticated user identity, tenant ownership, explicit per-post approval, platform-specific authorization, verified provider response IDs/URLs, and audit logging have been implemented and reviewed.
 - A connected-looking demo channel or a generated URL is not evidence that a real account is connected or a post was published.
 
+## Base44 live-app audit (read-only)
+
+Target app verified: **Voom studio ai**, App ID `6ae5de7da764c8825610ef62`; app status is `ready`, published URL is `https://voom-studio-ai.base44.app`, and its only Base44 branch is `main`. The Base44 GitHub connection reports `connected: false`, so no automatic or manual GitHub sync is configured. No Base44 source export was obtained in this audit.
+
+The read-only Base44 security scan completed with these findings:
+- **High: ownership checks missing in privileged functions.** `base44/functions/publishPost/entry.ts` can act on caller-supplied post IDs or all globally queued posts without checking ownership. `base44/functions/renderProjectVideo/entry.ts` accepts caller-supplied project IDs and uses service-role access without verifying project ownership. This can let one signed-in user trigger publishing or paid rendering for another user's records.
+- **High: dependency advisory.** Base44 reports `zod@3.25.76` below the fixed `4.6.6` version (major upgrade required).
+- **Vite advisories:** Base44 reports `vite@8.2.0` with six advisories (one high, four medium, one low); safe fixed version reported as `8.3.3`.
+- No hardcoded secrets were found by this scan. Static code analysis is disabled (`static_code_enabled: false`), so an empty static finding list is not a clean static-analysis result.
+- The live `VideoProject` sample still has `auto_post: true`; the schema default is also `true`. No `ScheduledPost` records were returned. This conflicts with the GitHub branch's intended AutoPost-off posture.
+- Base44 app headers currently block iframe embedding; browser-feature restrictions are not enabled.
+
+These findings were **not changed in Base44 main**. The Base44 app has only a main branch and is not connected to the GitHub repo, so editing it directly would bypass the required PR-only workflow. Do not enable publishing or deploy further changes until a safe Base44 branch/GitHub link is established and the ownership checks, AutoPost default/data, dependency upgrades, and static analysis are addressed and re-scanned.
+
 ## Current known blockers / follow-up gates
 
 - Verify the Voom Studio AI app export/backup and resource compatibility before any deployment.
