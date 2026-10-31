@@ -50,6 +50,13 @@ The workflow `.github/workflows/ci.yml` runs on Pull Requests targeting `main` a
 
 This is a validation pipeline, not a deployment pipeline. It does not call Base44, publish social posts, invoke paid AI APIs, or change production data.
 
+## API access safety gate
+
+- The server now blocks `/api`, `/entities`, `/oauth`, and `/auth` with HTTP 503 before parsing request bodies.
+- This deliberately disables entity CRUD, Gemini/API proxy routes, scheduled publishing controls, and the current mock OAuth login/callback flow. It prevents unauthenticated access to in-memory customer data and prevents the server-side Base44/Gemini credentials from being exercised through these public routes.
+- The static frontend may still render, but features that depend on these APIs will not work. This is a security containment state, not a completed production application.
+- Do not remove the guard or enable API routes until a real authentication provider is selected, bearer/session tokens are verified server-side, every record is scoped to an authenticated tenant, authorization and input validation are enforced, and automated cross-tenant access tests pass.
+
 ## Publishing safety gate
 
 - Social publishing is fail-closed in this branch: both server publishing entry points return `needs_connection` before calling TikTok, YouTube, Instagram, or Facebook.
