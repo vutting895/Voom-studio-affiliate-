@@ -435,7 +435,7 @@ export async function publishDuePosts(params: {
     videoProjects,
     channelsState,
     oauthTokens,
-    base44AppId = "6ae5cbb4b622045a0030a6b8",
+    base44AppId = "6ae5de7da764c8825610ef62",
     base44AccessToken = "",
     triggered_by = "manual",
     force_all_queued = false,
