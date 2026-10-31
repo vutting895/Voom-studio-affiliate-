@@ -79,6 +79,22 @@ The read-only Base44 security scan completed with these findings:
 
 These findings were **not changed in Base44 main**. The Base44 app has only a main branch and is not connected to the GitHub repo, so editing it directly would bypass the required PR-only workflow. Do not enable publishing or deploy further changes until a safe Base44 branch/GitHub link is established and the ownership checks, AutoPost default/data, dependency upgrades, and static analysis are addressed and re-scanned.
 
+## NOVA CODE AI integration contract
+
+The intended central AI service is the separate canonical repository `vutting895/VOOM_SYSTEM-NOVA-AI`, not a local model embedded in this affiliate app.
+
+- NOVA implementation candidate: [PR #182](https://github.com/vutting895/VOOM_SYSTEM-NOVA-AI/pull/182), branch `feat/nova-code-ai-api-20261031`, head `038a7dff93523e2d60a660d1487f4a2c0814cfb1`. It remains Draft/open and is not merged to NOVA `main`.
+- Candidate Preview: https://deploy-preview-182--voomsystem.netlify.app (Netlify reported the preview ready for the exact PR head; this is not production activation).
+- Discovery API: `GET https://voomsystem.netlify.app/api/code/agents` and `GET https://voomsystem.netlify.app/api/code/skills`. The exact Base44 origin `https://voom-studio-ai.base44.app` is allowed by the NOVA PR's CORS helper.
+- Registry contains six NOVA CODE AI agents and 46 skills. Discovery is metadata-only; it does not execute a model, access repositories, or run tools.
+- Request API: `POST /api/code/requests` currently requires a verified Supabase Bearer JWT and returns `503 nova_code_agent_runtime_not_enabled` after validation. No task is queued or executed.
+- A Base44 access token is **not** a Supabase JWT. The integration must use a reviewed service-to-service identity mapped to this Base44 app/tenant, or a verified Supabase user session. Do not pass a Base44 token as a Supabase token, expose shared secrets in browser code, or embed service credentials in the frontend.
+- The required service identity, tenant mapping, durable job store, agent runtime, approval controls, and production deployment are not yet provisioned or verified. Thus this is an API integration candidate, not an active end-to-end connection.
+
+### Base44 implementation constraint
+
+The Base44 account reports only a `main` branch and no GitHub repository connection. Direct sandbox file access is unavailable on the current workspace plan (the Base44 tool reports that sandbox-bridge requires Builder plan or above); the Builder edit path consumes credits. No Builder edit, Base44 source change, secret provisioning, or deployment was performed. Do not bypass the PR-only workflow by editing Base44 `main` directly. First establish a reviewed branch/GitHub integration path or a user-approved no-cost code-editing route.
+
 ## Current known blockers / follow-up gates
 
 - Verify the Voom Studio AI app export/backup and resource compatibility before any deployment.
