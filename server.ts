@@ -6,15 +6,16 @@ import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { createClient } from "@base44/sdk";
 import {
   publishDuePosts as runPublishDuePostsFunction,
-  PublishDuePostsExecution,
-} from "./functions/publishDuePosts";
+  type PublishDuePostsExecution,
+} from "./functions/publishDuePosts.ts";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
+app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Base44 SDK Client Initialization
 const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5cbb4b622045a0030a6b8";
@@ -3495,7 +3496,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Paktakra / Base44 Server running on http://localhost:${PORT}`);
+    console.log(`voom / Base44 Server running on http://localhost:${PORT}`);
   });
 }
 
