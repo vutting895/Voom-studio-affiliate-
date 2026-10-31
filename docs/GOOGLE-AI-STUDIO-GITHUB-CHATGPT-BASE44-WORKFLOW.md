@@ -50,6 +50,13 @@ The workflow `.github/workflows/ci.yml` runs on Pull Requests targeting `main` a
 
 This is a validation pipeline, not a deployment pipeline. It does not call Base44, publish social posts, invoke paid AI APIs, or change production data.
 
+## Publishing safety gate
+
+- Social publishing is fail-closed in this branch: both server publishing entry points return `needs_connection` before calling TikTok, YouTube, Instagram, or Facebook.
+- This prevents the current mock Fleet state or placeholder OAuth data from being treated as a real successful publication.
+- Do not remove this guard until authenticated user identity, tenant ownership, explicit per-post approval, platform-specific authorization, verified provider response IDs/URLs, and audit logging have been implemented and reviewed.
+- A connected-looking demo channel or a generated URL is not evidence that a real account is connected or a post was published.
+
 ## Current known blockers / follow-up gates
 
 - Verify the Voom Studio AI app export/backup and resource compatibility before any deployment.
