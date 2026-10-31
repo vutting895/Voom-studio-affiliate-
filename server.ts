@@ -951,6 +951,13 @@ async function publishToPlatform(
   published_url?: string;
   error?: string;
 }> {
+  // Fail closed: no external social post is allowed until a reviewed approval workflow exists.
+  return {
+    status: "needs_connection",
+    error:
+      "Social publishing is disabled. Enable it only after authenticated user identity, explicit per-post approval, and verified platform callbacks are implemented.",
+  };
+
   const token = platformOAuthTokens[platform];
   const videoUrl =
     post.video_url ||
