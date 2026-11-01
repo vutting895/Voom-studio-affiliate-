@@ -157,6 +157,16 @@ export async function dispatchPlatformVideoPost(params: {
   connector_mode: "oauth_api" | "chrome_fleet" | "disconnected";
 }> {
   const { platform, videoUrl, caption, productName, oauthTokens, channelsState } = params;
+
+  if (process.env.SOCIAL_PUBLISHING_ENABLED !== "true") {
+    return {
+      status: "needs_connection",
+      error: "Publishing is disabled until real provider OAuth, verified user consent, and secure persistent token storage are implemented.",
+      api_endpoint: PLATFORM_API_ENDPOINTS[platform],
+      connector_mode: "disconnected",
+    };
+  }
+
   const apiEndpoint = PLATFORM_API_ENDPOINTS[platform];
   const token = oauthTokens[platform]?.trim();
 
