@@ -36,6 +36,8 @@ import { AiCreativeSuite } from "./components/AiCreativeSuite";
 import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
+import { useAuth } from "./auth/AuthContext";
+import { AuthScreen } from "./components/AuthScreen";
 
 type ActiveView =
   | "landing"
@@ -50,6 +52,7 @@ type ActiveView =
 type AdminSubTab = "fleet" | "api" | "bioscience" | "stage3d";
 
 export default function App() {
+  const { user, loading: authLoading, signOut } = useAuth();
   const [activeView, setActiveView] = useState<ActiveView>("pipeline");
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fleet");
   const [projects, setProjects] = useState<VideoProject[]>([]);
@@ -101,8 +104,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
+    if (user) loadAllData();
+  }, [loadAllData, user]);
+
+  if (authLoading) {
+    return <div className="min-h-screen bg-[#0E0E11] text-zinc-300 flex items-center justify-center">กำลังตรวจสอบบัญชีผู้ใช้...</div>;
+  }
+
+  if (!user) return <AuthScreen />;
 
   const handleEnterWorkspace = (
     tab: "pipeline" | "schedule" | "fleet" | "api" = "pipeline"
@@ -220,7 +229,15 @@ export default function App() {
           </nav>
 
           {/* Zone 3: 1 Primary Action Button */}
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="hidden lg:inline text-xs text-zinc-400">{user?.email}</span>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="px-3 py-2 text-xs font-bold text-zinc-300 border border-zinc-700 rounded-full hover:border-zinc-500"
+            >
+              ออกจากระบบ
+            </button>
             <button
               onClick={() =>
                 setActiveView(activeView === "landing" ? "pipeline" : "landing")
