@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import dotenv from "dotenv";
 import {
+  checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
   saveAffiliateCoreState,
@@ -523,13 +524,40 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get("/api/health/persistence", (_req, res) => {
-  res.json({
-    provider: "supabase",
-    configured: isAffiliatePersistenceConfigured(),
-    storage: "affiliate_state_snapshots",
-    mode: isAffiliatePersistenceConfigured() ? "durable" : "local-memory",
-  });
+app.get("/api/health/persistence", async (_req, res) => {
+  if (!isAffiliatePersistenceConfigured()) {
+    return res.json({
+      provider: "supabase",
+      configured: false,
+      reachable: false,
+      has_snapshot: false,
+      storage: "affiliate_state_snapshots",
+      mode: "local-memory",
+    });
+  }
+
+  try {
+    const health = await checkAffiliatePersistence();
+    return res.json({
+      provider: "supabase",
+      ...health,
+      storage: "affiliate_state_snapshots",
+      mode: "durable",
+    });
+  } catch (error) {
+    console.error(
+      "Affiliate persistence health check failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return res.status(503).json({
+      provider: "supabase",
+      configured: true,
+      reachable: false,
+      has_snapshot: false,
+      storage: "affiliate_state_snapshots",
+      mode: "unavailable",
+    });
+  }
 });
 
 // ============================================================================
