@@ -1,0 +1,90 @@
+{
+  "mcpServers": {
+    "fly-mcp": {
+      "httpUrl": "https://mcp.fly.io",
+      "url": "https://mcp.fly.io",
+      "transport": "http",
+      "scope": "user",
+      "authProviderType": "dynamic_discovery",
+      "targetApp": "voom-studio-affiliate",
+      "oauth": {
+        "enabled": true,
+        "authorizationUrl": "https://mcp.fly.io/oauth/authorize",
+        "tokenUrl": "https://mcp.fly.io/oauth/token",
+        "scopes": [
+          "apps:read",
+          "machines:read",
+          "volumes:read",
+          "secrets:read_metadata",
+          "network:read",
+          "certificates:read",
+          "org:read"
+        ]
+      },
+      "permissions": {
+        "mode": "read_only",
+        "allowedAppId": "voom-studio-affiliate",
+        "approved": {
+          "apps_machines": "read",
+          "volumes": "read",
+          "secrets": "read_metadata",
+          "network_certificates": "read",
+          "organization": "read_identity"
+        },
+        "denied": [
+          "write",
+          "delete",
+          "start",
+          "stop",
+          "restart",
+          "deploy",
+          "exec",
+          "get_machine_configuration",
+          "machine_sensitive_configuration"
+        ]
+      },
+      "includeTools": [
+        "get_fly_context",
+        "list_organizations",
+        "get_organization",
+        "list_apps",
+        "get_app",
+        "list_machines",
+        "get_machine",
+        "list_machine_events",
+        "list_volumes",
+        "get_volume",
+        "list_app_secrets",
+        "list_app_ips",
+        "list_app_certificates"
+      ],
+      "excludeTools": [
+        "get_machine_configuration",
+        "create_app",
+        "delete_app",
+        "destroy_app",
+        "deploy_app",
+        "create_machine",
+        "update_machine",
+        "delete_machine",
+        "destroy_machine",
+        "start_machine",
+        "stop_machine",
+        "restart_machine",
+        "exec_machine",
+        "machine_exec",
+        "create_volume",
+        "delete_volume",
+        "extend_volume",
+        "set_secret",
+        "unset_secret",
+        "delete_secret",
+        "allocate_ip",
+        "release_ip",
+        "add_certificate",
+        "delete_certificate"
+      ],
+      "description": "Fly.io Read-Only MCP Connector for voom-studio-affiliate (Node.js Backend Only, 13 Read-Only Tools Allowlist)"
+    }
+  }
+}

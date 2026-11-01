@@ -454,18 +454,20 @@ export async function publishDuePosts(params: {
     : null;
 
   // 1. Synchronize any queued records from Base44 remote entity store if configured
+  const remoteScheduledPostIds = new Set<string>();
   if (base44) {
     try {
       const remoteQueued = await base44.entities.ScheduledPost.list();
       if (Array.isArray(remoteQueued)) {
         for (const r of remoteQueued as any[]) {
-          if (
-            r &&
-            r.id &&
-            r.status === "queued" &&
-            !scheduledPosts.some((local) => local.id === r.id)
-          ) {
-            scheduledPosts.push(r as ScheduledPostEntity);
+          if (r && r.id) {
+            remoteScheduledPostIds.add(String(r.id));
+            if (
+              r.status === "queued" &&
+              !scheduledPosts.some((local) => local.id === r.id)
+            ) {
+              scheduledPosts.push(r as ScheduledPostEntity);
+            }
           }
         }
       }
@@ -549,8 +551,8 @@ export async function publishDuePosts(params: {
       }
     }
 
-    // Persist status transition back to Base44 ScheduledPost entity
-    if (base44) {
+    // Persist status transition back to Base44 ScheduledPost entity ONLY if the record exists remotely
+    if (base44 && remoteScheduledPostIds.has(post.id)) {
       try {
         await base44.entities.ScheduledPost.update(post.id, {
           status: dispatchResult.status,

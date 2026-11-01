@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Play, Code2, Copy, Check, Shield, Database, Layers } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Play, Code2, Copy, Check, Shield, Database, Layers, KeyRound, ExternalLink, CheckCircle2 } from "lucide-react";
 import { base44Api } from "../services/base44Client";
 
 interface EndpointSpec {
@@ -92,6 +92,67 @@ export const ApiPlayground: React.FC = () => {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [flyMcpStatus, setFlyMcpStatus] = useState<any>(null);
+  const [flyAuthLoading, setFlyAuthLoading] = useState(false);
+
+  const loadFlyMcpStatus = async () => {
+    try {
+      const res = await fetch("/api/mcp/fly");
+      if (res.ok) {
+        const data = await res.json();
+        setFlyMcpStatus(data);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    loadFlyMcpStatus();
+    const handleMessage = (event: MessageEvent) => {
+      const origin = event.origin;
+      if (!origin.endsWith(".run.app") && !origin.includes("localhost")) {
+        return;
+      }
+      if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.provider === "fly-mcp") {
+        loadFlyMcpStatus();
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, []);
+
+  const handleFlyMcpOAuthPopup = async () => {
+    setFlyAuthLoading(true);
+    try {
+      const origin = window.location.origin;
+      const resp = await fetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
+      if (!resp.ok) throw new Error("Failed to construct fly-mcp OAuth URL");
+      const { url } = await resp.json();
+      window.open(url, "fly_mcp_oauth_popup", "width=600,height=720");
+    } catch (err: any) {
+      setResponseJson(JSON.stringify({ error: err.message }, null, 2));
+    } finally {
+      setFlyAuthLoading(false);
+    }
+  };
+
+  const handleFlyMcpVerifyStatus = async () => {
+    setFlyAuthLoading(true);
+    try {
+      const resp = await fetch("/api/mcp/fly/diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await resp.json();
+      setResponseJson(JSON.stringify(data, null, 2));
+      await loadFlyMcpStatus();
+    } catch (err: any) {
+      setResponseJson(JSON.stringify({ error: err.message }, null, 2));
+    } finally {
+      setFlyAuthLoading(false);
+    }
+  };
 
   const endpoints: EndpointSpec[] = [
     // ================= VideoProject (10 Endpoints) =================
@@ -458,6 +519,120 @@ export const ApiPlayground: React.FC = () => {
       sdkCode: `const result = await base44.functions.invoke("channelStatus", {\n  action: "connect_all"\n});`,
       run: () => base44Api.functions.channelStatus({ action: "connect_all" }),
     },
+    {
+      id: "fn_ideateContentBatch",
+      group: "Functions",
+      method: "POST",
+      path: "/functions/ideateContentBatch",
+      description: "AI Auto-Content Ideation: generate viral ideas from 3 sources & run full 4-channel pipeline",
+      sdkCode: `const result = await base44.functions.invoke("ideateContentBatch", {\n  batch_size: 2,\n  sources: ["daily_trend", "project_remix", "google_search"],\n  target_channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_publish_immediately: false\n});`,
+      run: () =>
+        base44Api.functions.ideateContentBatch({
+          batch_size: 2,
+          sources: ["daily_trend", "project_remix", "google_search"],
+          target_channels: ["tiktok", "youtube", "instagram", "facebook"],
+          auto_publish_immediately: false,
+        }),
+    },
+    {
+      id: "fn_ideationScheduler",
+      group: "Functions",
+      method: "POST",
+      path: "/functions/ideationScheduler",
+      description: "Configure daily automated AI content ideation schedule (Thailand time UTC+7)",
+      sdkCode: `const schedule = await base44.functions.invoke("ideationScheduler", {\n  enabled: true,\n  daily_run_times: ["07:30", "11:30", "19:00"],\n  batch_size_per_run: 2\n});`,
+      run: () =>
+        base44Api.functions.ideationScheduler({
+          enabled: true,
+          daily_run_times: ["07:30", "11:30", "19:00"],
+          batch_size_per_run: 2,
+        }),
+    },
+    {
+      id: "fn_runAutoPilotCycle",
+      group: "Functions",
+      method: "POST",
+      path: "/functions/runAutoPilotCycle",
+      description: "Run a single end-to-end Auto-Pilot video generation and 4-channel scheduling cycle",
+      sdkCode: `const cycle = await base44.functions.invoke("runAutoPilotCycle", {\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  publish_immediately: false\n});`,
+      run: () =>
+        base44Api.functions.runAutoPilotCycle({
+          channels: ["tiktok", "youtube", "instagram", "facebook"],
+          publish_immediately: false,
+        }),
+    },
+    {
+      id: "fn_flyMcpStatus",
+      group: "Functions",
+      method: "GET",
+      path: "/api/mcp/fly",
+      description: "Inspect Fly.io Read-Only MCP Connector status for app voom-studio-affiliate",
+      sdkCode: `const mcpConfig = await fetch("/api/mcp/fly").then((r) => r.json());`,
+      run: async () => {
+        const [config, overview] = await Promise.all([
+          fetch("/api/mcp/fly").then((r) => r.json()),
+          fetch("/api/mcp/fly/overview").then((r) => r.json()),
+        ]);
+        return { mcp_config: config, infrastructure_overview: overview };
+      },
+    },
+    {
+      id: "fn_flyMcpAuth",
+      group: "Functions",
+      method: "POST",
+      path: "/api/mcp/fly/diagnostics",
+      description: "Run Fly.io Read-Only MCP Diagnostics (Connected vs Not Connected vs Permission Denied)",
+      sdkCode: `const report = await fetch("/api/mcp/fly/diagnostics", {\n  method: "POST"\n}).then((r) => r.json());`,
+      run: async () => {
+        const res = await fetch("/api/mcp/fly/diagnostics", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        }).then((r) => r.json());
+        await loadFlyMcpStatus();
+        return res;
+      },
+    },
+    {
+      id: "fn_flyMcpReadOnlyGuard",
+      group: "Functions",
+      method: "POST",
+      path: "/api/mcp/fly/tools/call",
+      description: "Test Read-Only MCP Policy Guard (get_app on voom-studio-affiliate vs blocked get_machine_configuration & deploy_app)",
+      sdkCode: `const res = await fetch("/api/mcp/fly/tools/call", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ tool_name: "get_app", arguments: { app_name: "voom-studio-affiliate" } })\n}).then((r) => r.json());`,
+      run: async () => {
+        const [allowedToolCheck, blockedSensitiveConfig, blockedDeploy] = await Promise.all([
+          fetch("/api/mcp/fly/tools/call", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tool_name: "get_app",
+              arguments: { app_name: "voom-studio-affiliate" },
+            }),
+          }).then((r) => r.json()),
+          fetch("/api/mcp/fly/tools/call", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tool_name: "get_machine_configuration",
+              arguments: { app_name: "voom-studio-affiliate" },
+            }),
+          }).then((r) => r.json()),
+          fetch("/api/mcp/fly/tools/call", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tool_name: "deploy_app",
+              arguments: { app_name: "voom-studio-affiliate" },
+            }),
+          }).then((r) => r.json()),
+        ]);
+        return {
+          read_only_get_app_voom_studio_affiliate: allowedToolCheck,
+          sensitive_get_machine_configuration_blocked: blockedSensitiveConfig,
+          write_deploy_blocked: blockedDeploy,
+        };
+      },
+    },
   ];
 
   const groupEndpoints = endpoints.filter((e) => e.group === activeGroup);
@@ -544,6 +719,84 @@ ${activeSpec.sdkCode}`;
             <Play className="w-3.5 h-3.5 fill-[#0E0E11]" />
             <span>{isLoading ? "กำลังเรียก API..." : "Run Endpoint สด"}</span>
           </button>
+        </div>
+
+        {/* Fly.io Read-Only MCP Connector Bar for voom-studio-affiliate */}
+        <div className="bg-[#0E0E11] border border-zinc-800 rounded-xl p-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono-tabular">
+                <KeyRound className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <span className="text-white font-bold">
+                  FLY.IO READ-ONLY MCP CONNECTOR (https://mcp.fly.io · App: voom-studio-affiliate)
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                    flyMcpStatus?.connection_status === "Connected"
+                      ? "bg-[#C6F24E]/15 text-[#C6F24E] border border-[#C6F24E]/40"
+                      : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                  }`}
+                >
+                  {flyMcpStatus?.connection_status || "Not Connected"}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-400 font-mono-tabular mt-1">
+                Node.js Backend Only · 13 Read-Only Tools · Zero Token/Secret Exposure · Callback:{" "}
+                <code className="text-zinc-300">{`${window.location.origin}/api/mcp/fly/callback`}</code>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleFlyMcpVerifyStatus}
+                disabled={flyAuthLoading}
+                className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-zinc-700"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <span>Run Diagnostics</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleFlyMcpOAuthPopup}
+                disabled={flyAuthLoading}
+                className="px-3 py-1.5 rounded-lg bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>OAuth 2.1 Login (Read-Only)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Read-Only Permission Policy Matrix */}
+          <div className="mt-3 pt-3 border-t border-zinc-800/80 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono-tabular">
+            <div className="bg-[#141419] border border-zinc-800/80 rounded-lg p-2.5">
+              <div className="text-[#C6F24E] font-bold mb-1.5">
+                อนุมัติเฉพาะสิทธิ์อ่านข้อมูล (Approved Read-Only Scopes):
+              </div>
+              <ul className="space-y-1 text-zinc-300">
+                <li>• Apps / Machines: <span className="text-[#C6F24E]">Read</span> (<code>apps:read, machines:read</code>)</li>
+                <li>• Volumes: <span className="text-[#C6F24E]">Read</span> (<code>volumes:read</code>)</li>
+                <li>• Secrets: <span className="text-[#C6F24E]">Read metadata</span> (<code>secrets:read_metadata</code>)</li>
+                <li>• Network / Certificates: <span className="text-[#C6F24E]">Read</span> (<code>network:read, certificates:read</code>)</li>
+                <li>• Organization: <span className="text-[#C6F24E]">อ่านข้อมูลระบุตัวตน</span> (<code>org:read</code>)</li>
+              </ul>
+            </div>
+            <div className="bg-[#141419] border border-rose-500/20 rounded-lg p-2.5">
+              <div className="text-rose-400 font-bold mb-1.5">
+                ไม่อนุมัติสิทธิ์ (Blocked Operations — Enforced HTTP 403):
+              </div>
+              <p className="text-zinc-400 leading-relaxed">
+                บล็อกคำสั่ง <span className="text-rose-300">Write</span>,{" "}
+                <span className="text-rose-300">Delete</span>,{" "}
+                <span className="text-rose-300">Start</span>,{" "}
+                <span className="text-rose-300">Stop</span>,{" "}
+                <span className="text-rose-300">Restart</span>,{" "}
+                <span className="text-rose-300">Deploy</span> และ{" "}
+                <span className="text-rose-300">Machine Sensitive Configuration</span> ทั้งหมดในระดับ `.gemini/settings.json` (`excludeTools`) และ Backend Proxy Guard
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Entity Group Tabs */}

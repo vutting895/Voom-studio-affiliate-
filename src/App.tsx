@@ -36,6 +36,7 @@ import { AiCreativeSuite } from "./components/AiCreativeSuite";
 import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
+import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
 
 type ActiveView =
   | "landing"
@@ -44,14 +45,15 @@ type ActiveView =
   | "schedule"
   | "ai_suite"
   | "drive"
+  | "fly_infra"
   | "admin"
   | "stage3d";
 
-type AdminSubTab = "fleet" | "api" | "bioscience" | "stage3d";
+type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("pipeline");
-  const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fleet");
+  const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -333,6 +335,18 @@ export default function App() {
                 <span>Google Drive</span>
               </button>
 
+              <button
+                onClick={() => setActiveView("fly_infra")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "fly_infra"
+                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Server className="w-3.5 h-3.5" />
+                <span>Fly.io Overview</span>
+              </button>
+
               <div className="h-5 w-px bg-zinc-800 mx-0.5 hidden sm:block" />
 
               <button
@@ -354,7 +368,7 @@ export default function App() {
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Admin (4)</span>
+                <span>Admin (5)</span>
               </button>
             </div>
           </div>
@@ -397,7 +411,11 @@ export default function App() {
             <GoogleDriveManager projects={projects} onNotify={notify} />
           )}
 
-          {/* Dedicated Admin Control Center grouping Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
+          {activeView === "fly_infra" && (
+            <FlyInfrastructureOverview onNotify={notify} />
+          )}
+
+          {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
           {activeView === "admin" && (
             <div className="space-y-6">
               {/* Admin Section Header & Sub-Navigation */}
@@ -409,10 +427,10 @@ export default function App() {
                       <span>VOOM ADMIN CONTROL CENTER · SYSTEM & SPECIALIST TOOLS</span>
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
-                      ส่วนผู้ดูแลระบบ (Admin Console) — จัดการช่องทาง, Base44 SDK, ห้องแล็บ & 3D Stage
+                      ส่วนผู้ดูแลระบบ (Admin Console) — Fly.io MCP Overview, ช่องทาง, Base44 SDK, ห้องแล็บ & 3D Stage
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fleet ({channels.length}), Base44 SDK, Bioscience Lab และ 3D Stage
+                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fly.io Infrastructure Overview, Fleet ({channels.length}), Base44 SDK, Bioscience Lab และ 3D Stage
                     </p>
                   </div>
 
@@ -422,8 +440,41 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 4 Admin Module Switcher Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* 5 Admin Module Switcher Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAdminSubTab("fly_infra")}
+                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                      adminSubTab === "fly_infra"
+                        ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                        : "bg-[#0E0E11] text-white border-zinc-800 hover:border-zinc-700"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-extrabold">
+                        <Server className="w-4 h-4 shrink-0" />
+                        <span>Fly.io Overview</span>
+                      </div>
+                      <p
+                        className={`text-[11px] mt-1 ${
+                          adminSubTab === "fly_infra" ? "text-[#0E0E11]/80 font-medium" : "text-zinc-400"
+                        }`}
+                      >
+                        Read-only MCP · voom-studio-affiliate
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold ${
+                        adminSubTab === "fly_infra"
+                          ? "bg-[#0E0E11] text-[#C6F24E]"
+                          : "bg-zinc-900 text-[#C6F24E]"
+                      }`}
+                    >
+                      MCP RO
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setAdminSubTab("fleet")}
@@ -547,6 +598,10 @@ export default function App() {
               </div>
 
               {/* Active Admin Module Content */}
+              {adminSubTab === "fly_infra" && (
+                <FlyInfrastructureOverview onNotify={notify} />
+              )}
+
               {adminSubTab === "fleet" && (
                 <FleetAndUsers
                   channels={channels}
