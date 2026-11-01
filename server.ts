@@ -4,6 +4,7 @@ import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { createClient } from "@base44/sdk";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -16,6 +17,63 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
+
+// Supabase Auth is the sole identity provider for protected API routes.
+// The current app data store is still single-operator/in-memory; fail closed
+// unless an explicit owner UUID is configured. This is not multi-tenant isolation.
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_PUBLISHABLE_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const VOOM_SINGLE_TENANT_OWNER_ID = process.env.VOOM_SINGLE_TENANT_OWNER_ID || "";
+const supabaseAuthClient =
+  SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
+    ? createSupabaseClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
+
+app.use(["/api", "/entities", "/functions", "/oauth", "/auth", "/workflows"], async (req, res, next) => {
+  if (!supabaseAuthClient) {
+    return res.status(503).json({
+      error: "supabase_auth_not_configured",
+      message: "Supabase Auth is not configured on the server.",
+    });
+  }
+
+  const authorization = req.header("authorization") || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    return res.status(401).json({ error: "authentication_required" });
+  }
+
+  try {
+    const { data, error } = await supabaseAuthClient.auth.getUser(match[1]);
+    if (error || !data.user) {
+      return res.status(401).json({ error: "invalid_or_expired_session" });
+    }
+
+    if (!VOOM_SINGLE_TENANT_OWNER_ID) {
+      return res.status(503).json({
+        error: "owner_identity_not_configured",
+        message: "Set VOOM_SINGLE_TENANT_OWNER_ID before enabling protected app APIs.",
+      });
+    }
+
+    if (data.user.id !== VOOM_SINGLE_TENANT_OWNER_ID) {
+      return res.status(403).json({ error: "user_not_authorized_for_this_workspace" });
+    }
+
+    res.locals.authUser = { id: data.user.id, email: data.user.email || null };
+    return next();
+  } catch (error) {
+    console.error("Supabase Auth verification failed:", error);
+    return res.status(503).json({ error: "authentication_service_unavailable" });
+  }
+});
 
 // Base44 SDK Client Initialization
 const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5cbb4b622045a0030a6b8";
@@ -807,12 +865,7 @@ function isSocialPublishingEnabled(): boolean {
 }
 
 // Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
-const platformOAuthTokens: Record<string, string> = {
-  tiktok: process.env.TIKTOK_ACCESS_TOKEN || "",
-  youtube: process.env.YOUTUBE_ACCESS_TOKEN || "",
-  instagram: process.env.INSTAGRAM_ACCESS_TOKEN || "",
-  facebook: process.env.FACEBOOK_ACCESS_TOKEN || "",
-};
+const platformOAuthTokens: Record<string, string> = {};
 
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
@@ -1582,245 +1635,82 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
 app.post("/api/workflows/publishDuePosts", async (req, res) => {
-  const {
-    enabled,
-    interval_seconds,
-    cron_expression,
-    run_now,
-    force_all_queued,
-  } = req.body || {};
+  const { enabled, interval_seconds, cron_expression, run_now } = req.body || {};
 
-  if (typeof enabled === "boolean") {
-    publishDuePostsWorkflowState.enabled = enabled;
+  // Scheduled publishing is intentionally unavailable while provider OAuth,
+  // tenant-owned persistence, and the encrypted token vault are incomplete.
+  if (enabled === true || run_now === true) {
+    publishDuePostsWorkflowState.enabled = false;
+    restartPublishDuePostsWorkflowTimer();
+    return res.status(503).json({
+      error: "scheduled_publishing_not_ready",
+      message: "Scheduled publishing is disabled until verified OAuth, tenant isolation, encrypted token storage, and provider publication tests are complete.",
+      enabled: false,
+    });
   }
+
+  publishDuePostsWorkflowState.enabled = false;
   if (typeof interval_seconds === "number" && interval_seconds >= 15) {
     publishDuePostsWorkflowState.interval_seconds = interval_seconds;
     const mins = Math.max(1, Math.round(interval_seconds / 60));
     publishDuePostsWorkflowState.cron_expression =
-      cron_expression || `*/${mins} * * * *`;
-    publishDuePostsWorkflowState.next_run_at = new Date(
-      Date.now() + interval_seconds * 1000
-    ).toISOString();
+      typeof cron_expression === "string" && cron_expression.trim()
+        ? cron_expression.trim()
+        : `*/${mins} * * * *`;
   } else if (typeof cron_expression === "string" && cron_expression.trim()) {
     publishDuePostsWorkflowState.cron_expression = cron_expression.trim();
   }
-
   restartPublishDuePostsWorkflowTimer();
 
-  let lastExecution: PublishDuePostsExecution | undefined;
-  if (run_now) {
-    lastExecution = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
-    });
-  }
-
-  res.json({
+  return res.json({
     workflow: publishDuePostsWorkflowState,
-    last_execution: lastExecution,
+    enabled: false,
+    publishing_enabled: false,
   });
 });
 
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
-app.post("/api/functions/channelStatus", async (req, res) => {
-  const {
-    action,
-    channel_id,
-    account_handle,
-    platform,
-    proxy_region,
-    oauth_token,
-    logged_in_email,
-    auth_method,
-  } = req.body || {};
-  const nowIso = new Date().toISOString();
-  const blockedActions = new Set([
-    "connect_all",
-    "login_account",
-    "set_oauth_token",
-    "toggle_connection",
-    "add_account",
-  ]);
-  if (blockedActions.has(String(action || ""))) {
+app.post("/api/functions/channelStatus", (req, res) => {
+  const { action, channel_id, platform } = req.body || {};
+
+  // Until real provider OAuth and encrypted token storage exist, only local
+  // disconnection is allowed. No request can create a connected/fake account.
+  if (action && action !== "logout_account") {
     return res.status(503).json({
       error: "social_connection_not_ready",
-      message: "Account connection is disabled until verified provider OAuth, authenticated user ownership, and secure persistent token storage are available.",
+      message: "Social account connection is disabled until verified OAuth, user ownership, and encrypted persistent token storage are implemented.",
     });
   }
 
-
-  if (action === "connect_all") {
-    const requiredPlatforms: Array<{
-      platform: "tiktok" | "youtube" | "instagram" | "facebook";
-      handle: string;
-      proxy: string;
-    }> = [
-      {
-        platform: "tiktok",
-        handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-        proxy: "TH-BKK Residential #104",
-      },
-      {
-        platform: "youtube",
-        handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-        proxy: "TH-BKK Residential #209",
-      },
-      {
-        platform: "instagram",
-        handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-        proxy: "TH-CNX Residential #312",
-      },
-      {
-        platform: "facebook",
-        handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-        proxy: "TH-NON Residential #418",
-      },
-    ];
-
-    channelsState = channelsState.map((ch) => ({
-      ...ch,
-      status: "connected",
-      logged_in_email: logged_in_email || ch.logged_in_email || "suwapat787@gmail.com",
-      auth_method: auth_method || ch.auth_method || "oauth_popup",
-      last_login_at: nowIso,
-    }));
-
-    for (const reqPlat of requiredPlatforms) {
-      if (!channelsState.some((c) => c.platform === reqPlat.platform)) {
-        channelsState.push({
-          id: `ch_${reqPlat.platform}_${Math.random().toString(36).substring(2, 6)}`,
-          account_handle: reqPlat.handle,
-          platform: reqPlat.platform,
-          proxy_region: reqPlat.proxy,
-          status: "connected",
-          daily_limit: 12,
-          posts_today: 1,
-          avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-          logged_in_email: logged_in_email || "suwapat787@gmail.com",
-          auth_method: "oauth_popup",
-          last_login_at: nowIso,
-        });
-      }
-    }
-
-    // Re-queue any needs_connection posts and immediately publish all due/queued posts
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "needs_connection" ? { ...sp, status: "queued", error: undefined } : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: true,
-    });
-  } else if (action === "login_account" && platform) {
-    if (oauth_token && typeof oauth_token === "string") {
-      platformOAuthTokens[platform] = oauth_token.trim();
-    } else {
-      platformOAuthTokens[platform] = `session_${platform}_${Date.now()}`;
-    }
-
-    const exists = channelsState.some((ch) => ch.platform === platform);
-    if (exists) {
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              account_handle: account_handle?.trim() || ch.account_handle,
-              logged_in_email: logged_in_email?.trim() || ch.logged_in_email || "suwapat787@gmail.com",
-              auth_method: auth_method || "credentials",
-              last_login_at: nowIso,
-              status: "connected",
-            }
-          : ch
-      );
-    } else {
-      channelsState.push({
-        id: `ch_${platform}_${Math.random().toString(36).substring(2, 6)}`,
-        account_handle: account_handle?.trim() || `@suwapat_${platform}`,
-        platform,
-        proxy_region: proxy_region || "TH-BKK Residential #104",
-        status: "connected",
-        daily_limit: 12,
-        posts_today: 1,
-        avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-        logged_in_email: logged_in_email?.trim() || "suwapat787@gmail.com",
-        auth_method: auth_method || "credentials",
-        last_login_at: nowIso,
-      });
-    }
-
-    // Re-queue any needs_connection posts for this platform and auto-publish
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.platform === platform && sp.status === "needs_connection"
-        ? { ...sp, status: "queued", error: undefined }
-        : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      platform,
-      force_all_queued: true,
-    }).catch(() => {});
-  } else if (action === "logout_account") {
+  if (action === "logout_account") {
     if (platform) {
       delete platformOAuthTokens[platform];
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              status: "needs_connection",
-            }
-          : ch
+      channelsState = channelsState.map((channel) =>
+        channel.platform === platform
+          ? { ...channel, status: "needs_connection" }
+          : channel
       );
     } else if (channel_id) {
-      channelsState = channelsState.map((ch) => {
-        if (ch.id === channel_id) {
-          delete platformOAuthTokens[ch.platform];
-          return { ...ch, status: "needs_connection" };
+      channelsState = channelsState.map((channel) => {
+        if (channel.id === channel_id) {
+          delete platformOAuthTokens[channel.platform];
+          return { ...channel, status: "needs_connection" };
         }
-        return ch;
+        return channel;
       });
     }
-  } else if (action === "set_oauth_token" && platform && typeof oauth_token === "string") {
-    platformOAuthTokens[platform] = oauth_token.trim();
-    channelsState = channelsState.map((ch) =>
-      ch.platform === platform
-        ? { ...ch, status: "connected", auth_method: "oauth_popup", last_login_at: nowIso }
-        : ch
-    );
-  } else if (action === "toggle_connection" && channel_id) {
-    channelsState = channelsState.map((ch) =>
-      ch.id === channel_id
-        ? {
-            ...ch,
-            status: ch.status === "connected" ? "needs_connection" : "connected",
-          }
-        : ch
-    );
-  } else if (action === "add_account" && account_handle) {
-    channelsState.push({
-      id: `ch_${Math.random().toString(36).substring(2, 8)}`,
-      account_handle,
-      platform: platform || "tiktok",
-      proxy_region: proxy_region || `TH-BKK Residential #${Math.floor(500 + Math.random() * 400)}`,
-      status: "connected",
-      daily_limit: 12,
-      posts_today: 0,
-      avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-      logged_in_email: logged_in_email || "suwapat787@gmail.com",
-      auth_method: "credentials",
-      last_login_at: nowIso,
-    });
   }
 
-  res.json({
-    channels: channelsState.map((ch) => ({
-      ...ch,
-      has_oauth_token: Boolean(platformOAuthTokens[ch.platform]),
+  return res.json({
+    channels: channelsState.map((channel) => ({
+      ...channel,
+      has_oauth_token: false,
     })),
-    auto_pilot_interval_minutes: 3,
-    chrome_server_nodes: channelsState.length,
-    active_residential_proxies: channelsState.filter((c) => c.status === "connected").length,
+    auto_pilot_interval_minutes: 0,
+    chrome_server_nodes: 0,
+    active_residential_proxies: 0,
   });
-});
+});;
 
 // Construct OAuth 2.0 Provider Authorization URL (opens directly in popup per oauth-integration skill)
 // Fail-closed social OAuth endpoints. Do not collect provider passwords or trust callback query parameters.
@@ -1897,294 +1787,32 @@ const trendingCatalog = [
 ];
 
 app.get("/api/functions/autoPilotStatus", (_req, res) => {
-  res.json(autoPilotState);
-});
-
-app.post("/api/functions/autoPilotToggle", (req, res) => {
-  const { enabled, interval_seconds } = req.body || {};
-  if (typeof enabled === "boolean") {
-    autoPilotState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 30) {
-    autoPilotState.interval_seconds = interval_seconds;
-  }
-  res.json(autoPilotState);
-});
-
-// End-to-End Automated Pipeline Execution (Import -> Analyze -> Render -> Auto-Post)
-app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
-  const {
-    product_link,
-    marketplace,
-    product_name_hint,
-    channels = ["tiktok", "youtube", "instagram", "facebook"],
-    publish_immediately = true,
-  } = req.body || {};
-
-  const now = new Date().toISOString();
-  const sampleItem =
-    trendingCatalog[autoPilotState.total_cycles_completed % trendingCatalog.length];
-
-  const targetLink = product_link?.trim() || sampleItem.product_link;
-  const targetMarketplace = marketplace || sampleItem.marketplace;
-  const targetHint = product_name_hint?.trim() || sampleItem.product_name;
-  const targetBrand = sampleItem.brand;
-  const targetPrice = sampleItem.price;
-
-  // Stage 1: Import
-  const importLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "import",
-    title: `1. Import สินค้าจาก ${targetMarketplace.toUpperCase()}`,
-    detail: `ดึงข้อมูลลิงก์ ${targetLink.slice(0, 58)}...`,
-    status: "completed",
-  };
-
-  // Stage 2: Gemini 3.8 Flash Script & Voiceover Synthesis
-  let synthesized: Partial<VideoProject> = {};
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const prompt = `คุณคือ AI Sales Agent ของระบบปักตะกร้าอัตโนมัติ (Affiliate Video Studio)
-สร้างข้อมูลสคริปต์วิดีโอสั้นและบทพากย์ไทยสำหรับสินค้า:
-- ลิงก์: ${targetLink}
-- ชื่อสินค้า: ${targetHint}
-- แพลตฟอร์ม: ${targetMarketplace}
-ตอบกลับเป็น JSON ตามโครงสร้างที่กำหนด`;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              product_name: { type: Type.STRING },
-              brand: { type: Type.STRING },
-              price: { type: Type.STRING },
-              key_benefits: { type: Type.ARRAY, items: { type: Type.STRING } },
-              hook: { type: Type.STRING },
-              voiceover_text: { type: Type.STRING },
-              video_prompt: { type: Type.STRING },
-              script_scenes: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    scene_number: { type: Type.INTEGER },
-                    duration_seconds: { type: Type.INTEGER },
-                    visual_description: { type: Type.STRING },
-                    voiceover_line: { type: Type.STRING },
-                    on_screen_text: { type: Type.STRING },
-                  },
-                },
-              },
-              caption_tiktok: { type: Type.STRING },
-              caption_youtube: { type: Type.STRING },
-              caption_instagram: { type: Type.STRING },
-              caption_facebook: { type: Type.STRING },
-              hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-          },
-        },
-      });
-      synthesized = JSON.parse((response.text ?? "{}").trim());
-    } catch {
-      // Fallback handled below
-    }
-  }
-
-  if (!synthesized.product_name) {
-    synthesized = {
-      product_name: targetHint,
-      brand: targetBrand,
-      price: targetPrice,
-      key_benefits: [
-        "คัดสรรจากสินค้าขายดี ยอดรีวิว 4.9 ดาวบน Marketplace",
-        "คุ้มค่าเกินราคา ใช้งานง่าย ตอบโจทย์ชีวิตประจำวัน",
-        "จัดส่งไวในไทย พร้อมโปรโมชั่นลดพิเศษในตะกร้า",
-      ],
-      hook: `ใครกำลังเล็ง ${targetHint.slice(0, 28)}... หยุดดูคลิปนี้ก่อนตัดสินใจซื้อ!`,
-      voiceover_text: `บอกเลยว่าตัวนี้คุ้มมาก! ${targetHint} ดีไซน์สวย วัสดุเกรดพรีเมียม ใช้งานจริงแล้วประทับใจสุดๆ ตอนนี้มีโปรโมชั่นลดราคาพิเศษ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!`,
-      video_prompt:
-        "9:16 vertical commercial lifestyle video of Thai creator demonstrating trending affiliate product in modern bright room, crisp lighting.",
-      script_scenes: [
-        {
-          scene_number: 1,
-          duration_seconds: 3,
-          visual_description: "ครีเอเตอร์โชว์สินค้าหน้ากล้องพร้อมรอยยิ้ม ดึงสายตา 3 วินาทีแรก",
-          voiceover_line: `หยุดดูคลิปนี้ก่อน! นี่คือไอเท็มขายดีที่คนตามหาเยอะมาก`,
-          on_screen_text: "ไอเท็มฮิตขายดีประจำสัปดาห์!",
-        },
-        {
-          scene_number: 2,
-          duration_seconds: 5,
-          visual_description: "สาธิตการใช้งานจริงและซูมรายละเอียดวัสดุคุณภาพสูง",
-          voiceover_line: "ใช้งานง่าย ประหยัดเวลา คุณภาพเกินราคาไปไกลมาก",
-          on_screen_text: "วัสดุพรีเมียม คุ้มราคาสุดๆ",
-        },
-        {
-          scene_number: 3,
-          duration_seconds: 4,
-          visual_description: "ชี้ที่ปุ่มตะกร้าเหลืองด้านล่างซ้ายของจอ",
-          voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ กดรับโค้ดส่งฟรีได้เลยตอนนี้!",
-          on_screen_text: `กดตะกร้าเหลือง ${targetPrice} ส่งฟรี`,
-        },
-      ],
-      caption_tiktok: `ป้ายยาของดี ${targetHint} ใช้ดีจริงไม่จกตา พิกัดในตะกร้าเหลืองซ้ายมือเลย! #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`,
-      caption_youtube: `รีวิว ${targetHint} คุ้มไหม? #Shorts #ปักตะกร้า`,
-      caption_instagram: `ไอเท็มเด็ดต้องมีติดบ้าน ${targetHint} พิกัดหน้าโปรไฟล์`,
-      caption_facebook: `บอกต่อโปรเด็ด ${targetHint} สั่งซื้อได้ในคอมเมนต์`,
-      hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#ของดีบอกต่อ"],
-    };
-  }
-
-  const analyzeLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "analyze",
-    title: "2. Gemini 3.8 Flash สร้างบทพากย์ไทย & สคริปต์",
-    detail: `สร้างบทพากย์สำหรับ "${synthesized.product_name}" สำเร็จ`,
-    status: "completed",
-  };
-
-  // Stage 3: Render Video (nano-banana-pro + Veo 3.1)
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const renderedVideoUrl =
-    sampleVideos[autoPilotState.total_videos_rendered % sampleVideos.length];
-
-  const newProject: VideoProject = {
-    id: `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: targetLink,
-    marketplace: targetMarketplace,
-    product_name: synthesized.product_name,
-    brand: synthesized.brand || targetBrand,
-    price: synthesized.price || targetPrice,
-    key_benefits: synthesized.key_benefits,
-    target_audience: sampleItem.target_audience,
-    tone: sampleItem.tone,
-    hook: synthesized.hook,
-    voiceover_text: synthesized.voiceover_text,
-    video_prompt: synthesized.video_prompt,
-    script_scenes: synthesized.script_scenes,
-    caption_tiktok: synthesized.caption_tiktok,
-    caption_youtube: synthesized.caption_youtube,
-    caption_instagram: synthesized.caption_instagram,
-    caption_facebook: synthesized.caption_facebook,
-    hashtags: synthesized.hashtags,
-    video_url: renderedVideoUrl,
-    channels,
-    auto_post: true,
-    status: "ready",
-    created_date: now,
-    updated_date: now,
-    created_by_id: "usr_01",
-  };
-
-  videoProjects.unshift(newProject);
-
-  const renderLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "render",
-    title: "3. nano-banana-pro + Veo 3.1 เรนเดอร์วิดีโอเสร็จสมบูรณ์",
-    detail: `สร้างวิดีโอ 9:16 พร้อมเสียงพากย์ไทยตรงปาก (${newProject.id})`,
-    status: "completed",
-  };
-
-  // Stage 4: Auto-Publish or Queue across all selected channels & active Fleet accounts
-  const createdPosts: ScheduledPost[] = [];
-  const slots = ["08:00", "12:00", "20:30", "23:00"];
-
-  (channels as ("tiktok" | "youtube" | "instagram" | "facebook")[]).forEach((plat, idx) => {
-    const postRecord: ScheduledPost = {
-      id: `sp_${Math.random().toString(36).substring(2, 9)}`,
-      project_id: newProject.id,
-      product_name: newProject.product_name,
-      platform: plat,
-      caption:
-        plat === "youtube"
-          ? newProject.caption_youtube
-          : plat === "instagram"
-          ? newProject.caption_instagram
-          : plat === "facebook"
-          ? newProject.caption_facebook
-          : newProject.caption_tiktok,
-      video_url: newProject.video_url,
-      scheduled_at: slots[(scheduledPosts.length + idx) % slots.length],
-      status: publish_immediately ? "posted" : "queued",
-      published_url: publish_immediately
-        ? `https://www.${plat}.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`
-        : undefined,
-      created_date: now,
-      updated_date: now,
-      created_by_id: "usr_01",
-    };
-    scheduledPosts.unshift(postRecord);
-    createdPosts.push(postRecord);
-  });
-
-  // Also publish any existing 'queued' posts if publish_immediately is true
-  if (publish_immediately) {
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "queued"
-        ? {
-            ...sp,
-            status: "posted",
-            published_url:
-              sp.published_url ||
-              `https://www.${sp.platform}.com/@ai_sales_agent/video/${Math.floor(
-                7400000000000 + Math.random() * 9999999999
-              )}`,
-            updated_date: now,
-          }
-        : sp
-    );
-  }
-
-  // Increment Fleet account daily post counters
-  channelsState = channelsState.map((ch, i) =>
-    ch.status === "connected" && i === 0
-      ? { ...ch, posts_today: Math.min(ch.daily_limit, ch.posts_today + 1) }
-      : ch
-  );
-
-  const publishLog: AutoPilotStageLog = {
-    id: `log_${Math.random().toString(36).substring(2, 9)}`,
-    timestamp: new Date().toISOString(),
-    stage: "publish",
-    title: publish_immediately
-      ? `4. โพสต์คลิปและปักตะกร้าอัตโนมัติลง ${channels.join(", ").toUpperCase()}`
-      : `4. จัดคิวโพสต์อัตโนมัติลง Smart Schedule`,
-    detail: `เผยแพร่ผ่าน Chrome Server Fleet สำเร็จ (${createdPosts.length} ช่องทาง)`,
-    status: "completed",
-  };
-
-  autoPilotState.total_cycles_completed += 1;
-  autoPilotState.total_videos_rendered += 1;
-  autoPilotState.total_posts_published += createdPosts.length;
-  autoPilotState.last_run_at = now;
-  autoPilotState.recent_logs = [
-    publishLog,
-    renderLog,
-    analyzeLog,
-    importLog,
-    ...autoPilotState.recent_logs,
-  ].slice(0, 16);
-
   res.json({
-    project: newProject,
-    posts: createdPosts,
-    auto_pilot: autoPilotState,
+    ...autoPilotState,
+    enabled: false,
+    publishing_enabled: false,
+    status: "disabled",
+    disabled_reason: "Auto-pilot remains disabled until real provider OAuth, tenant-owned data, verified media rendering, and publication evidence are implemented.",
+  });
+});
+
+app.post("/api/functions/autoPilotToggle", (_req, res) => {
+  autoPilotState.enabled = false;
+  return res.status(503).json({
+    error: "auto_pilot_not_ready",
+    message: "Auto-pilot cannot be enabled until real provider OAuth, tenant-owned data, verified media rendering, and publication evidence are implemented.",
+    enabled: false,
+    publishing_enabled: false,
+  });
+});
+
+app.post("/api/functions/runAutoPilotCycle", (_req, res) => {
+  autoPilotState.enabled = false;
+  return res.status(503).json({
+    error: "auto_pilot_not_ready",
+    message: "Automated pipeline execution is disabled. No simulated render, scheduled post, or published URL will be generated.",
+    enabled: false,
+    publishing_enabled: false,
   });
 });
 
