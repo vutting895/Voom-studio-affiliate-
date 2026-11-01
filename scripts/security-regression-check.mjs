@@ -31,11 +31,16 @@ const channelStatus = section(
   'app.post("/api/functions/channelStatus"',
   '// Construct OAuth 2.0 Provider Authorization URL'
 );
-for (const action of ["connect_all", "login_account", "set_oauth_token", "toggle_connection", "add_account"]) {
-  assert.ok(channelStatus.includes(`"${action}"`), `Missing blocked social action: ${action}`);
-}
-assert.match(channelStatus, /blockedActions\.has/);
-assert.match(channelStatus, /status\(503\)/);
+assert.match(channelStatus, /action !== "logout_account"/);
+assert.match(channelStatus, /status\\(503\\)/);
+assert.match(channelStatus, /has_oauth_token: false/);
+assert.doesNotMatch(channelStatus, /status: "connected"|session_|oauth_popup|credentials/);
+
+const tokenMap = section(
+  "const platformOAuthTokens: Record<string, string> = {};",
+  "async function publishToPlatform("
+);
+assert.doesNotMatch(tokenMap, /process\\.env|ACCESS_TOKEN/);
 
 const oauthRoutes = section(
   'app.get("/api/oauth/:platform/url"',
