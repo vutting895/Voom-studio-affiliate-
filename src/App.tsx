@@ -263,7 +263,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span className="text-[#C6F24E] flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>LIVE REVENUE ฿45,920.00</span>
+                  <span>SOCIAL PUBLISHING: OFF</span>
                 </span>
               </div>
               <h1 className="text-2xl font-extrabold text-white mt-1">
