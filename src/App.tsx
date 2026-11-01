@@ -57,11 +57,11 @@ export default function App() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
-    enabled: true,
+    enabled: false,
     interval_seconds: 180,
-    total_cycles_completed: 14,
-    total_videos_rendered: 38,
-    total_posts_published: 64,
+    total_cycles_completed: 0,
+    total_videos_rendered: 0,
+    total_posts_published: 0,
     recent_logs: [],
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
