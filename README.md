@@ -287,3 +287,34 @@ only after the Supabase snapshot write succeeds. A failed write returns HTTP 503
 `PERSISTENCE_WRITE_FAILED`. This snapshot adapter preserves the current API
 shape while the entity model is being migrated; it is not a Base44 data import.
 Legacy Base44 export/import remains a separate, explicit operation.
+
+
+### Base44 export import (guarded)
+
+The old Base44 workspace has not been exported or connected in this workflow, so
+no legacy customer records have been claimed as migrated. After obtaining a
+Base44 export, convert/review it into this explicit canonical JSON shape:
+
+```json
+{
+  "videoProjects": [],
+  "scheduledPosts": [],
+  "users": []
+}
+```
+
+Run a dry-run first:
+
+```bash
+npm run migrate:base44-export -- ./base44-export.json
+```
+
+Only after reviewing the checksum and record counts, apply it:
+
+```bash
+npm run migrate:base44-export -- ./base44-export.json --apply
+```
+
+The importer refuses to overwrite a non-empty Affiliate snapshot unless
+`--replace-existing` is explicitly supplied. Keep the export and checksum as
+migration evidence. Do not put OAuth tokens or provider secrets in the export.
