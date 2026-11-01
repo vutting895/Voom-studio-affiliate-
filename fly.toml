@@ -10,8 +10,6 @@ primary_region = "sin"
 [env]
   NODE_ENV = "production"
   PORT = "3000"
-  BASE44_APP_ID = "6ae5cbb4b622045a0030a6b8"
-  BASE44_SERVER_URL = "https://urban-auto-clip-flow.base44.app/api"
 
 [http_service]
   internal_port = 3000

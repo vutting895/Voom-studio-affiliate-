@@ -1,6 +1,6 @@
 # voom — AI Affiliate Short-Video Studio & 4-Channel Auto-Publisher
 
-ระบบสร้างคลิปสั้นปักตะกร้าอัตโนมัติครบวงจร (Shopee / Lazada / TikTok Affiliate) พร้อม **AI Auto-Content Ideation Engine** คิดหัวข้อคอนเทนต์ไวรัลรายวัน เขียนสคริปต์ภาษาไทย เรนเดอร์วิดีโอแนวตั้ง 9:16 และตั้งคิวโพสต์อัตโนมัติลง **TikTok, YouTube Shorts, Instagram Reels และ Facebook Page** เชื่อมต่อฐานข้อมูล **Base44 SDK (`@base44/sdk`)**
+ระบบสร้างคลิปสั้นปักตะกร้าอัตโนมัติครบวงจร (Shopee / Lazada / TikTok Affiliate) พร้อม **AI Auto-Content Ideation Engine** คิดหัวข้อคอนเทนต์ไวรัลรายวัน เขียนสคริปต์ภาษาไทย เรนเดอร์วิดีโอแนวตั้ง 9:16 และตั้งคิวโพสต์อัตโนมัติลง **TikTok, YouTube Shorts, Instagram Reels และ Facebook Page** เชื่อมต่อฐานข้อมูล **VOOM self-hosted REST API**
 
 ---
 
@@ -8,7 +8,7 @@
 
 1. [ฟีเจอร์หลัก (Core Features)](#1-ฟีเจอร์หลัก-core-features)
 2. [สถาปัตยกรรมระบบ (System Architecture)](#2-สถาปัตยกรรมระบบ-system-architecture)
-3. [Base44 Entities & Schema Specification](#3-base44-entities--schema-specification)
+3. [VOOM API Data Models & REST Specification](#3-voomApi-entities--schema-specification)
    - [`VideoProject` Schema & Endpoints](#videoproject)
    - [`ScheduledPost` Schema & Endpoints](#scheduledpost)
    - [`User` Schema & Endpoints](#user)
@@ -41,14 +41,11 @@
 ## 2. สถาปัตยกรรมระบบ (System Architecture)
 
 * **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Three.js (`@react-three/fiber`) + Motion
-* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + `@base44/sdk`
-* **Base44 App Configuration**:
-  * **App ID**: `6ae5cbb4b622045a0030a6b8`
-  * **Base URL**: `https://urban-auto-clip-flow.base44.app/api`
+* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + `VOOM REST API`
 
 ---
 
-## 3. Base44 Entities & Schema Specification
+## 3. VOOM API Data Models & REST Specification
 
 ### `VideoProject`
 
@@ -85,16 +82,16 @@
 
 #### Endpoints (`VideoProject`)
 
-* `GET /entities/VideoProject` — `await base44.entities.VideoProject.list()`
-* `POST /entities/VideoProject` — `await base44.entities.VideoProject.create(data)`
-* `DELETE /entities/VideoProject` — `await base44.entities.VideoProject.deleteMany(filter)`
-* `POST /entities/VideoProject/bulk` — `await base44.entities.VideoProject.bulkCreate([...])`
+* `GET /entities/VideoProject` — `fetch("/api/entities/VideoProject")`
+* `POST /entities/VideoProject` — `fetch("/api/entities/VideoProject", { method: "POST", body: JSON.stringify(data) })`
+* `DELETE /entities/VideoProject` — `fetch("/api/entities/VideoProject", { method: "DELETE", body: JSON.stringify(filter) })`
+* `POST /entities/VideoProject/bulk` — `fetch("/api/entities/VideoProject/bulk", { method: "POST" })`
 * `PUT /entities/VideoProject/bulk` — Bulk update records via REST API
 * `PATCH /entities/VideoProject/update-many` — Update many records by query via REST API
-* `GET /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.get(recordId)`
-* `PUT /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.update(recordId, data)`
-* `DELETE /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.delete(recordId)`
-* `PUT /entities/VideoProject/{VideoProject_id}/restore` — `await base44.entities.VideoProject.restore(recordId)`
+* `GET /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`)`
+* `PUT /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
+* `DELETE /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`, { method: "DELETE" })`
+* `PUT /entities/VideoProject/{VideoProject_id}/restore` — `fetch(`/api/entities/VideoProject/${recordId}/restore`, { method: "PUT" })`
 
 ---
 
@@ -120,16 +117,16 @@
 
 #### Endpoints (`ScheduledPost`)
 
-* `GET /entities/ScheduledPost` — `await base44.entities.ScheduledPost.list()`
-* `POST /entities/ScheduledPost` — `await base44.entities.ScheduledPost.create(data)`
-* `DELETE /entities/ScheduledPost` — `await base44.entities.ScheduledPost.deleteMany(filter)`
-* `POST /entities/ScheduledPost/bulk` — `await base44.entities.ScheduledPost.bulkCreate([...])`
+* `GET /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost")`
+* `POST /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost", { method: "POST", body: JSON.stringify(data) })`
+* `DELETE /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost", { method: "DELETE", body: JSON.stringify(filter) })`
+* `POST /entities/ScheduledPost/bulk` — `fetch("/api/entities/ScheduledPost/bulk", { method: "POST" })`
 * `PUT /entities/ScheduledPost/bulk` — Bulk update records via REST API
 * `PATCH /entities/ScheduledPost/update-many` — Update many records by query via REST API
-* `GET /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.get(recordId)`
-* `PUT /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.update(recordId, data)`
-* `DELETE /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.delete(recordId)`
-* `PUT /entities/ScheduledPost/{ScheduledPost_id}/restore` — `await base44.entities.ScheduledPost.restore(recordId)`
+* `GET /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`)`
+* `PUT /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
+* `DELETE /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`, { method: "DELETE" })`
+* `PUT /entities/ScheduledPost/{ScheduledPost_id}/restore` — `fetch(`/api/entities/ScheduledPost/${recordId}/restore`, { method: "PUT" })`
 
 ---
 
@@ -149,11 +146,11 @@
 
 #### Endpoints (`User`)
 
-* `GET /entities/User` — `await base44.entities.User.list()`
-* `POST /entities/User` — `await base44.entities.User.create(data)`
-* `GET /entities/User/{User_id}` — `await base44.entities.User.get(recordId)`
-* `PUT /entities/User/{User_id}` — `await base44.entities.User.update(recordId, data)`
-* `DELETE /entities/User/{User_id}` — `await base44.entities.User.delete(recordId)`
+* `GET /entities/User` — `await voomApi.entities.User.list()`
+* `POST /entities/User` — `await voomApi.entities.User.create(data)`
+* `GET /entities/User/{User_id}` — `await voomApi.entities.User.get(recordId)`
+* `PUT /entities/User/{User_id}` — `await voomApi.entities.User.update(recordId, data)`
+* `DELETE /entities/User/{User_id}` — `await voomApi.entities.User.delete(recordId)`
 
 ---
 
@@ -179,10 +176,6 @@ GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 
 # URL ของระบบเมื่อขึ้น Production
 APP_URL="https://your-production-domain.run.app"
-
-# Base44 Backend Configuration
-BASE44_APP_ID="6ae5cbb4b622045a0030a6b8"
-BASE44_ACCESS_TOKEN="YOUR_BASE44_PERSONAL_ACCESS_TOKEN"
 
 # OAuth 2.0 Credentials สำหรับเชื่อมต่อ 4 ช่องทางโซเชียลจริง
 TIKTOK_CLIENT_KEY=""
@@ -257,7 +250,6 @@ fly launch --copy-config --no-deploy
 
 # 3. ตั้งค่า Environment Secrets บน Fly.io
 fly secrets set GEMINI_API_KEY="YOUR_GEMINI_API_KEY" \
-  BASE44_ACCESS_TOKEN="YOUR_BASE44_PERSONAL_ACCESS_TOKEN"
 
 # 4. สั่ง Deploy ขึ้น Production
 fly deploy

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Play, Code2, Copy, Check, Shield, Database, Layers, KeyRound, ExternalLink, CheckCircle2 } from "lucide-react";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 
 interface EndpointSpec {
   id: string;
@@ -8,7 +8,7 @@ interface EndpointSpec {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   description: string;
-  sdkCode: string;
+  clientCode: string;
   run: () => Promise<any>;
 }
 
@@ -88,7 +88,7 @@ export const ApiPlayground: React.FC = () => {
   >("VideoProject");
   const [selectedEndpoint, setSelectedEndpoint] = useState<string>("vp_list");
   const [responseJson, setResponseJson] = useState<string>(
-    '// กดปุ่ม "Run Endpoint สด" เพื่อทดสอบการเชื่อมต่อ Base44 SDK & REST API'
+    '// กดปุ่ม "Run Endpoint สด" เพื่อทดสอบการเชื่อมต่อ VOOM API SDK & REST API'
   );
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -162,8 +162,8 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/VideoProject",
       description: "List VideoProject records (supports q, limit, skip, sort_by)",
-      sdkCode: `const records = await base44.entities.VideoProject.list({\n  sort_by: "-created_date",\n  limit: 20\n});`,
-      run: () => base44Api.entities.VideoProject.list({ sort_by: "-created_date", limit: 20 }),
+      clientCode: `const records = await apiClient.entities.VideoProject.list({\n  sort_by: "-created_date",\n  limit: 20\n});`,
+      run: () => apiClient.entities.VideoProject.list({ sort_by: "-created_date", limit: 20 }),
     },
     {
       id: "vp_create",
@@ -171,9 +171,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/VideoProject",
       description: "Create a VideoProject record",
-      sdkCode: `const record = await base44.entities.VideoProject.create({\n  product_link: "https://shopee.co.th/wireless-mic-pro",\n  marketplace: "shopee",\n  product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",\n  status: "script_ready",\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_post: true\n});`,
+      clientCode: `const record = await apiClient.entities.VideoProject.create({\n  product_link: "https://shopee.co.th/wireless-mic-pro",\n  marketplace: "shopee",\n  product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",\n  status: "script_ready",\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_post: true\n});`,
       run: () =>
-        base44Api.entities.VideoProject.create({
+        apiClient.entities.VideoProject.create({
           product_link: "https://shopee.co.th/wireless-mic-pro",
           marketplace: "shopee",
           product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",
@@ -188,9 +188,9 @@ export const ApiPlayground: React.FC = () => {
       method: "DELETE",
       path: "/entities/VideoProject",
       description: "Delete multiple VideoProject records by query filter",
-      sdkCode: `await base44.entities.VideoProject.deleteMany({\n  product_link: "Example product_link"\n});`,
+      clientCode: `await apiClient.entities.VideoProject.deleteMany({\n  product_link: "Example product_link"\n});`,
       run: () =>
-        base44Api.entities.VideoProject.deleteMany({
+        apiClient.entities.VideoProject.deleteMany({
           product_link: "Example product_link",
         }),
     },
@@ -200,9 +200,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/VideoProject/bulk",
       description: "Bulk create VideoProject records",
-      sdkCode: `const records = await base44.entities.VideoProject.bulkCreate([\n  { product_link: "https://shopee.co.th/item-1", status: "analyzing" },\n  { product_link: "https://lazada.co.th/item-2", marketplace: "lazada", status: "analyzing" }\n]);`,
+      clientCode: `const records = await apiClient.entities.VideoProject.bulkCreate([\n  { product_link: "https://shopee.co.th/item-1", status: "analyzing" },\n  { product_link: "https://lazada.co.th/item-2", marketplace: "lazada", status: "analyzing" }\n]);`,
       run: () =>
-        base44Api.entities.VideoProject.bulkCreate([
+        apiClient.entities.VideoProject.bulkCreate([
           {
             product_link: "https://shopee.co.th/item-bulk-1",
             product_name: "สินค้า Bulk #1 (Shopee)",
@@ -222,11 +222,11 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/bulk",
       description: "Bulk update VideoProject records (REST API)",
-      sdkCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
+      clientCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
       run: async () => {
-        const list = await base44Api.entities.VideoProject.list({ limit: 1 });
+        const list = await apiClient.entities.VideoProject.list({ limit: 1 });
         const targetId = list[0]?.id || "vp_01";
-        return base44Api.entities.VideoProject.bulkUpdate([
+        return apiClient.entities.VideoProject.bulkUpdate([
           { id: targetId, auto_post: true, tone: "ป้ายยากระชับ ปิดการขายไว" },
         ]);
       },
@@ -237,9 +237,9 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/VideoProject/update-many",
       description: "Update many VideoProject records by query (REST API)",
-      sdkCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
+      clientCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
       run: () =>
-        base44Api.entities.VideoProject.updateMany(
+        apiClient.entities.VideoProject.updateMany(
           { marketplace: "shopee" },
           { auto_post: true }
         ),
@@ -250,10 +250,10 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/VideoProject/{VideoProject_id}",
       description: "Get a VideoProject record by ID",
-      sdkCode: `const record = await base44.entities.VideoProject.get(recordId);`,
+      clientCode: `const record = await apiClient.entities.VideoProject.get(recordId);`,
       run: async () => {
-        const list = await base44Api.entities.VideoProject.list({ limit: 1 });
-        return base44Api.entities.VideoProject.get(list[0]?.id || "vp_01");
+        const list = await apiClient.entities.VideoProject.list({ limit: 1 });
+        return apiClient.entities.VideoProject.get(list[0]?.id || "vp_01");
       },
     },
     {
@@ -262,10 +262,10 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/{VideoProject_id}",
       description: "Update a VideoProject record",
-      sdkCode: `const record = await base44.entities.VideoProject.update(recordId, {\n  status: "ready"\n});`,
+      clientCode: `const record = await apiClient.entities.VideoProject.update(recordId, {\n  status: "ready"\n});`,
       run: async () => {
-        const list = await base44Api.entities.VideoProject.list({ limit: 1 });
-        return base44Api.entities.VideoProject.update(list[0]?.id || "vp_01", {
+        const list = await apiClient.entities.VideoProject.list({ limit: 1 });
+        return apiClient.entities.VideoProject.update(list[0]?.id || "vp_01", {
           auto_post: true,
         });
       },
@@ -276,14 +276,14 @@ export const ApiPlayground: React.FC = () => {
       method: "DELETE",
       path: "/entities/VideoProject/{VideoProject_id}",
       description: "Delete a VideoProject record",
-      sdkCode: `await base44.entities.VideoProject.delete(recordId);`,
+      clientCode: `await apiClient.entities.VideoProject.delete(recordId);`,
       run: async () => {
-        const created = await base44Api.entities.VideoProject.create({
+        const created = await apiClient.entities.VideoProject.create({
           product_link: "https://shopee.co.th/temp-delete-test",
           product_name: "โปรเจกต์ทดสอบลบ/กู้คืน",
           status: "analyzing",
         });
-        return base44Api.entities.VideoProject.delete(created.id);
+        return apiClient.entities.VideoProject.delete(created.id);
       },
     },
     {
@@ -292,8 +292,8 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/{VideoProject_id}/restore",
       description: "Restore a deleted VideoProject record",
-      sdkCode: `const record = await base44.entities.VideoProject.restore(recordId);`,
-      run: () => base44Api.entities.VideoProject.restore("vp_restored_demo"),
+      clientCode: `const record = await apiClient.entities.VideoProject.restore(recordId);`,
+      run: () => apiClient.entities.VideoProject.restore("vp_restored_demo"),
     },
 
     // ================= ScheduledPost (10 Endpoints) =================
@@ -303,8 +303,8 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/ScheduledPost",
       description: "List ScheduledPost records (supports q, limit, skip, sort_by)",
-      sdkCode: `const records = await base44.entities.ScheduledPost.list({\n  sort_by: "-created_date"\n});`,
-      run: () => base44Api.entities.ScheduledPost.list({ sort_by: "-created_date" }),
+      clientCode: `const records = await apiClient.entities.ScheduledPost.list({\n  sort_by: "-created_date"\n});`,
+      run: () => apiClient.entities.ScheduledPost.list({ sort_by: "-created_date" }),
     },
     {
       id: "sp_create",
@@ -312,9 +312,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/ScheduledPost",
       description: "Create a ScheduledPost record",
-      sdkCode: `const record = await base44.entities.ScheduledPost.create({\n  project_id: "vp_01",\n  product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู",\n  platform: "tiktok",\n  scheduled_at: "20:30",\n  status: "queued"\n});`,
+      clientCode: `const record = await apiClient.entities.ScheduledPost.create({\n  project_id: "vp_01",\n  product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู",\n  platform: "tiktok",\n  scheduled_at: "20:30",\n  status: "queued"\n});`,
       run: () =>
-        base44Api.entities.ScheduledPost.create({
+        apiClient.entities.ScheduledPost.create({
           project_id: "vp_01",
           product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู",
           platform: "tiktok",
@@ -329,9 +329,9 @@ export const ApiPlayground: React.FC = () => {
       method: "DELETE",
       path: "/entities/ScheduledPost",
       description: "Delete multiple ScheduledPost records by query filter",
-      sdkCode: `await base44.entities.ScheduledPost.deleteMany({\n  project_id: "Example project_id"\n});`,
+      clientCode: `await apiClient.entities.ScheduledPost.deleteMany({\n  project_id: "Example project_id"\n});`,
       run: () =>
-        base44Api.entities.ScheduledPost.deleteMany({
+        apiClient.entities.ScheduledPost.deleteMany({
           project_id: "Example project_id",
         }),
     },
@@ -341,9 +341,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/ScheduledPost/bulk",
       description: "Bulk create ScheduledPost records",
-      sdkCode: `const records = await base44.entities.ScheduledPost.bulkCreate([\n  { project_id: "vp_01", platform: "tiktok", status: "queued" },\n  { project_id: "vp_01", platform: "youtube", status: "queued" }\n]);`,
+      clientCode: `const records = await apiClient.entities.ScheduledPost.bulkCreate([\n  { project_id: "vp_01", platform: "tiktok", status: "queued" },\n  { project_id: "vp_01", platform: "youtube", status: "queued" }\n]);`,
       run: () =>
-        base44Api.entities.ScheduledPost.bulkCreate([
+        apiClient.entities.ScheduledPost.bulkCreate([
           {
             project_id: "vp_01",
             product_name: "แคมเปญโพสต์ 4 ช่องทาง",
@@ -364,11 +364,11 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/ScheduledPost/bulk",
       description: "Bulk update ScheduledPost records (REST API)",
-      sdkCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
+      clientCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
       run: async () => {
-        const list = await base44Api.entities.ScheduledPost.list({ limit: 1 });
+        const list = await apiClient.entities.ScheduledPost.list({ limit: 1 });
         const targetId = list[0]?.id || "sp_01";
-        return base44Api.entities.ScheduledPost.bulkUpdate([
+        return apiClient.entities.ScheduledPost.bulkUpdate([
           { id: targetId, scheduled_at: "21:00" },
         ]);
       },
@@ -379,9 +379,9 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/ScheduledPost/update-many",
       description: "Update many ScheduledPost records by query (REST API)",
-      sdkCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
+      clientCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
       run: () =>
-        base44Api.entities.ScheduledPost.updateMany(
+        apiClient.entities.ScheduledPost.updateMany(
           { platform: "tiktok" },
           { scheduled_at: "20:30" }
         ),
@@ -392,10 +392,10 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/ScheduledPost/{ScheduledPost_id}",
       description: "Get a ScheduledPost record by ID",
-      sdkCode: `const record = await base44.entities.ScheduledPost.get(recordId);`,
+      clientCode: `const record = await apiClient.entities.ScheduledPost.get(recordId);`,
       run: async () => {
-        const list = await base44Api.entities.ScheduledPost.list({ limit: 1 });
-        return base44Api.entities.ScheduledPost.get(list[0]?.id || "sp_01");
+        const list = await apiClient.entities.ScheduledPost.list({ limit: 1 });
+        return apiClient.entities.ScheduledPost.get(list[0]?.id || "sp_01");
       },
     },
     {
@@ -404,10 +404,10 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/ScheduledPost/{ScheduledPost_id}",
       description: "Update a ScheduledPost record",
-      sdkCode: `const record = await base44.entities.ScheduledPost.update(recordId, {\n  status: "posted"\n});`,
+      clientCode: `const record = await apiClient.entities.ScheduledPost.update(recordId, {\n  status: "posted"\n});`,
       run: async () => {
-        const list = await base44Api.entities.ScheduledPost.list({ limit: 1 });
-        return base44Api.entities.ScheduledPost.update(list[0]?.id || "sp_01", {
+        const list = await apiClient.entities.ScheduledPost.list({ limit: 1 });
+        return apiClient.entities.ScheduledPost.update(list[0]?.id || "sp_01", {
           scheduled_at: "20:45",
         });
       },
@@ -418,14 +418,14 @@ export const ApiPlayground: React.FC = () => {
       method: "DELETE",
       path: "/entities/ScheduledPost/{ScheduledPost_id}",
       description: "Delete a ScheduledPost record",
-      sdkCode: `await base44.entities.ScheduledPost.delete(recordId);`,
+      clientCode: `await apiClient.entities.ScheduledPost.delete(recordId);`,
       run: async () => {
-        const created = await base44Api.entities.ScheduledPost.create({
+        const created = await apiClient.entities.ScheduledPost.create({
           project_id: "vp_01",
           platform: "tiktok",
           status: "queued",
         });
-        return base44Api.entities.ScheduledPost.delete(created.id);
+        return apiClient.entities.ScheduledPost.delete(created.id);
       },
     },
     {
@@ -434,8 +434,8 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/ScheduledPost/{ScheduledPost_id}/restore",
       description: "Restore a deleted ScheduledPost record",
-      sdkCode: `const record = await base44.entities.ScheduledPost.restore(recordId);`,
-      run: () => base44Api.entities.ScheduledPost.restore("sp_restored_demo"),
+      clientCode: `const record = await apiClient.entities.ScheduledPost.restore(recordId);`,
+      run: () => apiClient.entities.ScheduledPost.restore("sp_restored_demo"),
     },
 
     // ================= User (5 Endpoints) =================
@@ -445,8 +445,8 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/User",
       description: "List User records (supports q, limit, skip, sort_by)",
-      sdkCode: `const records = await base44.entities.User.list();`,
-      run: () => base44Api.entities.User.list(),
+      clientCode: `const records = await apiClient.entities.User.list();`,
+      run: () => apiClient.entities.User.list(),
     },
     {
       id: "usr_create",
@@ -454,9 +454,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/User",
       description: "Create a User record",
-      sdkCode: `const record = await base44.entities.User.create({\n  email: "creator@voom.app",\n  full_name: "Voom Affiliate Creator",\n  role: "user"\n});`,
+      clientCode: `const record = await apiClient.entities.User.create({\n  email: "creator@voom.app",\n  full_name: "Voom Affiliate Creator",\n  role: "user"\n});`,
       run: () =>
-        base44Api.entities.User.create({
+        apiClient.entities.User.create({
           email: "creator@voom.app",
           full_name: "Voom Affiliate Creator",
           role: "user",
@@ -468,8 +468,8 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/entities/User/{User_id}",
       description: "Get a User record by ID",
-      sdkCode: `const record = await base44.entities.User.get(recordId);`,
-      run: () => base44Api.entities.User.get("usr_01"),
+      clientCode: `const record = await apiClient.entities.User.get(recordId);`,
+      run: () => apiClient.entities.User.get("usr_01"),
     },
     {
       id: "usr_update",
@@ -477,9 +477,9 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/User/{User_id}",
       description: "Update a User record",
-      sdkCode: `const record = await base44.entities.User.update(recordId, {\n  role: "admin"\n});`,
+      clientCode: `const record = await apiClient.entities.User.update(recordId, {\n  role: "admin"\n});`,
       run: () =>
-        base44Api.entities.User.update("usr_01", {
+        apiClient.entities.User.update("usr_01", {
           role: "admin",
         }),
     },
@@ -489,14 +489,14 @@ export const ApiPlayground: React.FC = () => {
       method: "DELETE",
       path: "/entities/User/{User_id}",
       description: "Delete a User record",
-      sdkCode: `await base44.entities.User.delete(recordId);`,
+      clientCode: `await apiClient.entities.User.delete(recordId);`,
       run: async () => {
-        const temp = await base44Api.entities.User.create({
+        const temp = await apiClient.entities.User.create({
           email: "temp@voom.app",
           full_name: "Temp Operator",
           role: "user",
         });
-        return base44Api.entities.User.delete(temp.id);
+        return apiClient.entities.User.delete(temp.id);
       },
     },
 
@@ -507,8 +507,8 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/publishDuePosts",
       description: "Process and publish queued ScheduledPost records that are due",
-      sdkCode: `const result = await base44.functions.invoke("publishDuePosts", {\n  force_all_queued: true\n});`,
-      run: () => base44Api.functions.publishDuePosts({ force_all_queued: true }),
+      clientCode: `const result = await apiClient.functions.invoke("publishDuePosts", {\n  force_all_queued: true\n});`,
+      run: () => apiClient.functions.publishDuePosts({ force_all_queued: true }),
     },
     {
       id: "fn_channelStatus",
@@ -516,8 +516,8 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/channelStatus",
       description: "Check or connect all 4 social platform accounts",
-      sdkCode: `const result = await base44.functions.invoke("channelStatus", {\n  action: "connect_all"\n});`,
-      run: () => base44Api.functions.channelStatus({ action: "connect_all" }),
+      clientCode: `const result = await apiClient.functions.invoke("channelStatus", {\n  action: "connect_all"\n});`,
+      run: () => apiClient.functions.channelStatus({ action: "connect_all" }),
     },
     {
       id: "fn_ideateContentBatch",
@@ -525,9 +525,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/ideateContentBatch",
       description: "AI Auto-Content Ideation: generate viral ideas from 3 sources & run full 4-channel pipeline",
-      sdkCode: `const result = await base44.functions.invoke("ideateContentBatch", {\n  batch_size: 2,\n  sources: ["daily_trend", "project_remix", "google_search"],\n  target_channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_publish_immediately: false\n});`,
+      clientCode: `const result = await apiClient.functions.invoke("ideateContentBatch", {\n  batch_size: 2,\n  sources: ["daily_trend", "project_remix", "google_search"],\n  target_channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_publish_immediately: false\n});`,
       run: () =>
-        base44Api.functions.ideateContentBatch({
+        apiClient.functions.ideateContentBatch({
           batch_size: 2,
           sources: ["daily_trend", "project_remix", "google_search"],
           target_channels: ["tiktok", "youtube", "instagram", "facebook"],
@@ -540,9 +540,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/ideationScheduler",
       description: "Configure daily automated AI content ideation schedule (Thailand time UTC+7)",
-      sdkCode: `const schedule = await base44.functions.invoke("ideationScheduler", {\n  enabled: true,\n  daily_run_times: ["07:30", "11:30", "19:00"],\n  batch_size_per_run: 2\n});`,
+      clientCode: `const schedule = await apiClient.functions.invoke("ideationScheduler", {\n  enabled: true,\n  daily_run_times: ["07:30", "11:30", "19:00"],\n  batch_size_per_run: 2\n});`,
       run: () =>
-        base44Api.functions.ideationScheduler({
+        apiClient.functions.ideationScheduler({
           enabled: true,
           daily_run_times: ["07:30", "11:30", "19:00"],
           batch_size_per_run: 2,
@@ -554,9 +554,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/runAutoPilotCycle",
       description: "Run a single end-to-end Auto-Pilot video generation and 4-channel scheduling cycle",
-      sdkCode: `const cycle = await base44.functions.invoke("runAutoPilotCycle", {\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  publish_immediately: false\n});`,
+      clientCode: `const cycle = await apiClient.functions.invoke("runAutoPilotCycle", {\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  publish_immediately: false\n});`,
       run: () =>
-        base44Api.functions.runAutoPilotCycle({
+        apiClient.functions.runAutoPilotCycle({
           channels: ["tiktok", "youtube", "instagram", "facebook"],
           publish_immediately: false,
         }),
@@ -567,7 +567,7 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/api/mcp/fly",
       description: "Inspect Fly.io Read-Only MCP Connector status for app voom-studio-affiliate",
-      sdkCode: `const mcpConfig = await fetch("/api/mcp/fly").then((r) => r.json());`,
+      clientCode: `const mcpConfig = await fetch("/api/mcp/fly").then((r) => r.json());`,
       run: async () => {
         const [config, overview] = await Promise.all([
           fetch("/api/mcp/fly").then((r) => r.json()),
@@ -582,7 +582,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/api/mcp/fly/diagnostics",
       description: "Run Fly.io Read-Only MCP Diagnostics (Connected vs Not Connected vs Permission Denied)",
-      sdkCode: `const report = await fetch("/api/mcp/fly/diagnostics", {\n  method: "POST"\n}).then((r) => r.json());`,
+      clientCode: `const report = await fetch("/api/mcp/fly/diagnostics", {\n  method: "POST"\n}).then((r) => r.json());`,
       run: async () => {
         const res = await fetch("/api/mcp/fly/diagnostics", {
           method: "POST",
@@ -598,7 +598,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/api/mcp/fly/tools/call",
       description: "Test Read-Only MCP Policy Guard (get_app on voom-studio-affiliate vs blocked get_machine_configuration & deploy_app)",
-      sdkCode: `const res = await fetch("/api/mcp/fly/tools/call", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ tool_name: "get_app", arguments: { app_name: "voom-studio-affiliate" } })\n}).then((r) => r.json());`,
+      clientCode: `const res = await fetch("/api/mcp/fly/tools/call", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ tool_name: "get_app", arguments: { app_name: "voom-studio-affiliate" } })\n}).then((r) => r.json());`,
       run: async () => {
         const [allowedToolCheck, blockedSensitiveConfig, blockedDeploy] = await Promise.all([
           fetch("/api/mcp/fly/tools/call", {
@@ -661,20 +661,13 @@ export const ApiPlayground: React.FC = () => {
     }
   };
 
-  const sdkSnippet = `import { createClient } from '@base44/sdk';
-
-const base44 = createClient({
-  appId: "${base44Api.appId}",
-  headers: {
-    "Authorization": "Bearer YOUR_PERSONAL_ACCESS_TOKEN"
-  }
-});
+  const clientSnippet = `import { apiClient } from "../services/apiClient";
 
 // ${activeSpec.description}
-${activeSpec.sdkCode}`;
+${activeSpec.clientCode}`;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(sdkSnippet);
+    navigator.clipboard.writeText(clientSnippet);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -701,13 +694,13 @@ ${activeSpec.sdkCode}`;
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] uppercase mb-1">
               <Shield className="w-3.5 h-3.5" />
-              <span>ADMIN DEVELOPER CONSOLE · BASE44 ENTITIES & SDK SPECIFICATION</span>
+              <span>ADMIN DEVELOPER CONSOLE · VOOM REST API</span>
             </div>
             <h2 className="text-lg font-bold text-white">
-              Base44 SDK & REST API Explorer — VideoProject, ScheduledPost & User
+              VOOM REST API Explorer — VideoProject, ScheduledPost & User
             </h2>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-0.5">
-              App ID: {base44Api.appId} · Base URL: {base44Api.baseUrl}
+              Self-hosted Express API · Base URL: /api
             </p>
           </div>
 
@@ -843,13 +836,13 @@ ${activeSpec.sdkCode}`;
           ))}
         </div>
 
-        {/* SDK Snippet & Live JSON Response */}
+        {/* REST Request & Live JSON Response */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
           <div className="lg:col-span-5 bg-[#0E0E11] border border-zinc-800 rounded-xl p-4">
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-3">
               <span className="flex items-center gap-1.5 font-mono-tabular">
                 <Code2 className="w-4 h-4 text-[#C6F24E]" />
-                <span>@base44/sdk & REST Snippet</span>
+                <span>VOOM API Client Example</span>
               </span>
               <button
                 onClick={handleCopy}
@@ -864,7 +857,7 @@ ${activeSpec.sdkCode}`;
               </button>
             </div>
             <pre className="text-xs font-mono-tabular text-zinc-200 overflow-x-auto leading-relaxed">
-              {sdkSnippet}
+              {clientSnippet}
             </pre>
           </div>
 

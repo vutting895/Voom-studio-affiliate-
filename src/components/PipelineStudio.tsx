@@ -29,7 +29,7 @@ import {
   PlatformType,
   ProjectStatus,
 } from "../types";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 
 interface PipelineStudioProps {
   projects: VideoProject[];
@@ -116,7 +116,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleConnectAllChannels = async () => {
     setConnectingAll(true);
     try {
-      await base44Api.functions.channelStatus({ action: "connect_all" });
+      await apiClient.functions.channelStatus({ action: "connect_all" });
       setSelectedChannels(["tiktok", "youtube", "instagram", "facebook"]);
       setAutoPost(true);
       await onRefresh();
@@ -173,7 +173,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     setGenerationStep("analyzing");
     try {
       // Step 1: Analyze Product & Generate Script + Multi-Platform Captions
-      const created = await base44Api.functions.analyzeProduct({
+      const created = await apiClient.functions.analyzeProduct({
         product_link: productLink.trim(),
         marketplace,
         product_name_hint: productNameHint.trim() || undefined,
@@ -189,7 +189,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
       // Step 2: Automatically Render 9:16 Vertical Video (+ Auto-Publish if autoPost is true)
       setGenerationStep("rendering");
-      const rendered = await base44Api.functions.renderProjectVideo({
+      const rendered = await apiClient.functions.renderProjectVideo({
         project_id: created.id,
       });
 
@@ -235,7 +235,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       });
       const data = await res.json();
       if (data.image_url) {
-        await base44Api.entities.VideoProject.update(project.id, {
+        await apiClient.entities.VideoProject.update(project.id, {
           thumbnail_url: data.image_url,
           product_image_url: data.image_url,
         });
@@ -252,7 +252,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleRenderVideo = async (project: VideoProject) => {
     setRenderingId(project.id);
     try {
-      const result = await base44Api.functions.renderProjectVideo({
+      const result = await apiClient.functions.renderProjectVideo({
         project_id: project.id,
       });
       await onRefresh();
@@ -274,7 +274,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     }
     setPublishingId(project.id);
     try {
-      await base44Api.functions.publishPost({
+      await apiClient.functions.publishPost({
         project_id: project.id,
         platforms: publishChannels,
         scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
@@ -320,7 +320,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
   const handleDeleteProject = async (id: string) => {
     try {
-      await base44Api.entities.VideoProject.delete(id);
+      await apiClient.entities.VideoProject.delete(id);
       await onRefresh();
       if (selectedId === id) {
         const remaining = projects.filter((p) => p.id !== id);
@@ -335,7 +335,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleBulkDemoImport = async () => {
     setGenerationStep("analyzing");
     try {
-      const res = await base44Api.functions.ideateContentBatch({
+      const res = await apiClient.functions.ideateContentBatch({
         batch_size: 3,
         sources: ["daily_trend", "project_remix", "google_search"],
         target_channels: selectedChannels.length > 0 ? selectedChannels : ["tiktok", "youtube", "instagram", "facebook"],

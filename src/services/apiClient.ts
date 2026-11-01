@@ -13,12 +13,6 @@ import {
   ContentIdeationSchedule,
 } from "../types";
 
-/**
- * Base44-compatible API client configured for Urban Auto Clip Flow (6ae5cbb4b622045a0030a6b8)
- * Routes requests through our server-side endpoints (/api/entities/* and /api/functions/*)
- * which synchronize with @base44/sdk and server-side Gemini 3.8 Flash.
- */
-
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     headers: {
@@ -33,10 +27,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export const base44Api = {
-  appId: "6ae5cbb4b622045a0030a6b8",
-  baseUrl: "https://urban-auto-clip-flow.base44.app/api",
-
+export const apiClient = {
   entities: {
     VideoProject: {
       list: (params?: { q?: Record<string, any>; limit?: number; skip?: number; sort_by?: string }) => {

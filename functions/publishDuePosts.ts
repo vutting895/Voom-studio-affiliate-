@@ -1,5 +1,3 @@
-import { createClient } from "@base44/sdk";
-
 export type PlatformType = "tiktok" | "youtube" | "instagram" | "facebook";
 export type ScheduledPostStatus = "queued" | "posted" | "failed" | "needs_connection";
 
@@ -423,8 +421,6 @@ export async function publishDuePosts(params: {
   videoProjects: VideoProjectRef[];
   channelsState: FleetChannelRef[];
   oauthTokens: Record<string, string>;
-  base44AppId?: string;
-  base44AccessToken?: string;
   triggered_by?: "scheduled_workflow" | "manual";
   force_all_queued?: boolean;
   platform?: PlatformType;
@@ -435,8 +431,6 @@ export async function publishDuePosts(params: {
     videoProjects,
     channelsState,
     oauthTokens,
-    base44AppId = "6ae5cbb4b622045a0030a6b8",
-    base44AccessToken = "",
     triggered_by = "manual",
     force_all_queued = false,
     platform,
@@ -446,35 +440,7 @@ export async function publishDuePosts(params: {
   const nowIso = new Date().toISOString();
   const { formatted: currentThTime } = getCurrentThailandTimeHHMM();
 
-  const base44 = base44AccessToken
-    ? createClient({
-        appId: base44AppId,
-        headers: { Authorization: `Bearer ${base44AccessToken}` },
-      })
-    : null;
-
-  // 1. Synchronize any queued records from Base44 remote entity store if configured
-  const remoteScheduledPostIds = new Set<string>();
-  if (base44) {
-    try {
-      const remoteQueued = await base44.entities.ScheduledPost.list();
-      if (Array.isArray(remoteQueued)) {
-        for (const r of remoteQueued as any[]) {
-          if (r && r.id) {
-            remoteScheduledPostIds.add(String(r.id));
-            if (
-              r.status === "queued" &&
-              !scheduledPosts.some((local) => local.id === r.id)
-            ) {
-              scheduledPosts.push(r as ScheduledPostEntity);
-            }
-          }
-        }
-      }
-    } catch {
-      // Fallback to synchronized memory store
-    }
-  }
+  // Process records held by this Express API instance.
 
   // 2. Filter `ScheduledPost` where `status === 'queued'` (and optional platform filter)
   const queuedRecords = scheduledPosts.filter(
@@ -548,20 +514,6 @@ export async function publishDuePosts(params: {
           ...channelsState[chIdx],
           posts_today: channelsState[chIdx].posts_today + 1,
         };
-      }
-    }
-
-    // Persist status transition back to Base44 ScheduledPost entity ONLY if the record exists remotely
-    if (base44 && remoteScheduledPostIds.has(post.id)) {
-      try {
-        await base44.entities.ScheduledPost.update(post.id, {
-          status: dispatchResult.status,
-          published_url: dispatchResult.published_url,
-          error: dispatchResult.error,
-          updated_date: nowIso,
-        } as any);
-      } catch {
-        // Continue processing remaining due posts even if remote sync fails
       }
     }
 

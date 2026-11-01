@@ -82,7 +82,7 @@
                                        │
                                        ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│                   Express + Base44 & Gemini Server Engine                    │
+│                   Express + VOOM self-hosted API & Gemini Server Engine                    │
 │  ┌─────────────────────────┐   ┌────────────────────────┐   ┌─────────────┐  │
 │  │ Multi-Source Gatherer   │──▶│ Gemini 3.8 Flash +     │──▶│ Full-Cycle  │  │
 │  │ • Daily Trend Catalog   │   │ Google Search Grounding│   │ Producer    │  │
@@ -104,7 +104,7 @@
 - **Data Model & State**:
   - **`ContentIdeaRecord`**: เก็บประวัติไอเดียที่ AI คิดขึ้น (`id`, `source_type`: `'daily_trend' | 'project_remix' | 'google_search'`, `trend_keyword`, `product_name`, `marketplace`, `viral_hook`, `angle_rationale`, `project_id`, `queued_post_ids`, `created_at`)
   - **`ContentIdeationSchedule`**: สถานะการตั้งเวลาคิดคอนเทนต์รายวัน (`enabled`, `daily_run_times`: เช่น `["09:00", "18:00"]`, `batch_size_per_run`, `sources_enabled`, `target_channels`, `auto_publish_immediately`, `last_run_at`, `next_run_at`, `total_ideas_generated`, `recent_ideas`: `ContentIdeaRecord[]`)
-  - เชื่อมโยงโดยตรงกับเอนทิตี **`VideoProject`** และ **`ScheduledPost`** ของ Base44 เพื่อให้ทุกคอนเทนต์ที่คิดขึ้นถูกบันทึกเป็นโปรเจกต์จริงและเข้าคิวโพสต์จริงทั้ง 4 แพลตฟอร์ม
+  - เชื่อมโยงโดยตรงกับเอนทิตี **`VideoProject`** และ **`ScheduledPost`** ของ VOOM self-hosted API เพื่อให้ทุกคอนเทนต์ที่คิดขึ้นถูกบันทึกเป็นโปรเจกต์จริงและเข้าคิวโพสต์จริงทั้ง 4 แพลตฟอร์ม
 - **Interactive Component & State Mapping**:
   - **ปุ่มสั่งคิดและสร้างคอนเทนต์แบบชุด (1-Click Batch Ideate & Queue)**: เรียก `POST /api/functions/ideateContentBatch` พร้อมรายการแหล่งข้อมูลที่เลือก จำนวนคลิป (1–5 คลิป) คำค้นหาเสริม และช่องทางปลายทาง ระบบสร้าง `VideoProject` และ `ScheduledPost` ครบทุกช่องทางแล้วอัปเดตหน้าจอทันที
   - **แผงตั้งเวลาคิดคอนเทนต์อัตโนมัติรายวัน (Daily Ideation Schedule Controls)**: เรียก `POST /api/functions/ideationScheduler` เพื่อเปิด/ปิดการทำงานอัตโนมัติ เปลี่ยนรอบเวลาทำงานรายวัน ปรับจำนวนคลิปต่อรอบ และรองรับการกดรันรอบรายวันทันที

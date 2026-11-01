@@ -33,7 +33,7 @@ import {
   ContentIdeationSchedule,
   ContentIdeaRecord,
 } from "../types";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 
 interface AutoPilotHubProps {
   autoPilot: AutoPilotStatus;
@@ -128,7 +128,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
 
   const loadIdeationSchedule = useCallback(async () => {
     try {
-      const sched = await base44Api.functions.ideationScheduler();
+      const sched = await apiClient.functions.ideationScheduler();
       setIdeationSchedule(sched);
       if (sched.sources_enabled?.length) {
         setSelectedSources(sched.sources_enabled);
@@ -189,7 +189,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
       await new Promise((r) => setTimeout(r, 400));
       setIdeationStage(3);
 
-      const result = await base44Api.functions.ideateContentBatch({
+      const result = await apiClient.functions.ideateContentBatch({
         batch_size: batchSize,
         sources: selectedSources,
         custom_niche_keyword: nicheKeyword.trim() || undefined,
@@ -221,7 +221,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
     if (!ideationSchedule) return;
     try {
       const nextEnabled = !ideationSchedule.enabled;
-      const updated = await base44Api.functions.ideationScheduler({
+      const updated = await apiClient.functions.ideationScheduler({
         enabled: nextEnabled,
       });
       setIdeationSchedule(updated);
@@ -243,7 +243,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
     }
     try {
       const nextSlots = [...ideationSchedule.daily_run_times, newSlotInput].sort();
-      const updated = await base44Api.functions.ideationScheduler({
+      const updated = await apiClient.functions.ideationScheduler({
         daily_run_times: nextSlots,
       });
       setIdeationSchedule(updated);
@@ -263,7 +263,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
       const nextSlots = ideationSchedule.daily_run_times.filter(
         (s) => s !== slotToRemove
       );
-      const updated = await base44Api.functions.ideationScheduler({
+      const updated = await apiClient.functions.ideationScheduler({
         daily_run_times: nextSlots,
       });
       setIdeationSchedule(updated);
@@ -277,7 +277,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
     setBatchSize(count);
     if (!ideationSchedule) return;
     try {
-      const updated = await base44Api.functions.ideationScheduler({
+      const updated = await apiClient.functions.ideationScheduler({
         batch_size_per_run: count,
         sources_enabled: selectedSources,
         target_channels: ideationPlatforms,
@@ -297,7 +297,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
   const handleToggleAutoPilot = async () => {
     try {
       const nextState = !autoPilot.enabled;
-      await base44Api.functions.autoPilotToggle({ enabled: nextState });
+      await apiClient.functions.autoPilotToggle({ enabled: nextState });
       await onRefresh();
       onNotify(
         nextState
@@ -311,7 +311,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
 
   const handleIntervalChange = async (seconds: number) => {
     try {
-      await base44Api.functions.autoPilotToggle({ interval_seconds: seconds });
+      await apiClient.functions.autoPilotToggle({ interval_seconds: seconds });
       setCountdownSeconds(seconds);
       await onRefresh();
       onNotify(`ตั้งค่ารอบการทำงานอัตโนมัติทุก ${seconds} วินาที`);
@@ -331,7 +331,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
       await new Promise((r) => setTimeout(r, 450));
       setCurrentStep(3);
 
-      const res = await base44Api.functions.runAutoPilotCycle({
+      const res = await apiClient.functions.runAutoPilotCycle({
         product_link: customLink.trim() || undefined,
         marketplace,
         product_name_hint: customName.trim() || undefined,
@@ -369,7 +369,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
     }
     setIsRunningCycle(true);
     try {
-      const res = await base44Api.functions.publishDuePosts({
+      const res = await apiClient.functions.publishDuePosts({
         force_all_queued: true,
       });
       await onRefresh();
