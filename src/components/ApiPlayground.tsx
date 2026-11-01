@@ -88,7 +88,7 @@ export const ApiPlayground: React.FC = () => {
   >("VideoProject");
   const [selectedEndpoint, setSelectedEndpoint] = useState<string>("vp_list");
   const [responseJson, setResponseJson] = useState<string>(
-    '// กดปุ่ม "Run Endpoint สด" เพื่อทดสอบการเชื่อมต่อ VOOM API SDK & REST API'
+    '// กดปุ่ม "Run Endpoint สด" เพื่อทดสอบการเชื่อมต่อ VOOM REST API'
   );
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -222,7 +222,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/bulk",
       description: "Bulk update VideoProject records (REST API)",
-      clientCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
+      clientCode: `// bulk-update is use the REST API directly\nconst res = await fetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
       run: async () => {
         const list = await apiClient.entities.VideoProject.list({ limit: 1 });
         const targetId = list[0]?.id || "vp_01";
@@ -237,7 +237,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/VideoProject/update-many",
       description: "Update many VideoProject records by query (REST API)",
-      clientCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
+      clientCode: `// update-many is use the REST API directly\nconst res = await fetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
       run: () =>
         apiClient.entities.VideoProject.updateMany(
           { marketplace: "shopee" },
@@ -364,7 +364,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/ScheduledPost/bulk",
       description: "Bulk update ScheduledPost records (REST API)",
-      clientCode: `// bulk-update is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
+      clientCode: `// bulk-update is use the REST API directly\nconst res = await fetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
       run: async () => {
         const list = await apiClient.entities.ScheduledPost.list({ limit: 1 });
         const targetId = list[0]?.id || "sp_01";
@@ -379,7 +379,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/ScheduledPost/update-many",
       description: "Update many ScheduledPost records by query (REST API)",
-      clientCode: `// update-many is not available via SDK — use the REST API\nconst res = await fetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
+      clientCode: `// update-many is use the REST API directly\nconst res = await fetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
       run: () =>
         apiClient.entities.ScheduledPost.updateMany(
           { platform: "tiktok" },
@@ -507,7 +507,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/publishDuePosts",
       description: "Process and publish queued ScheduledPost records that are due",
-      clientCode: `const result = await apiClient.functions.invoke("publishDuePosts", {\n  force_all_queued: true\n});`,
+      clientCode: `const result = await apiClient.functions.publishDuePosts({ force_all_queued: true });`,
       run: () => apiClient.functions.publishDuePosts({ force_all_queued: true }),
     },
     {
@@ -516,7 +516,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/channelStatus",
       description: "Check or connect all 4 social platform accounts",
-      clientCode: `const result = await apiClient.functions.invoke("channelStatus", {\n  action: "connect_all"\n});`,
+      clientCode: `const result = await apiClient.functions.channelStatus({ action: "connect_all" });`,
       run: () => apiClient.functions.channelStatus({ action: "connect_all" }),
     },
     {
@@ -525,7 +525,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/ideateContentBatch",
       description: "AI Auto-Content Ideation: generate viral ideas from 3 sources & run full 4-channel pipeline",
-      clientCode: `const result = await apiClient.functions.invoke("ideateContentBatch", {\n  batch_size: 2,\n  sources: ["daily_trend", "project_remix", "google_search"],\n  target_channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_publish_immediately: false\n});`,
+      clientCode: `const result = await apiClient.functions.ideateContentBatch({ batch_size: 2, sources: ["daily_trend", "project_remix", "google_search"], target_channels: ["tiktok", "youtube", "instagram", "facebook"], auto_publish_immediately: false });`,
       run: () =>
         apiClient.functions.ideateContentBatch({
           batch_size: 2,
@@ -540,7 +540,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/ideationScheduler",
       description: "Configure daily automated AI content ideation schedule (Thailand time UTC+7)",
-      clientCode: `const schedule = await apiClient.functions.invoke("ideationScheduler", {\n  enabled: true,\n  daily_run_times: ["07:30", "11:30", "19:00"],\n  batch_size_per_run: 2\n});`,
+      clientCode: `const schedule = await apiClient.functions.ideationScheduler({ enabled: true, daily_run_times: ["07:30", "11:30", "19:00"], batch_size_per_run: 2 });`,
       run: () =>
         apiClient.functions.ideationScheduler({
           enabled: true,
@@ -554,7 +554,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/functions/runAutoPilotCycle",
       description: "Run a single end-to-end Auto-Pilot video generation and 4-channel scheduling cycle",
-      clientCode: `const cycle = await apiClient.functions.invoke("runAutoPilotCycle", {\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  publish_immediately: false\n});`,
+      clientCode: `const cycle = await apiClient.functions.runAutoPilotCycle({ channels: ["tiktok", "youtube", "instagram", "facebook"], publish_immediately: false });`,
       run: () =>
         apiClient.functions.runAutoPilotCycle({
           channels: ["tiktok", "youtube", "instagram", "facebook"],
