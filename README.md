@@ -282,8 +282,9 @@ Production startup fails closed if the Supabase settings are missing. Local
 development can still run with the bundled in-memory demo data when the
 variables are absent.
 
-VideoProject, ScheduledPost, and User entity CRUD mutations are acknowledged
-only after the Supabase snapshot write succeeds. A failed write returns HTTP 503 with
+VideoProject, ScheduledPost, and User entity CRUD mutations, plus the
+`analyzeProduct` result, are acknowledged only after the Supabase snapshot
+write succeeds. A failed write returns HTTP 503 with
 `PERSISTENCE_WRITE_FAILED`. This snapshot adapter preserves the current API
 shape while the entity model is being migrated; it is not a Base44 data import.
 Legacy Base44 export/import remains a separate, explicit operation.
