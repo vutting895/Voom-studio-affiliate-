@@ -36,7 +36,7 @@ const supabaseAuthClient =
       })
     : null;
 
-app.use("/api", async (req, res, next) => {
+app.use(["/api", "/entities", "/functions", "/oauth", "/auth", "/workflows"], async (req, res, next) => {
   if (!supabaseAuthClient) {
     return res.status(503).json({
       error: "supabase_auth_not_configured",
