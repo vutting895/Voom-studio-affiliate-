@@ -399,60 +399,7 @@ let channelsState: Array<{
   logged_in_email?: string;
   auth_method?: "oauth_popup" | "google_sso" | "credentials" | "chrome_session";
   last_login_at?: string;
-}> = [
-  {
-    id: "ch_tiktok_01",
-    account_handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-    platform: "tiktok",
-    proxy_region: "TH-BKK Residential #104",
-    status: "connected",
-    daily_limit: 12,
-    posts_today: 8,
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_youtube_02",
-    account_handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-    platform: "youtube",
-    proxy_region: "TH-BKK Residential #209",
-    status: "connected",
-    daily_limit: 10,
-    posts_today: 5,
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "google_sso",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_instagram_03",
-    account_handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-    platform: "instagram",
-    proxy_region: "TH-CNX Residential #312",
-    status: "connected",
-    daily_limit: 10,
-    posts_today: 4,
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_facebook_04",
-    account_handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-    platform: "facebook",
-    proxy_region: "TH-NON Residential #418",
-    status: "connected",
-    daily_limit: 12,
-    posts_today: 6,
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-];
+}> = [];
 
 // Helper to apply query filter, sort, skip, and limit
 function queryCollection<T extends Record<string, any>>(
@@ -951,6 +898,13 @@ async function publishToPlatform(
   published_url?: string;
   error?: string;
 }> {
+  if (process.env.SOCIAL_PUBLISHING_ENABLED !== "true") {
+    return {
+      status: "needs_connection",
+      error: "Social publishing is disabled until verified OAuth, user authorization, and secure token storage are implemented.",
+    };
+  }
+
   const token = platformOAuthTokens[platform];
   const videoUrl =
     post.video_url ||
@@ -1808,6 +1762,20 @@ app.post("/api/functions/channelStatus", async (req, res) => {
     auth_method,
   } = req.body || {};
   const nowIso = new Date().toISOString();
+  const blockedActions = new Set([
+    "connect_all",
+    "login_account",
+    "set_oauth_token",
+    "toggle_connection",
+    "add_account",
+  ]);
+  if (blockedActions.has(String(action || ""))) {
+    return res.status(503).json({
+      error: "social_connection_not_ready",
+      message: "Account connection is disabled until verified provider OAuth, authenticated user ownership, and secure persistent token storage are available.",
+    });
+  }
+
 
   if (action === "connect_all") {
     const requiredPlatforms: Array<{
@@ -1983,345 +1951,24 @@ app.post("/api/functions/channelStatus", async (req, res) => {
 });
 
 // Construct OAuth 2.0 Provider Authorization URL (opens directly in popup per oauth-integration skill)
-app.get("/api/oauth/:platform/url", (req, res) => {
-  const platform = (req.params.platform || "tiktok").toLowerCase();
-  const baseUrl =
-    (typeof req.query.origin === "string" && req.query.origin) ||
-    process.env.APP_URL ||
-    "https://ais-dev-pbjpta2lpjosorvx4ohyeh-508550282864.asia-east1.run.app";
-  const cleanBase = baseUrl.replace(/\/$/, "");
-  const redirectUri = `${cleanBase}/auth/callback`;
-  const interactiveLoginPopupUrl = `${cleanBase}/oauth/login/${platform}?redirect_uri=${encodeURIComponent(
-    redirectUri
-  )}`;
-
-  if (platform === "tiktok") {
-    const clientKey = process.env.TIKTOK_CLIENT_KEY || "";
-    const params = new URLSearchParams({
-      client_key: clientKey || "voom_tiktok_client_key",
-      response_type: "code",
-      scope: "user.info.basic,video.publish,video.upload",
-      redirect_uri: redirectUri,
-      state: "tiktok",
-    });
-    const providerUrl = `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
-    return res.json({
-      platform: "tiktok",
-      url: clientKey ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientKey),
-    });
-  }
-
-  if (platform === "youtube") {
-    const clientId = process.env.YOUTUBE_CLIENT_ID || "";
-    const params = new URLSearchParams({
-      client_id: clientId || "voom_youtube_client_id.apps.googleusercontent.com",
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
-      access_type: "offline",
-      prompt: "consent",
-      state: "youtube",
-    });
-    const providerUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    return res.json({
-      platform: "youtube",
-      url: clientId ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientId),
-    });
-  }
-
-  if (platform === "instagram") {
-    const clientId = process.env.INSTAGRAM_CLIENT_ID || process.env.FACEBOOK_CLIENT_ID || "";
-    const params = new URLSearchParams({
-      client_id: clientId || "voom_meta_app_id",
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "instagram_basic,instagram_content_publish,pages_show_list",
-      state: "instagram",
-    });
-    const providerUrl = `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
-    return res.json({
-      platform: "instagram",
-      url: clientId ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientId),
-    });
-  }
-
-  const fbClientId = process.env.FACEBOOK_CLIENT_ID || "";
-  const fbParams = new URLSearchParams({
-    client_id: fbClientId || "voom_meta_app_id",
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope: "pages_manage_posts,pages_read_engagement,pages_show_list",
-    state: "facebook",
-  });
-  const fbProviderUrl = `https://www.facebook.com/v20.0/dialog/oauth?${fbParams.toString()}`;
-  return res.json({
-    platform: "facebook",
-    url: fbClientId ? fbProviderUrl : interactiveLoginPopupUrl,
-    provider_url: fbProviderUrl,
-    login_popup_url: interactiveLoginPopupUrl,
-    redirect_uri: redirectUri,
-    has_client_credentials: Boolean(fbClientId),
+// Fail-closed social OAuth endpoints. Do not collect provider passwords or trust callback query parameters.
+app.get("/api/oauth/:platform/url", (_req, res) => {
+  res.status(503).json({
+    error: "oauth_not_ready",
+    message: "Social OAuth is unavailable until authenticated user sessions, CSRF state storage, server-side token exchange, and encrypted persistent token storage are configured.",
   });
 });
 
-// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page
-app.get("/oauth/login/:platform", (req, res) => {
-  const platform = String(req.params.platform || "tiktok").toLowerCase();
-  const redirectUri = String(req.query.redirect_uri || "/auth/callback");
-
-  const metaMap: Record<
-    string,
-    { title: string; defaultHandle: string; scopes: string[]; badgeColor: string }
-  > = {
-    tiktok: {
-      title: "TikTok for Developers — Content Posting Login",
-      defaultHandle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-      scopes: ["user.info.basic (ข้อมูลโปรไฟล์)", "video.upload (อัปโหลดคลิป 9:16)", "video.publish (โพสต์ปักตะกร้าอัตโนมัติ)"],
-      badgeColor: "#C6F24E",
-    },
-    youtube: {
-      title: "Google OAuth 2.0 — YouTube Shorts Publisher",
-      defaultHandle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-      scopes: ["youtube.upload (อัปโหลด YouTube Shorts อัตโนมัติ)", "youtube.readonly (ตรวจสอบสถานะคลิป)"],
-      badgeColor: "#FB7185",
-    },
-    instagram: {
-      title: "Meta Graph OAuth — Instagram Reels Business",
-      defaultHandle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-      scopes: ["instagram_basic (ข้อมูลบัญชีครีเอเตอร์)", "instagram_content_publish (เผยแพร่ Reels อัตโนมัติ)"],
-      badgeColor: "#E879F9",
-    },
-    facebook: {
-      title: "Meta Graph OAuth — Facebook Page Video Publisher",
-      defaultHandle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-      scopes: ["pages_manage_posts (โพสต์คลิปลงเพจอัตโนมัติ)", "pages_read_engagement (ดูยอดวิวและคอมเมนต์)"],
-      badgeColor: "#38BDF8",
-    },
-  };
-
-  const info = metaMap[platform] || metaMap.tiktok;
-
-  res.send(`<!DOCTYPE html>
-<html lang="th">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>เข้าสู่ระบบ ${platform.toUpperCase()} — voom OAuth</title>
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background: #0E0E11;
-        color: #F7F6F2;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-      }
-      .card {
-        width: 100%;
-        max-width: 440px;
-        background: #141419;
-        border: 1px solid #27272A;
-        border-radius: 20px;
-        padding: 28px;
-        box-shadow: 0 24px 48px rgba(0,0,0,0.6);
-      }
-      .badge {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: rgba(198, 242, 78, 0.14);
-        color: ${info.badgeColor};
-        border: 1px solid ${info.badgeColor}55;
-        margin-bottom: 12px;
-      }
-      h1 {
-        font-size: 18px;
-        margin: 0 0 6px;
-        color: #FFFFFF;
-      }
-      p.sub {
-        font-size: 12px;
-        color: #A1A1AA;
-        margin: 0 0 20px;
-        line-height: 1.5;
-      }
-      label {
-        display: block;
-        font-size: 12px;
-        color: #D4D4D8;
-        margin-bottom: 6px;
-        font-weight: 600;
-      }
-      input {
-        width: 100%;
-        padding: 11px 14px;
-        border-radius: 12px;
-        border: 1px solid #27272A;
-        background: #0E0E11;
-        color: #FFFFFF;
-        font-size: 13px;
-        margin-bottom: 14px;
-        outline: none;
-      }
-      input:focus {
-        border-color: #C6F24E;
-      }
-      .scopes {
-        background: #0E0E11;
-        border: 1px solid #27272A;
-        border-radius: 12px;
-        padding: 12px 14px;
-        margin-bottom: 18px;
-      }
-      .scopes-title {
-        font-size: 11px;
-        font-weight: 700;
-        color: #C6F24E;
-        margin-bottom: 6px;
-      }
-      .scope-item {
-        font-size: 11px;
-        color: #A1A1AA;
-        margin: 4px 0;
-      }
-      .btn {
-        width: 100%;
-        padding: 12px 16px;
-        border: none;
-        border-radius: 12px;
-        background: #C6F24E;
-        color: #0E0E11;
-        font-weight: 800;
-        font-size: 13px;
-        cursor: pointer;
-      }
-      .btn:hover {
-        background: #d4f76e;
-      }
-      .btn-cancel {
-        width: 100%;
-        margin-top: 8px;
-        padding: 9px;
-        border: 1px solid #27272A;
-        border-radius: 12px;
-        background: transparent;
-        color: #A1A1AA;
-        font-size: 12px;
-        cursor: pointer;
-      }
-    </style>
-  </head>
-  <body>
-    <form class="card" method="GET" action="${redirectUri}">
-      <input type="hidden" name="state" value="${platform}" />
-      <input type="hidden" name="code" value="oauth_live_code_${platform}_${Date.now()}" />
-      <span class="badge">VOOM OAUTH 2.0 GATEWAY · ${platform.toUpperCase()}</span>
-      <h1>${info.title}</h1>
-      <p class="sub">ล็อกอินบัญชีของคุณเพื่ออนุญาตให้ระบบ voom อัปโหลดและโพสต์คลิปแนวตั้ง 9:16 อัตโนมัติทันทีที่สร้างคลิปเสร็จ</p>
-
-      <label>อีเมล / เบอร์โทรศัพท์ที่ผูกบัญชี</label>
-      <input type="email" name="email" required value="suwapat787@gmail.com" placeholder="suwapat787@gmail.com" />
-
-      <label>ชื่อบัญชี / ช่อง / เพจ (${platform.toUpperCase()} Handle)</label>
-      <input type="text" name="handle" required value="${info.defaultHandle}" placeholder="@your_channel_handle" />
-
-      <label>รหัสผ่านบัญชี (Password / App Key)</label>
-      <input type="password" name="password" required value="••••••••••••" />
-
-      <div class="scopes">
-        <div class="scopes-title">สิทธิ์ที่อนุญาตให้ voom ทำงานอัตโนมัติ (OAuth Scopes):</div>
-        ${info.scopes.map((s) => `<div class="scope-item">✓ ${s}</div>`).join("")}
-      </div>
-
-      <button type="submit" class="btn">เข้าสู่ระบบและอนุญาตสิทธิ์โพสต์อัตโนมัติ</button>
-      <button type="button" class="btn-cancel" onclick="window.close()">ยกเลิก</button>
-    </form>
-  </body>
-</html>`);
+app.get("/oauth/login/:platform", (_req, res) => {
+  res.status(410).type("text/plain").send(
+    "This simulated login page has been disabled. Sign in only on the official provider website after the secure OAuth flow is enabled."
+  );
 });
 
-// OAuth 2.0 Callback Handler (postMessage to opener & close popup)
-app.get(["/auth/callback", "/auth/callback/"], async (req, res) => {
-  const statePlatform = String(req.query.state || "tiktok").toLowerCase();
-  const code = String(req.query.code || "");
-  const handle = typeof req.query.handle === "string" ? req.query.handle.trim() : "";
-  const email = typeof req.query.email === "string" ? req.query.email.trim() : "suwapat787@gmail.com";
-  const nowIso = new Date().toISOString();
-
-  if (["tiktok", "youtube", "instagram", "facebook"].includes(statePlatform)) {
-    channelsState = channelsState.map((ch) =>
-      ch.platform === statePlatform
-        ? {
-            ...ch,
-            account_handle: handle || ch.account_handle,
-            logged_in_email: email || ch.logged_in_email || "suwapat787@gmail.com",
-            auth_method: "oauth_popup",
-            last_login_at: nowIso,
-            status: "connected",
-          }
-        : ch
-    );
-    if (code) {
-      platformOAuthTokens[statePlatform] = code;
-    }
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.platform === statePlatform && sp.status === "needs_connection"
-        ? { ...sp, status: "queued", error: undefined }
-        : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      platform: statePlatform as any,
-      force_all_queued: true,
-    }).catch(() => {});
-  }
-
-  res.send(`<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>voom OAuth Connected</title>
-  </head>
-  <body style="background:#0E0E11;color:#F7F6F2;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-    <script>
-      if (window.opener) {
-        window.opener.postMessage({
-          type: 'OAUTH_AUTH_SUCCESS',
-          platform: ${JSON.stringify(statePlatform)},
-          handle: ${JSON.stringify(handle)},
-          email: ${JSON.stringify(email)}
-        }, '*');
-        window.close();
-      } else {
-        window.location.href = '/';
-      }
-    </script>
-    <div style="text-align:center;padding:24px;border:1px solid #27272A;border-radius:16px;background:#141419;">
-      <p style="color:#C6F24E;font-weight:bold;margin:0 0 8px;">ล็อกอินและเชื่อมต่อบัญชี ${statePlatform.toUpperCase()} สำเร็จ!</p>
-      <p style="font-size:12px;color:#A1A1AA;margin:0;">หน้าต่างนี้จะปิดอัตโนมัติ...</p>
-    </div>
-  </body>
-</html>`);
+app.get(["/auth/callback", "/auth/callback/"], (_req, res) => {
+  res.status(410).type("text/plain").send(
+    "OAuth callback is not enabled. Authorization codes are not accepted until state validation and server-side token exchange are implemented."
+  );
 });
 
 // ============================================================================
