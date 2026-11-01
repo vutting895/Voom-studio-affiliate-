@@ -8,7 +8,7 @@ export interface AffiliateCoreState {
 
 // Read env lazily because server.ts loads dotenv during module initialization.
 function getPersistenceConfig() {
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   return {
     endpoint: supabaseUrl + "/rest/v1/affiliate_state_snapshots",
