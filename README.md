@@ -255,3 +255,35 @@ fly secrets set GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 # 4. สั่ง Deploy ขึ้น Production
 fly deploy
 ```
+
+
+## Supabase persistence
+
+The Express API persists its core business entities through the server-only
+Supabase table `public.affiliate_state_snapshots`. The first database-backed
+startup starts with empty business collections; the bundled in-memory demo
+records are not imported as customer data.
+
+Configure these variables in the runtime environment (never in frontend code
+or committed secrets):
+
+```env
+SUPABASE_URL=https://rovhmjeowracayicbqij.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<server-side secret>
+```
+
+The service-role key is used only by the Express backend. The database table has
+RLS enabled and access revoked from `anon` and `authenticated`; only
+`service_role` has table privileges. Do not store social OAuth tokens, Fly.io
+tokens, API secrets, or other provider credentials in the state snapshot.
+
+`GET /api/health/persistence` reports whether durable persistence is configured.
+Production startup fails closed if the Supabase settings are missing. Local
+development can still run with the bundled in-memory demo data when the
+variables are absent.
+
+Core entity mutations are acknowledged only after the Supabase snapshot write
+succeeds. A failed write returns HTTP 503 with
+`PERSISTENCE_WRITE_FAILED`. This snapshot adapter preserves the current API
+shape while the entity model is being migrated; it is not a Base44 data import.
+Legacy Base44 export/import remains a separate, explicit operation.
