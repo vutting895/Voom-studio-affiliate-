@@ -482,12 +482,12 @@ const deletedScheduledPosts = new Map<string, ScheduledPost>();
 // Fly.io credentials, and channel tokens are intentionally excluded from snapshots.
 app.use((req, res, next) => {
   const mutatingMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+  // Keep the write-through boundary on entity CRUD only. Publishing, OAuth,
+  // scheduler, and other side-effecting workflows must not be retried because
+  // a post-action persistence write failed.
   const persistablePath =
     req.path.startsWith("/api/entities/") ||
-    req.path.startsWith("/entities/") ||
-    req.path.startsWith("/api/functions/") ||
-    req.path.startsWith("/functions/") ||
-    req.path.startsWith("/api/workflows/");
+    req.path.startsWith("/entities/");
 
   if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
     return next();
