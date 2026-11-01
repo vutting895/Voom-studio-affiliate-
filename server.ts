@@ -3,6 +3,11 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import crypto from "crypto";
 import dotenv from "dotenv";
+import {
+  isAffiliatePersistenceConfigured,
+  loadAffiliateCoreState,
+  saveAffiliateCoreState,
+} from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import {
   publishDuePosts as runPublishDuePostsFunction,
@@ -472,6 +477,59 @@ function queryCollection<T extends Record<string, any>>(
 // Soft-delete archives for restore endpoints
 const deletedVideoProjects = new Map<string, VideoProject>();
 const deletedScheduledPosts = new Map<string, ScheduledPost>();
+
+// Persist business entities before acknowledging API mutations. OAuth credentials,
+// Fly.io credentials, and channel tokens are intentionally excluded from snapshots.
+app.use((req, res, next) => {
+  const mutatingMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+  const persistablePath =
+    req.path.startsWith("/api/entities/") ||
+    req.path.startsWith("/entities/") ||
+    req.path.startsWith("/api/functions/") ||
+    req.path.startsWith("/functions/") ||
+    req.path.startsWith("/api/workflows/");
+
+  if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
+    return next();
+  }
+
+  const sendJson = res.json.bind(res);
+  res.json = ((body: any) => {
+    void saveAffiliateCoreState({
+      videoProjects,
+      scheduledPosts,
+      users,
+      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
+      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
+    })
+      .then(() => sendJson(body))
+      .catch((error) => {
+        console.error(
+          "Affiliate persistence write failed:",
+          error instanceof Error ? error.message : "unknown error"
+        );
+        if (!res.headersSent) {
+          res.statusCode = 503;
+          sendJson({
+            error: "Database persistence failed; the mutation was not confirmed.",
+            code: "PERSISTENCE_WRITE_FAILED",
+          });
+        }
+      });
+    return res;
+  }) as typeof res.json;
+
+  next();
+});
+
+app.get("/api/health/persistence", (_req, res) => {
+  res.json({
+    provider: "supabase",
+    configured: isAffiliatePersistenceConfigured(),
+    storage: "affiliate_state_snapshots",
+    mode: isAffiliatePersistenceConfigured() ? "durable" : "local-memory",
+  });
+});
 
 // ============================================================================
 // VideoProject Endpoints (/api/entities/VideoProject & /entities/VideoProject)
@@ -5435,6 +5493,43 @@ app.post("/api/mcp/fly/ping", async (_req, res) => {
 // ============================================================================
 
 async function startServer() {
+  if (isAffiliatePersistenceConfigured()) {
+    const persistedState = await loadAffiliateCoreState();
+    if (persistedState) {
+      videoProjects = Array.isArray(persistedState.videoProjects)
+        ? (persistedState.videoProjects as VideoProject[])
+        : [];
+      scheduledPosts = Array.isArray(persistedState.scheduledPosts)
+        ? (persistedState.scheduledPosts as ScheduledPost[])
+        : [];
+      users = Array.isArray(persistedState.users)
+        ? (persistedState.users as UserRecord[])
+        : [];
+      deletedVideoProjects.clear();
+      for (const [id, record] of persistedState.deletedVideoProjects || []) {
+        deletedVideoProjects.set(id, record as VideoProject);
+      }
+      deletedScheduledPosts.clear();
+      for (const [id, record] of persistedState.deletedScheduledPosts || []) {
+        deletedScheduledPosts.set(id, record as ScheduledPost);
+      }
+    } else {
+      // First database-backed boot starts clean; demo seed records are not real customer data.
+      videoProjects = [];
+      scheduledPosts = [];
+      users = [];
+      deletedVideoProjects.clear();
+      deletedScheduledPosts.clear();
+    }
+    console.log("Affiliate core entities loaded from Supabase.");
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Supabase persistence is required in production. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+    );
+  } else {
+    console.warn("Supabase persistence is not configured; local development uses in-memory demo data.");
+  }
+
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
