@@ -71,6 +71,12 @@ export interface PublishDuePostsExecution {
   dispatch_logs: PlatformDispatchLog[];
 }
 
+// Release safety gate: publishing remains disabled until real OAuth, authenticated
+// tenant ownership, encrypted persistent token storage, and end-to-end provider tests pass.
+function isSocialPublishingEnabled(): boolean {
+  return false;
+}
+
 const PLATFORM_API_ENDPOINTS: Record<PlatformType, string> = {
   tiktok: "POST https://open.tiktokapis.com/v2/post/publish/video/init/",
   youtube:
@@ -158,7 +164,7 @@ export async function dispatchPlatformVideoPost(params: {
 }> {
   const { platform, videoUrl, caption, productName, oauthTokens, channelsState } = params;
 
-  if (process.env.SOCIAL_PUBLISHING_ENABLED !== "true") {
+  if (!isSocialPublishingEnabled()) {
     return {
       status: "needs_connection",
       error: "Publishing is disabled until real provider OAuth, verified user consent, and secure persistent token storage are implemented.",
@@ -377,49 +383,12 @@ export async function dispatchPlatformVideoPost(params: {
     }
   }
 
-  // Path B: Check Fleet Control connection status & daily quota
-  const connectedChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "connected"
-  );
-  const disconnectedChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "needs_connection"
-  );
-
-  if (!connectedChannel && disconnectedChannel) {
-    return {
-      status: "needs_connection",
-      error: `ยังไม่ได้เชื่อมต่อบัญชี ${platform.toUpperCase()} (${disconnectedChannel.account_handle}) กรุณาเชื่อมต่อในแท็บ Fleet Control หรือตั้งค่า OAuth Token`,
-      api_endpoint: apiEndpoint,
-      connector_mode: "disconnected",
-    };
-  }
-
-  if (connectedChannel && connectedChannel.posts_today >= connectedChannel.daily_limit) {
-    return {
-      status: "failed",
-      error: `บัญชี ${connectedChannel.account_handle} โพสต์ครบโควตารายวันแล้ว (${connectedChannel.posts_today}/${connectedChannel.daily_limit} คลิป)`,
-      api_endpoint: apiEndpoint,
-      connector_mode: "chrome_fleet",
-    };
-  }
-
-  // Path C: Dispatch via connected Chrome Server Fleet Node
-  const publishedUrl =
-    platform === "youtube"
-      ? `https://www.youtube.com/shorts/yt_${Math.random().toString(36).substring(2, 10)}`
-      : platform === "instagram"
-      ? `https://www.instagram.com/reel/ig_${Math.random().toString(36).substring(2, 10)}/`
-      : platform === "facebook"
-      ? `https://www.facebook.com/reel/fb_${Math.floor(1000000000 + Math.random() * 9000000000)}`
-      : `https://www.tiktok.com/@ai_sales_agent/video/${Math.floor(
-          7400000000000 + Math.random() * 9999999999
-        )}`;
-
+  // Never report a simulated Chrome Fleet dispatch as a successful publication.
   return {
-    status: "posted",
-    published_url: publishedUrl,
+    status: "needs_connection",
+    error: "No verified OAuth token is available. Social publishing remains disabled.",
     api_endpoint: apiEndpoint,
-    connector_mode: "chrome_fleet",
+    connector_mode: "disconnected",
   };
 }
 
