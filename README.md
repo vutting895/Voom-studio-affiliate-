@@ -277,7 +277,7 @@ RLS enabled and access revoked from `anon` and `authenticated`; only
 `service_role` has table privileges. Do not store social OAuth tokens, Fly.io
 tokens, API secrets, or other provider credentials in the state snapshot.
 
-`GET /api/health/persistence` reports whether durable persistence is configured.
+`GET /api/health/persistence` checks Supabase connectivity and whether the core snapshot exists; it returns HTTP 503 when the configured database cannot be reached.
 Production startup fails closed if the Supabase settings are missing. Local
 development can still run with the bundled in-memory demo data when the
 variables are absent.
@@ -319,3 +319,8 @@ npm run migrate:base44-export -- ./base44-export.json --apply
 The importer refuses to overwrite a non-empty Affiliate snapshot unless
 `--replace-existing` is explicitly supplied. Keep the export and checksum as
 migration evidence. Do not put OAuth tokens or provider secrets in the export.
+
+
+Snapshot writes are serialized within one Node.js process and detached at the time each mutation is acknowledged. This prevents overlapping requests in a single instance from completing writes out of order. It does not provide cross-instance transactions or conflict detection; keep the service to a single writer until the persistence layer is upgraded to a transactional multi-writer design.
+
+Run the persistence adapter tests with `bun run test`. The CI workflow runs these tests in addition to typecheck and frontend build.
