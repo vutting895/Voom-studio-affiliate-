@@ -89,7 +89,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </div>
 
             <p className="text-xs text-slate-500 mt-4">
-              ไม่ต้องใช้บัตรเครดิต · ยกเลิกได้ตลอดเวลา · เชื่อมต่อ VOOM API API อัตโนมัติ
+              ไม่ต้องใช้บัตรเครดิต · ยกเลิกได้ตลอดเวลา · เชื่อมต่อ VOOM API โดยตรง
             </p>
           </div>
 
