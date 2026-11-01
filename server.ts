@@ -4,6 +4,7 @@ import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { createClient } from "@base44/sdk";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -16,6 +17,63 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
+
+// Supabase Auth is the sole identity provider for protected API routes.
+// The current app data store is still single-operator/in-memory; fail closed
+// unless an explicit owner UUID is configured. This is not multi-tenant isolation.
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_PUBLISHABLE_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+const VOOM_SINGLE_TENANT_OWNER_ID = process.env.VOOM_SINGLE_TENANT_OWNER_ID || "";
+const supabaseAuthClient =
+  SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
+    ? createSupabaseClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
+
+app.use("/api", async (req, res, next) => {
+  if (!supabaseAuthClient) {
+    return res.status(503).json({
+      error: "supabase_auth_not_configured",
+      message: "Supabase Auth is not configured on the server.",
+    });
+  }
+
+  const authorization = req.header("authorization") || "";
+  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  if (!match) {
+    return res.status(401).json({ error: "authentication_required" });
+  }
+
+  try {
+    const { data, error } = await supabaseAuthClient.auth.getUser(match[1]);
+    if (error || !data.user) {
+      return res.status(401).json({ error: "invalid_or_expired_session" });
+    }
+
+    if (!VOOM_SINGLE_TENANT_OWNER_ID) {
+      return res.status(503).json({
+        error: "owner_identity_not_configured",
+        message: "Set VOOM_SINGLE_TENANT_OWNER_ID before enabling protected app APIs.",
+      });
+    }
+
+    if (data.user.id !== VOOM_SINGLE_TENANT_OWNER_ID) {
+      return res.status(403).json({ error: "user_not_authorized_for_this_workspace" });
+    }
+
+    res.locals.authUser = { id: data.user.id, email: data.user.email || null };
+    return next();
+  } catch (error) {
+    console.error("Supabase Auth verification failed:", error);
+    return res.status(503).json({ error: "authentication_service_unavailable" });
+  }
+});
 
 // Base44 SDK Client Initialization
 const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5cbb4b622045a0030a6b8";
