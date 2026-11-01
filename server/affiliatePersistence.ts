@@ -6,53 +6,58 @@ export interface AffiliateCoreState {
   deletedScheduledPosts?: Array<[string, unknown]>;
 }
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const STATE_ENDPOINT = SUPABASE_URL
-  ? `${SUPABASE_URL}/rest/v1/affiliate_state_snapshots`
-  : "";
-
-export function isAffiliatePersistenceConfigured(): boolean {
-  return Boolean(STATE_ENDPOINT && SUPABASE_SERVICE_ROLE_KEY);
+// Read env lazily because server.ts loads dotenv during module initialization.
+function getPersistenceConfig() {
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  return {
+    endpoint: supabaseUrl + "/rest/v1/affiliate_state_snapshots",
+    serviceRoleKey,
+  };
 }
 
-function headers(extra?: Record<string, string>): HeadersInit {
+export function isAffiliatePersistenceConfigured(): boolean {
+  const config = getPersistenceConfig();
+  return Boolean(config.endpoint && config.serviceRoleKey);
+}
+
+function headers(serviceRoleKey: string, extra?: Record<string, string>): HeadersInit {
   return {
-    apikey: SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    apikey: serviceRoleKey,
+    Authorization: "Bearer " + serviceRoleKey,
     "Content-Type": "application/json",
     ...extra,
   };
 }
 
-async function readState(): Promise<AffiliateCoreState | null> {
-  if (!isAffiliatePersistenceConfigured()) return null;
+export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+  const config = getPersistenceConfig();
+  if (!config.endpoint || !config.serviceRoleKey) return null;
 
   const response = await fetch(
-    `${STATE_ENDPOINT}?state_key=eq.core_entities&select=payload`,
-    { method: "GET", headers: headers(), cache: "no-store" }
+    config.endpoint + "?state_key=eq.core_entities&select=payload",
+    { method: "GET", headers: headers(config.serviceRoleKey), cache: "no-store" }
   );
 
   if (!response.ok) {
-    throw new Error(`Supabase state read failed (HTTP ${response.status})`);
+    throw new Error("Supabase state read failed (HTTP " + response.status + ")");
   }
 
   const rows = (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
   return rows[0]?.payload ?? null;
 }
 
-export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
-  return readState();
-}
-
 export async function saveAffiliateCoreState(state: AffiliateCoreState): Promise<void> {
-  if (!isAffiliatePersistenceConfigured()) {
+  const config = getPersistenceConfig();
+  if (!config.endpoint || !config.serviceRoleKey) {
     throw new Error("Supabase persistence is not configured");
   }
 
-  const response = await fetch(`${STATE_ENDPOINT}?on_conflict=state_key`, {
+  const response = await fetch(config.endpoint + "?on_conflict=state_key", {
     method: "POST",
-    headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+    headers: headers(config.serviceRoleKey, {
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    }),
     body: JSON.stringify([
       {
         state_key: "core_entities",
@@ -63,6 +68,6 @@ export async function saveAffiliateCoreState(state: AffiliateCoreState): Promise
   });
 
   if (!response.ok) {
-    throw new Error(`Supabase state write failed (HTTP ${response.status})`);
+    throw new Error("Supabase state write failed (HTTP " + response.status + ")");
   }
 }
