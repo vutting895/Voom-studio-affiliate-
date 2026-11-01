@@ -487,7 +487,8 @@ app.use((req, res, next) => {
   // a post-action persistence write failed.
   const persistablePath =
     req.path.startsWith("/api/entities/") ||
-    req.path.startsWith("/entities/");
+    req.path.startsWith("/entities/") ||
+    req.path === "/api/functions/analyzeProduct";
 
   if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
     return next();
