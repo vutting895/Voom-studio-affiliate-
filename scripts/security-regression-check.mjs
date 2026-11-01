@@ -32,7 +32,7 @@ const channelStatus = section(
   '// Construct OAuth 2.0 Provider Authorization URL'
 );
 assert.match(channelStatus, /action !== "logout_account"/);
-assert.match(channelStatus, /status\\(503\\)/);
+assert.ok(channelStatus.includes("status(503)"));
 assert.match(channelStatus, /has_oauth_token: false/);
 assert.doesNotMatch(channelStatus, /status: "connected"|session_|oauth_popup|credentials/);
 
@@ -40,7 +40,7 @@ const tokenMap = section(
   "const platformOAuthTokens: Record<string, string> = {};",
   "async function publishToPlatform("
 );
-assert.doesNotMatch(tokenMap, /process\\.env|ACCESS_TOKEN/);
+assert.ok(!tokenMap.includes("process.env") && !tokenMap.includes("ACCESS_TOKEN"));
 
 const oauthRoutes = section(
   'app.get("/api/oauth/:platform/url"',
