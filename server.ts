@@ -5582,12 +5582,10 @@ function inspectLocalGitState() {
 }
 
 app.get("/api/git/status", (_req, res) => {
-  const gitState = inspectLocalGitState();
   res.json({
     ok: true,
     app_id: ALLOWED_FLY_APP_ID,
-    base44_app_id: BASE44_APP_ID,
-    git: gitState,
+    git: inspectLocalGitState(),
     entities_count: {
       video_projects: videoProjects.length,
       scheduled_posts: scheduledPosts.length,
@@ -5597,91 +5595,19 @@ app.get("/api/git/status", (_req, res) => {
   });
 });
 
-app.post("/api/git/sync", async (_req, res) => {
-  const startedAt = Date.now();
-  let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
-
-  try {
-    const initialGit = inspectLocalGitState();
-    if (!initialGit.initialized) {
-      execSync("git init -b main", { cwd: process.cwd(), stdio: "ignore" });
-      execSync('git config user.email "suwapat787@gmail.com"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-      execSync('git config user.name "Voom Studio Affiliate"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-    }
-
-    const porcelain = execSync("git status --porcelain", {
-      cwd: process.cwd(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-
-    if (porcelain.length > 0 || !initialGit.commit_hash) {
-      execSync("git add -A", { cwd: process.cwd(), stdio: "ignore" });
-      execSync(
-        'git commit -m "chore(sync): update voom-studio-affiliate Fly.io Read-only MCP connector & Base44 docs"',
-        { cwd: process.cwd(), stdio: "ignore" }
-      );
-      gitActionNote =
-        "ซิงค์ไฟล์ล่าสุดเข้าสู่ Git Repository (branch: main) และอัปเดตฐานข้อมูล Base44 สำเร็จ";
-    } else {
-      gitActionNote =
-        "Git Working Tree เป็นเวอร์ชันล่าสุดแล้ว (Up-to-date) และซิงค์ข้อมูล Base44 เรียบร้อย";
-    }
-  } catch {
-    gitActionNote = "ตรวจสอบสถานะไฟล์โปรเจกต์และซิงค์ข้อมูล Base44 สำเร็จ";
-  }
-
-  // Also synchronize any remote Base44 records if available
-  let syncedRemoteProjects = 0;
-  let syncedRemotePosts = 0;
-  try {
-    const [remoteProjects, remotePosts] = await Promise.all([
-      base44.entities.VideoProject.list().catch(() => []),
-      base44.entities.ScheduledPost.list().catch(() => []),
-    ]);
-
-    if (Array.isArray(remoteProjects)) {
-      for (const rp of remoteProjects as any[]) {
-        if (rp && rp.id && !videoProjects.some((lp) => lp.id === rp.id)) {
-          videoProjects.unshift(rp as VideoProject);
-          syncedRemoteProjects++;
-        }
-      }
-    }
-
-    if (Array.isArray(remotePosts)) {
-      for (const sp of remotePosts as any[]) {
-        if (sp && sp.id && !scheduledPosts.some((lp) => lp.id === sp.id)) {
-          scheduledPosts.unshift(sp as ScheduledPost);
-          syncedRemotePosts++;
-        }
-      }
-    }
-  } catch {
-    // Keep current synchronized store
-  }
-
-  const updatedGit = inspectLocalGitState();
-
+// Runtime Git sync is intentionally read-only. Source changes must be made
+// through reviewed GitHub pull requests, not committed by the production API.
+app.post("/api/git/sync", (_req, res) => {
   res.json({
     ok: true,
-    message: gitActionNote,
+    message: "Self-hosted API is the source of truth; runtime Git sync is disabled.",
     app_id: ALLOWED_FLY_APP_ID,
-    git: updatedGit,
-    synced_from_base44: {
-      new_video_projects: syncedRemoteProjects,
-      new_scheduled_posts: syncedRemotePosts,
-      total_video_projects: videoProjects.length,
-      total_scheduled_posts: scheduledPosts.length,
-      total_users: users.length,
+    git: inspectLocalGitState(),
+    entities_count: {
+      video_projects: videoProjects.length,
+      scheduled_posts: scheduledPosts.length,
+      users: users.length,
     },
-    latency_ms: Date.now() - startedAt,
     synced_at: new Date().toISOString(),
   });
 });
