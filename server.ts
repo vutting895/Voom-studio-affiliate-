@@ -882,6 +882,12 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 // Backend Functions (/api/functions/*)
 // ============================================================================
 
+// Release safety gate: change only after real OAuth, authenticated user ownership,
+// encrypted persistent token storage, and provider publishing tests are implemented.
+function isSocialPublishingEnabled(): boolean {
+  return false;
+}
+
 // Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
 const platformOAuthTokens: Record<string, string> = {
   tiktok: process.env.TIKTOK_ACCESS_TOKEN || "",
@@ -898,7 +904,7 @@ async function publishToPlatform(
   published_url?: string;
   error?: string;
 }> {
-  if (process.env.SOCIAL_PUBLISHING_ENABLED !== "true") {
+  if (!isSocialPublishingEnabled()) {
     return {
       status: "needs_connection",
       error: "Social publishing is disabled until verified OAuth, user authorization, and secure token storage are implemented.",
@@ -1072,34 +1078,11 @@ async function publishToPlatform(
     }
   }
 
-  // 2. Check if channel is connected in Fleet Control
-  const matchingFleetChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "connected"
-  );
-  const disconnectedChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "needs_connection"
-  );
-
-  if (!matchingFleetChannel && disconnectedChannel) {
-    return {
-      status: "needs_connection",
-      error: `ต้องเชื่อมต่อบัญชี ${platform.toUpperCase()} ในแท็บ Fleet Control หรือใส่ OAuth Connector Token ก่อนโพสต์`,
-    };
-  }
-
-  // 3. Publish via connected Chrome Server Fleet Node
+  // No simulated Chrome Fleet fallback is permitted. Only a verified provider API token
+  // may reach the real publishing branch above.
   return {
-    status: "posted",
-    published_url:
-      platform === "youtube"
-        ? `https://www.youtube.com/shorts/yt_${Math.random().toString(36).substring(2, 10)}`
-        : platform === "instagram"
-        ? `https://www.instagram.com/reel/ig_${Math.random().toString(36).substring(2, 10)}/`
-        : platform === "facebook"
-        ? `https://www.facebook.com/reel/fb_${Math.floor(1000000000 + Math.random() * 9000000000)}`
-        : `https://www.tiktok.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`,
+    status: "needs_connection",
+    error: "No verified OAuth token is available. Social publishing remains disabled.",
   };
 }
 
