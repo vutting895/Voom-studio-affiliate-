@@ -5518,7 +5518,7 @@ app.post("/api/mcp/fly/ping", async (_req, res) => {
 });
 
 // ============================================================================
-// Git Repository & Base44 Live Data Synchronization (/api/git/status & /api/git/sync)
+// Git Repository Status (/api/git/status & /api/git/sync)
 // ============================================================================
 
 function inspectLocalGitState() {
