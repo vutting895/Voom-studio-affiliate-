@@ -276,89 +276,7 @@ let videoProjects: VideoProject[] = [
   },
 ];
 
-let scheduledPosts: ScheduledPost[] = [
-  {
-    id: "sp_101",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "tiktok",
-    caption:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "08:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-    created_date: "2026-10-30T08:20:00Z",
-    updated_date: "2026-10-30T08:00:05Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_102",
-    project_id: "vp_5510398c",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    platform: "tiktok",
-    caption: "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #นายหน้าTikTok",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    scheduled_at: "12:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431188329104",
-    created_date: "2026-10-31T01:12:00Z",
-    updated_date: "2026-10-31T05:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_103",
-    project_id: "vp_7721904b",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    platform: "tiktok",
-    caption: "ชาว WFH ต้องมี! เก้าอี้เพื่อสุขภาพนั่งสบายไม่ปวดเอว เอนนอนได้ 135 องศา #เก้าอี้สุขภาพ #จัดโต๊ะคอม",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-    scheduled_at: "20:30",
-    status: "queued",
-    created_date: "2026-10-31T02:00:00Z",
-    updated_date: "2026-10-31T02:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_104",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "youtube",
-    caption: "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ เหมาะกับครัวไทยยุคใหม่ #Shorts #ครัวไทย",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "23:00",
-    status: "queued",
-    created_date: "2026-10-31T02:15:00Z",
-    updated_date: "2026-10-31T02:15:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_105",
-    project_id: "vp_5510398c",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    platform: "tiktok",
-    caption: "ทดสอบไมค์ไร้สายงบหลักร้อย ตัดเสียงรบกวนเนียนกริบ พิกัดในตะกร้าเหลืองซ้ายมือ #ไมค์ไร้สาย #ปักตะกร้า",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    scheduled_at: "12:00",
-    status: "queued",
-    created_date: "2026-10-31T03:00:00Z",
-    updated_date: "2026-10-31T03:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_106",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "instagram",
-    caption: "ยกระดับห้องครัวด้วยหม้อทองเหลืองแท้ตีมือ เงางาม กระจายความร้อนดีเยี่ยม พิกัดในลิงก์หน้าโปรไฟล์",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "12:00",
-    status: "queued",
-    created_date: "2026-10-31T03:10:00Z",
-    updated_date: "2026-10-31T03:10:00Z",
-    created_by_id: "usr_01",
-  },
-];
+let scheduledPosts: ScheduledPost[] = [];
 
 let users: UserRecord[] = [
   {
@@ -1442,7 +1360,7 @@ app.post("/api/functions/publishPost", async (req, res) => {
     scheduled_at,
     due_only,
     run_due,
-    publish_immediately = true,
+    publish_immediately = false,
   } = req.body || {};
   const now = new Date().toISOString();
 
@@ -1544,43 +1462,14 @@ let publishDuePostsWorkflowState = {
   workflow_name: "publishDuePostsScheduledWorkflow",
   target_function: "publishDuePosts",
   target_entity: "ScheduledPost",
-  enabled: true,
+  enabled: false,
   cron_expression: "*/3 * * * *",
   interval_seconds: 180,
   last_run_at: new Date().toISOString(),
   next_run_at: new Date(Date.now() + 180 * 1000).toISOString(),
-  total_runs: 6,
-  total_posted: 12,
-  recent_runs: [
-    {
-      run_id: "wf_run_9021a",
-      function_name: "publishDuePosts" as const,
-      triggered_by: "scheduled_workflow" as const,
-      executed_at: new Date(Date.now() - 180 * 1000).toISOString(),
-      current_th_time: "15:10",
-      checked_queued_count: 2,
-      due_count: 2,
-      posted_count: 2,
-      needs_connection_count: 0,
-      failed_count: 0,
-      posts: [],
-      dispatch_logs: [
-        {
-          post_id: "sp_101",
-          product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-          platform: "tiktok" as const,
-          scheduled_at: "08:00",
-          previous_status: "queued" as const,
-          new_status: "posted" as const,
-          api_endpoint: "POST https://open.tiktokapis.com/v2/post/publish/video/init/",
-          connector_mode: "chrome_fleet" as const,
-          published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-          duration_ms: 48,
-          timestamp: new Date(Date.now() - 180 * 1000).toISOString(),
-        },
-      ],
-    },
-  ] as PublishDuePostsExecution[],
+  total_runs: 0,
+  total_posted: 0,
+  recent_runs: [] as PublishDuePostsExecution[],
 };
 
 async function executePublishDuePosts(options?: {
@@ -1968,46 +1857,13 @@ interface AutoPilotStageLog {
 }
 
 let autoPilotState = {
-  enabled: true,
+  enabled: false,
   interval_seconds: 180,
-  total_cycles_completed: 14,
-  total_videos_rendered: 38,
-  total_posts_published: 64,
+  total_cycles_completed: 0,
+  total_videos_rendered: 0,
+  total_posts_published: 0,
   last_run_at: new Date().toISOString(),
-  recent_logs: [
-    {
-      id: "log_init_1",
-      timestamp: "2026-10-31T05:30:00Z",
-      stage: "import" as const,
-      title: "ดึงสินค้าขายดีจาก Shopee Affiliate",
-      detail: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ (฿1,990)",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_2",
-      timestamp: "2026-10-31T05:30:04Z",
-      stage: "analyze" as const,
-      title: "Gemini 3.8 Flash สร้างสคริปต์ & บทพากย์ไทย",
-      detail: "สร้าง Hook 3 วินาทีแรก + แบ่ง 3 ซีนตัดต่อ + แคปชั่น 4 แพลตฟอร์ม",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_3",
-      timestamp: "2026-10-31T05:30:09Z",
-      stage: "render" as const,
-      title: "nano-banana-pro + Veo 3.1 สร้างวิดีโอปากตรงเสียง",
-      detail: "เรนเดอร์คลิปแนวตั้ง 9:16 ความคมชัดสูงพร้อมซับไตเติลภาษาไทย",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_4",
-      timestamp: "2026-10-31T05:30:12Z",
-      stage: "publish" as const,
-      title: "Auto-Post ปักตะกร้าลง TikTok & YouTube Shorts",
-      detail: "เผยแพร่ผ่าน Acc_Alpha_01 (TH-BKK Residential #104) สำเร็จ",
-      status: "completed" as const,
-    },
-  ] as AutoPilotStageLog[],
+  recent_logs: [] as AutoPilotStageLog[],
 };
 
 const trendingCatalog = [
