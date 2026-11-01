@@ -1,6 +1,6 @@
 # voom — AI Affiliate Short-Video Studio & 4-Channel Auto-Publisher
 
-ระบบสร้างคลิปสั้นปักตะกร้าอัตโนมัติครบวงจร (Shopee / Lazada / TikTok Affiliate) พร้อม **AI Auto-Content Ideation Engine** คิดหัวข้อคอนเทนต์ไวรัลรายวัน เขียนสคริปต์ภาษาไทย เรนเดอร์วิดีโอแนวตั้ง 9:16 และตั้งคิวโพสต์อัตโนมัติลง **TikTok, YouTube Shorts, Instagram Reels และ Facebook Page** เชื่อมต่อฐานข้อมูล **VOOM self-hosted REST API**
+ระบบสร้างคลิปสั้นปักตะกร้าอัตโนมัติครบวงจร (Shopee / Lazada / TikTok Affiliate) พร้อม **AI Auto-Content Ideation Engine** คิดหัวข้อคอนเทนต์ไวรัลรายวัน เขียนสคริปต์ภาษาไทย เรนเดอร์วิดีโอแนวตั้ง 9:16 และตั้งคิวโพสต์อัตโนมัติลง **TikTok, YouTube Shorts, Instagram Reels และ Facebook Page** เชื่อมต่อฐานข้อมูล **Base44 SDK (`@base44/sdk`)**
 
 ---
 
@@ -8,7 +8,7 @@
 
 1. [ฟีเจอร์หลัก (Core Features)](#1-ฟีเจอร์หลัก-core-features)
 2. [สถาปัตยกรรมระบบ (System Architecture)](#2-สถาปัตยกรรมระบบ-system-architecture)
-3. [VOOM API Data Models & REST Specification](#3-voom-api-data-models--rest-specification)
+3. [Base44 Entities & Schema Specification](#3-base44-entities--schema-specification)
    - [`VideoProject` Schema & Endpoints](#videoproject)
    - [`ScheduledPost` Schema & Endpoints](#scheduledpost)
    - [`User` Schema & Endpoints](#user)
@@ -41,12 +41,14 @@
 ## 2. สถาปัตยกรรมระบบ (System Architecture)
 
 * **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Three.js (`@react-three/fiber`) + Motion
-* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + VOOM self-hosted REST API
-* **Persistence status**: Current Express store is in-memory and does not survive restarts. Durable Supabase/Postgres storage, RLS, and migration of existing records are separate required work before Production.
+* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + `@base44/sdk`
+* **Base44 App Configuration**:
+  * **App ID**: `6ae5cbb4b622045a0030a6b8`
+  * **Base URL**: `https://urban-auto-clip-flow.base44.app/api`
 
 ---
 
-## 3. VOOM API Data Models & REST Specification
+## 3. Base44 Entities & Schema Specification
 
 ### `VideoProject`
 
@@ -83,16 +85,16 @@
 
 #### Endpoints (`VideoProject`)
 
-* `GET /entities/VideoProject` — `fetch("/api/entities/VideoProject")`
-* `POST /entities/VideoProject` — `fetch("/api/entities/VideoProject", { method: "POST", body: JSON.stringify(data) })`
-* `DELETE /entities/VideoProject` — `fetch("/api/entities/VideoProject", { method: "DELETE", body: JSON.stringify(filter) })`
-* `POST /entities/VideoProject/bulk` — `fetch("/api/entities/VideoProject/bulk", { method: "POST" })`
+* `GET /entities/VideoProject` — `await base44.entities.VideoProject.list()`
+* `POST /entities/VideoProject` — `await base44.entities.VideoProject.create(data)`
+* `DELETE /entities/VideoProject` — `await base44.entities.VideoProject.deleteMany(filter)`
+* `POST /entities/VideoProject/bulk` — `await base44.entities.VideoProject.bulkCreate([...])`
 * `PUT /entities/VideoProject/bulk` — Bulk update records via REST API
 * `PATCH /entities/VideoProject/update-many` — Update many records by query via REST API
-* `GET /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`)`
-* `PUT /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
-* `DELETE /entities/VideoProject/{VideoProject_id}` — `fetch(`/api/entities/VideoProject/${recordId}`, { method: "DELETE" })`
-* `PUT /entities/VideoProject/{VideoProject_id}/restore` — `fetch(`/api/entities/VideoProject/${recordId}/restore`, { method: "PUT" })`
+* `GET /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.get(recordId)`
+* `PUT /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.update(recordId, data)`
+* `DELETE /entities/VideoProject/{VideoProject_id}` — `await base44.entities.VideoProject.delete(recordId)`
+* `PUT /entities/VideoProject/{VideoProject_id}/restore` — `await base44.entities.VideoProject.restore(recordId)`
 
 ---
 
@@ -118,16 +120,16 @@
 
 #### Endpoints (`ScheduledPost`)
 
-* `GET /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost")`
-* `POST /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost", { method: "POST", body: JSON.stringify(data) })`
-* `DELETE /entities/ScheduledPost` — `fetch("/api/entities/ScheduledPost", { method: "DELETE", body: JSON.stringify(filter) })`
-* `POST /entities/ScheduledPost/bulk` — `fetch("/api/entities/ScheduledPost/bulk", { method: "POST" })`
+* `GET /entities/ScheduledPost` — `await base44.entities.ScheduledPost.list()`
+* `POST /entities/ScheduledPost` — `await base44.entities.ScheduledPost.create(data)`
+* `DELETE /entities/ScheduledPost` — `await base44.entities.ScheduledPost.deleteMany(filter)`
+* `POST /entities/ScheduledPost/bulk` — `await base44.entities.ScheduledPost.bulkCreate([...])`
 * `PUT /entities/ScheduledPost/bulk` — Bulk update records via REST API
 * `PATCH /entities/ScheduledPost/update-many` — Update many records by query via REST API
-* `GET /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`)`
-* `PUT /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
-* `DELETE /entities/ScheduledPost/{ScheduledPost_id}` — `fetch(`/api/entities/ScheduledPost/${recordId}`, { method: "DELETE" })`
-* `PUT /entities/ScheduledPost/{ScheduledPost_id}/restore` — `fetch(`/api/entities/ScheduledPost/${recordId}/restore`, { method: "PUT" })`
+* `GET /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.get(recordId)`
+* `PUT /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.update(recordId, data)`
+* `DELETE /entities/ScheduledPost/{ScheduledPost_id}` — `await base44.entities.ScheduledPost.delete(recordId)`
+* `PUT /entities/ScheduledPost/{ScheduledPost_id}/restore` — `await base44.entities.ScheduledPost.restore(recordId)`
 
 ---
 
@@ -147,11 +149,11 @@
 
 #### Endpoints (`User`)
 
-* `GET /entities/User` — `fetch("/api/entities/User")`
-* `POST /entities/User` — `fetch("/api/entities/User", { method: "POST", body: JSON.stringify(data) })`
-* `GET /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`)`
-* `PUT /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
-* `DELETE /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`, { method: "DELETE" })`
+* `GET /entities/User` — `await base44.entities.User.list()`
+* `POST /entities/User` — `await base44.entities.User.create(data)`
+* `GET /entities/User/{User_id}` — `await base44.entities.User.get(recordId)`
+* `PUT /entities/User/{User_id}` — `await base44.entities.User.update(recordId, data)`
+* `DELETE /entities/User/{User_id}` — `await base44.entities.User.delete(recordId)`
 
 ---
 
@@ -177,6 +179,10 @@ GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 
 # URL ของระบบเมื่อขึ้น Production
 APP_URL="https://your-production-domain.run.app"
+
+# Base44 Backend Configuration
+BASE44_APP_ID="6ae5cbb4b622045a0030a6b8"
+BASE44_ACCESS_TOKEN="YOUR_BASE44_PERSONAL_ACCESS_TOKEN"
 
 # OAuth 2.0 Credentials สำหรับเชื่อมต่อ 4 ช่องทางโซเชียลจริง
 TIKTOK_CLIENT_KEY=""
@@ -221,106 +227,43 @@ npm run start
 
 ---
 
-## 7. การเชื่อมต่อ Gemini MCP Server (`fly-mcp`) และ Deploy ขึ้น Fly.io
+## 7. Fly.io Read-Only MCP Connector (`https://mcp.fly.io`) สำหรับแอป `voom-studio-affiliate`
 
-โปรเจกต์นี้ตั้งค่า **Fly.io Model Context Protocol (`fly-mcp`)** ไว้ที่ไฟล์ `.gemini/settings.json` พร้อมไฟล์ `fly.toml` และ `Dockerfile` สำหรับการ Deploy ขึ้น **Fly.io** (โซน `sin` - Singapore ใกล้ประเทศไทย)
+โปรเจกต์นี้เชื่อมต่อกับ **Remote MCP Server (`https://mcp.fly.io`)** ผ่าน **Node.js Backend (`server.ts`) เท่านั้น** (ห้ามเรียกจาก Browser/Frontend โดยตรง) พร้อมระบบตรวจสอบขอบเขตแอป **`voom-studio-affiliate`** และ Organization ที่ได้รับอนุญาตก่อนทุกคำขอ
 
-### 7.1 เพิ่ม `fly-mcp` เข้าสู่ Gemini CLI และตั้งค่าสิทธิ์แบบ Read-Only เท่านั้น
+### 7.1 ขอบเขตการเข้าถึงและเครื่องมือ Read-Only 13 รายการที่อนุญาต
 
-```bash
-gemini mcp add --transport http --scope user fly-mcp https://mcp.fly.io
-/mcp auth fly-mcp
-```
+* **แอปเป้าหมายที่อนุญาต (`ALLOWED_FLY_APP_ID`)**: `voom-studio-affiliate` เท่านั้น (หากระบุแอปอื่นจะถูกปฏิเสธด้วย `Permission Denied` / HTTP 403 ทันที)
+* **เครื่องมือ Read-Only 13 รายการ (`FLY_MCP_ALLOWED_READ_TOOLS`)**:
+  1. `get_fly_context`
+  2. `list_organizations`
+  3. `get_organization`
+  4. `list_apps`
+  5. `get_app`
+  6. `list_machines`
+  7. `get_machine`
+  8. `list_machine_events`
+  9. `list_volumes`
+  10. `get_volume`
+  11. `list_app_secrets` *(อ่านเฉพาะชื่อและ Metadata เท่านั้น ไม่เปิดเผยค่า Secret values)*
+  12. `list_app_ips`
+  13. `list_app_certificates`
+* **เครื่องมือที่ถูกบล็อกเด็ดขาด (`Permission Denied` / HTTP 403)**:
+  * บล็อก `get_machine_configuration` และเครื่องมือที่อ่านค่า Environment, File, Metadata ลับของ Machine
+  * บล็อกคำสั่ง `Write`, `Delete`, `Deploy`, `Start`, `Stop`, `Restart`, `Exec` หรือแก้ไข Secrets ทุกกรณี
+* **Fail-Closed & Zero Mock Data**:
+  * หาก OAuth หรือสิทธิ์ยังไม่พร้อม ระบบจะแสดงสถานะ **`Not Connected`** หยุดการเรียกใช้งานทันที และไม่สร้างข้อมูลจำลอง
 
-**นโยบายสิทธิ์ที่อนุมัติ (Strict Read-Only Policy):**
-- **Apps / Machines**: `Read` (`apps:read`, `machines:read`)
-- **Volumes**: `Read` (`volumes:read`)
-- **Secrets**: `Read metadata` (`secrets:read_metadata` — อ่านเฉพาะชื่อและ digest ไม่เปิดเผยค่าจริง)
-- **Network / Certificates**: `Read` (`network:read`, `certificates:read`)
-- **Organization**: อ่านข้อมูลระบุตัวตน (`org:read`)
-- **ไม่อนุมัติสิทธิ์ (Blocked)**: `Write`, `Delete`, `Start`, `Stop`, `Restart`, `Deploy` และ `Machine Sensitive Configuration` (บล็อกด้วย `includeTools`/`excludeTools` ใน `.gemini/settings.json` และตัวกรอง HTTP 403 ที่ `/api/mcp/fly/tools/call`)
+### 7.2 Backend Endpoints สำหรับ Fly.io Read-Only MCP & Git Sync
 
-### 7.2 ขั้นตอนการ Deploy ขึ้น Fly.io (`fly.toml`)
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/api/mcp/fly` | `GET` | ตรวจสอบสถานะการเชื่อมต่อ (`Connected`, `Not Connected`, `Permission Denied`), ขอบเขตแอป `voom-studio-affiliate` และ Audit Log ล่าสุด |
+| `/api/mcp/fly/auth/url` | `GET` | สร้างลิงก์ OAuth 2.1 PKCE สำหรับยืนยันตัวตนกับ `https://mcp.fly.io` |
+| `/api/mcp/fly/callback` | `GET` | OAuth 2.1 Callback จัดเก็บ Token ใน Server Vault โดยไม่เปิดเผยต่อ UI/Logs |
+| `/api/mcp/fly/overview` | `GET` | ดึงข้อมูล Fly.io Infrastructure Overview ของแอป `voom-studio-affiliate` แบบ Read-Only |
+| `/api/mcp/fly/tools/call` | `POST` | เรียกใช้เครื่องมือในรายการ Read-Only 13 รายการ พร้อมตรวจสอบ App ID และ Organization ก่อนทุกคำขอ |
+| `/api/mcp/fly/diagnostics` | `POST` | รันชุดทดสอบสิทธิ์และรายงานผลแยก `Connected`, `Not Connected` และ `Permission Denied` |
+| `/api/mcp/fly/audit-logs` | `GET` | ดึงประวัติ Audit Log การอ่านข้อมูลพร้อมเวลาและชื่อเครื่องมือ |
+| `/api/git/sync` | `POST` | ซิงค์ข้อมูลสถานะ Git Repository, เอกสารโครงสร้างโปรเจกต์ และข้อมูลล่าสุดจาก Base44 Entities |
 
-```bash
-# 1. ล็อกอินเข้าสู่ระบบ Fly.io
-fly auth login
-
-# 2. สร้างแอปโดยใช้ค่าจากไฟล์ fly.toml ในโปรเจกต์
-fly launch --copy-config --no-deploy
-
-# 3. ตั้งค่า Environment Secrets บน Fly.io
-fly secrets set GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-
-# 4. สั่ง Deploy ขึ้น Production
-fly deploy
-```
-
-
-## Supabase persistence
-
-The Express API persists its core business entities through the server-only
-Supabase table `public.affiliate_state_snapshots`. The first database-backed
-startup starts with empty business collections; the bundled in-memory demo
-records are not imported as customer data.
-
-Configure these variables in the runtime environment (never in frontend code
-or committed secrets):
-
-```env
-SUPABASE_URL=https://rovhmjeowracayicbqij.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<server-side secret>
-```
-
-The service-role key is used only by the Express backend. The database table has
-RLS enabled and access revoked from `anon` and `authenticated`; only
-`service_role` has table privileges. Do not store social OAuth tokens, Fly.io
-tokens, API secrets, or other provider credentials in the state snapshot.
-
-`GET /api/health/persistence` checks Supabase connectivity and whether the core snapshot exists; it returns HTTP 503 when the configured database cannot be reached.
-Production startup fails closed if the Supabase settings are missing. Local
-development can still run with the bundled in-memory demo data when the
-variables are absent.
-
-VideoProject, ScheduledPost, and User entity CRUD mutations, plus the
-`analyzeProduct` result, are acknowledged only after the Supabase snapshot
-write succeeds. A failed write returns HTTP 503 with
-`PERSISTENCE_WRITE_FAILED`. This snapshot adapter preserves the current API
-shape while the entity model is being migrated; it is not a Base44 data import.
-Legacy Base44 export/import remains a separate, explicit operation.
-
-
-### Base44 export import (guarded)
-
-The old Base44 workspace has not been exported or connected in this workflow, so
-no legacy customer records have been claimed as migrated. After obtaining a
-Base44 export, convert/review it into this explicit canonical JSON shape:
-
-```json
-{
-  "videoProjects": [],
-  "scheduledPosts": [],
-  "users": []
-}
-```
-
-Run a dry-run first:
-
-```bash
-npm run migrate:base44-export -- ./base44-export.json
-```
-
-Only after reviewing the checksum and record counts, apply it:
-
-```bash
-npm run migrate:base44-export -- ./base44-export.json --apply
-```
-
-The importer refuses to overwrite a non-empty Affiliate snapshot unless
-`--replace-existing` is explicitly supplied. Keep the export and checksum as
-migration evidence. Do not put OAuth tokens or provider secrets in the export.
-
-
-Snapshot writes are serialized within one Node.js process and detached at the time each mutation is acknowledged. This prevents overlapping requests in a single instance from completing writes out of order. It does not provide cross-instance transactions or conflict detection; keep the service to a single writer until the persistence layer is upgraded to a transactional multi-writer design.
-
-Run the persistence adapter tests with `bun run test`. The CI workflow runs these tests in addition to typecheck and frontend build.

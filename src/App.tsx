@@ -15,6 +15,8 @@ import {
   ShieldAlert,
   Lock,
   LogIn,
+  GitBranch,
+  RefreshCw,
 } from "lucide-react";
 import {
   VideoProject,
@@ -24,7 +26,7 @@ import {
   AutoPilotStatus,
   PlatformType,
 } from "./types";
-import { apiClient } from "./services/apiClient";
+import { base44Api } from "./services/base44Client";
 import { LandingShowcase } from "./components/LandingShowcase";
 import { AutoPilotHub } from "./components/AutoPilotHub";
 import { PipelineStudio } from "./components/PipelineStudio";
@@ -83,24 +85,62 @@ export default function App() {
     }, 4000);
   }, []);
 
+  const [gitInfo, setGitInfo] = useState<{
+    branch: string;
+    commit_hash: string;
+    tracked_files_count: number;
+  } | null>(null);
+  const [isSyncingGit, setIsSyncingGit] = useState(false);
+
   const loadAllData = useCallback(async () => {
     try {
-      const [projList, postList, userList, channelRes, apStatus] = await Promise.all([
-        apiClient.entities.VideoProject.list({ sort_by: "-created_date" }),
-        apiClient.entities.ScheduledPost.list({ sort_by: "-created_date" }),
-        apiClient.entities.User.list(),
-        apiClient.functions.channelStatus({}),
-        apiClient.functions.autoPilotStatus(),
-      ]);
+      const [projList, postList, userList, channelRes, apStatus, gitRes] =
+        await Promise.all([
+          base44Api.entities.VideoProject.list({ sort_by: "-created_date" }),
+          base44Api.entities.ScheduledPost.list({ sort_by: "-created_date" }),
+          base44Api.entities.User.list(),
+          base44Api.functions.channelStatus({}),
+          base44Api.functions.autoPilotStatus(),
+          fetch("/api/git/status")
+            .then((r) => r.json())
+            .catch(() => null),
+        ]);
       setProjects(projList);
       setPosts(postList);
       setUsers(userList);
       setChannels(channelRes.channels);
       setAutoPilot(apStatus);
+      if (gitRes?.git) {
+        setGitInfo(gitRes.git);
+      }
     } catch (err) {
       console.error("Failed to load initial data:", err);
     }
   }, []);
+
+  const handleSyncGit = useCallback(async () => {
+    setIsSyncingGit(true);
+    try {
+      const resp = await fetch("/api/git/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await resp.json();
+      if (data?.git) {
+        setGitInfo(data.git);
+      }
+      await loadAllData();
+      notify(
+        `อัปเดตข้อมูลจาก Git (${data?.git?.branch || "main"} @ ${
+          data?.git?.commit_hash || "HEAD"
+        }) & ซิงค์ Base44 สำเร็จ (${data?.synced_from_base44?.total_video_projects || 0} โปรเจกต์)`
+      );
+    } catch {
+      notify("ไม่สามารถซิงค์ข้อมูลจาก Git ได้");
+    } finally {
+      setIsSyncingGit(false);
+    }
+  }, [loadAllData, notify]);
 
   useEffect(() => {
     loadAllData();
@@ -258,7 +298,7 @@ export default function App() {
           {/* Workspace Sub-Navigation & Telemetry Strip */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-zinc-800/80">
             <div>
-              <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 font-mono-tabular">
                 <span className="text-[#C6F24E] font-semibold">VOOM ENGINE 3.0</span>
                 <span aria-hidden="true">·</span>
                 <span>AUTO-PILOT: {autoPilot.enabled ? "ACTIVE" : "PAUSED"}</span>
@@ -267,6 +307,23 @@ export default function App() {
                   <TrendingUp className="w-3.5 h-3.5" />
                   <span>LIVE REVENUE ฿45,920.00</span>
                 </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={handleSyncGit}
+                  disabled={isSyncingGit}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-[#C6F24E] transition-colors cursor-pointer"
+                >
+                  <GitBranch className="w-3 h-3 text-[#C6F24E]" />
+                  <span>
+                    {gitInfo?.commit_hash
+                      ? `${gitInfo.branch}:${gitInfo.commit_hash} (${gitInfo.tracked_files_count} files)`
+                      : "Git Sync"}
+                  </span>
+                  <RefreshCw
+                    className={`w-3 h-3 text-[#C6F24E] ${isSyncingGit ? "animate-spin" : ""}`}
+                  />
+                </button>
               </div>
               <h1 className="text-2xl font-extrabold text-white mt-1">
                 voom — สตูดิโอสร้างคลิป Affiliate & โพสต์อัตโนมัติ 4 แพลตฟอร์ม
@@ -415,7 +472,7 @@ export default function App() {
             <FlyInfrastructureOverview onNotify={notify} />
           )}
 
-          {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), API Explorer, Bioscience Lab, and 3D Stage */}
+          {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
           {activeView === "admin" && (
             <div className="space-y-6">
               {/* Admin Section Header & Sub-Navigation */}
@@ -427,10 +484,10 @@ export default function App() {
                       <span>VOOM ADMIN CONTROL CENTER · SYSTEM & SPECIALIST TOOLS</span>
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
-                      ส่วนผู้ดูแลระบบ (Admin Console) — Fly.io MCP Overview, ช่องทาง, API Explorer, ห้องแล็บ & 3D Stage
+                      ส่วนผู้ดูแลระบบ (Admin Console) — Fly.io MCP Overview, ช่องทาง, Base44 SDK, ห้องแล็บ & 3D Stage
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fly.io Infrastructure Overview, Fleet ({channels.length}), API Explorer, Bioscience Lab และ 3D Stage
+                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fly.io Infrastructure Overview, Fleet ({channels.length}), Base44 SDK, Bioscience Lab และ 3D Stage
                     </p>
                   </div>
 
@@ -520,7 +577,7 @@ export default function App() {
                     <div>
                       <div className="flex items-center gap-2 text-xs font-extrabold">
                         <Code2 className="w-4 h-4 shrink-0" />
-                        <span>API Explorer</span>
+                        <span>Base44 SDK</span>
                       </div>
                       <p
                         className={`text-[11px] mt-1 ${
