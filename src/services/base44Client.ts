@@ -1,3 +1,4 @@
+import { supabase } from "../lib/supabase";
 import {
   VideoProject,
   ScheduledPost,
@@ -20,11 +21,16 @@ import {
  */
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const headers = new Headers(options?.headers);
+  headers.set("Content-Type", "application/json");
+  if (data.session?.access_token) {
+    headers.set("Authorization", `Bearer ${data.session.access_token}`);
+  }
+
   const res = await fetch(path, {
-    headers: {
-      "Content-Type": "application/json",
-    },
     ...options,
+    headers,
   });
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
