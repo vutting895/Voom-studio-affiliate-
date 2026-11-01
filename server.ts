@@ -3,8 +3,13 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import crypto from "crypto";
 import dotenv from "dotenv";
+import {
+  checkAffiliatePersistence,
+  isAffiliatePersistenceConfigured,
+  loadAffiliateCoreState,
+  saveAffiliateCoreState,
+} from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
-import { createClient } from "@base44/sdk";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -17,21 +22,6 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
-
-// Base44 SDK Client Initialization
-const BASE44_APP_ID = process.env.BASE44_APP_ID || "6ae5cbb4b622045a0030a6b8";
-const BASE44_ACCESS_TOKEN = process.env.BASE44_ACCESS_TOKEN || "";
-
-const base44 = createClient({
-  appId: BASE44_APP_ID,
-  ...(BASE44_ACCESS_TOKEN
-    ? {
-        headers: {
-          Authorization: `Bearer ${BASE44_ACCESS_TOKEN}`,
-        },
-      }
-    : {}),
-});
 
 // Gemini SDK Initialization (Server-Side Only)
 function getGenAI() {
@@ -489,25 +479,92 @@ function queryCollection<T extends Record<string, any>>(
 const deletedVideoProjects = new Map<string, VideoProject>();
 const deletedScheduledPosts = new Map<string, ScheduledPost>();
 
+// Persist business entities before acknowledging API mutations. OAuth credentials,
+// Fly.io credentials, and channel tokens are intentionally excluded from snapshots.
+app.use((req, res, next) => {
+  const mutatingMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+  // Keep the write-through boundary on entity CRUD only. Publishing, OAuth,
+  // scheduler, and other side-effecting workflows must not be retried because
+  // a post-action persistence write failed.
+  const persistablePath =
+    req.path.startsWith("/api/entities/") ||
+    req.path.startsWith("/entities/") ||
+    req.path === "/api/functions/analyzeProduct";
+
+  if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
+    return next();
+  }
+
+  const sendJson = res.json.bind(res);
+  res.json = ((body: any) => {
+    void saveAffiliateCoreState({
+      videoProjects,
+      scheduledPosts,
+      users,
+      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
+      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
+    })
+      .then(() => sendJson(body))
+      .catch((error) => {
+        console.error(
+          "Affiliate persistence write failed:",
+          error instanceof Error ? error.message : "unknown error"
+        );
+        if (!res.headersSent) {
+          res.statusCode = 503;
+          sendJson({
+            error: "Database persistence failed; the mutation was not confirmed.",
+            code: "PERSISTENCE_WRITE_FAILED",
+          });
+        }
+      });
+    return res;
+  }) as typeof res.json;
+
+  next();
+});
+
+app.get("/api/health/persistence", async (_req, res) => {
+  if (!isAffiliatePersistenceConfigured()) {
+    return res.json({
+      provider: "supabase",
+      configured: false,
+      reachable: false,
+      has_snapshot: false,
+      storage: "affiliate_state_snapshots",
+      mode: "local-memory",
+    });
+  }
+
+  try {
+    const health = await checkAffiliatePersistence();
+    return res.json({
+      provider: "supabase",
+      ...health,
+      storage: "affiliate_state_snapshots",
+      mode: "durable",
+    });
+  } catch (error) {
+    console.error(
+      "Affiliate persistence health check failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return res.status(503).json({
+      provider: "supabase",
+      configured: true,
+      reachable: false,
+      has_snapshot: false,
+      storage: "affiliate_state_snapshots",
+      mode: "unavailable",
+    });
+  }
+});
+
 // ============================================================================
 // VideoProject Endpoints (/api/entities/VideoProject & /entities/VideoProject)
 // ============================================================================
 
-app.get(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, res) => {
-  if (BASE44_ACCESS_TOKEN) {
-    try {
-      const remoteRecords = await base44.entities.VideoProject.list();
-      if (Array.isArray(remoteRecords) && remoteRecords.length > 0) {
-        for (const r of remoteRecords as any[]) {
-          if (r && r.id && !videoProjects.some((local) => local.id === r.id)) {
-            videoProjects.push(r as VideoProject);
-          }
-        }
-      }
-    } catch {
-      // fallback to synchronized store
-    }
-  }
+app.get(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => {
   res.json(queryCollection(videoProjects, req.query));
 });
 
@@ -541,19 +598,6 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     updated_date: now,
     created_by_id: req.body.created_by_id || "usr_01",
   };
-
-  if (BASE44_ACCESS_TOKEN) {
-    try {
-      const { id: _localId, ...createPayload } = newRecord;
-      const created = await base44.entities.VideoProject.create(createPayload as any);
-      if (created) {
-        videoProjects.unshift(created as any);
-        return res.status(201).json(created);
-      }
-    } catch {
-      // fallback to local store
-    }
-  }
 
   videoProjects.unshift(newRecord);
   res.status(201).json(newRecord);
@@ -715,21 +759,7 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
 // ScheduledPost Endpoints (/api/entities/ScheduledPost & /entities/ScheduledPost)
 // ============================================================================
 
-app.get(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], async (req, res) => {
-  if (BASE44_ACCESS_TOKEN) {
-    try {
-      const remoteRecords = await base44.entities.ScheduledPost.list();
-      if (Array.isArray(remoteRecords) && remoteRecords.length > 0) {
-        for (const r of remoteRecords as any[]) {
-          if (r && r.id && !scheduledPosts.some((local) => local.id === r.id)) {
-            scheduledPosts.push(r as ScheduledPost);
-          }
-        }
-      }
-    } catch {
-      // fallback
-    }
-  }
+app.get(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) => {
   res.json(queryCollection(scheduledPosts, req.query));
 });
 
@@ -1182,17 +1212,6 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     channels = ["tiktok", "youtube", "instagram", "facebook"],
     auto_post = true,
   } = req.body;
-
-  if (BASE44_ACCESS_TOKEN) {
-    try {
-      const remoteResult = await base44.functions.invoke("analyzeProduct", req.body);
-      if (remoteResult) {
-        return res.json(remoteResult);
-      }
-    } catch {
-      // Fall through to Gemini 3.8 Flash AI Engine
-    }
-  }
 
   let analysisData: Partial<VideoProject> & { angle?: string } = {};
   const ai = getGenAI();
@@ -1677,8 +1696,6 @@ async function executePublishDuePosts(options?: {
     videoProjects,
     channelsState,
     oauthTokens: platformOAuthTokens,
-    base44AppId: BASE44_APP_ID,
-    base44AccessToken: BASE44_ACCESS_TOKEN,
     triggered_by: options?.triggered_by || "manual",
     force_all_queued: options?.force_all_queued,
     platform: options?.platform,
@@ -3141,10 +3158,6 @@ async function executeContentIdeationBatch(options: {
 
     videoProjects.unshift(newProject);
     createdProjects.push(newProject);
-    if (BASE44_ACCESS_TOKEN) {
-      const { id: _localProjId, ...projPayload } = newProject;
-      base44.entities.VideoProject.create(projPayload as any).catch(() => {});
-    }
 
     const queuedPostIds: string[] = [];
     const scheduledSlots: string[] = [];
@@ -3180,10 +3193,6 @@ async function executeContentIdeationBatch(options: {
       scheduledPosts.unshift(postRecord);
       createdPosts.push(postRecord);
       queuedPostIds.push(postRecord.id);
-      if (BASE44_ACCESS_TOKEN) {
-        const { id: _localPostId, ...postPayload } = postRecord;
-        base44.entities.ScheduledPost.create(postPayload as any).catch(() => {});
-      }
     });
 
     const ideaRecord: ContentIdeaRecord = {
@@ -5513,6 +5522,43 @@ app.post("/api/mcp/fly/ping", async (_req, res) => {
 // ============================================================================
 
 async function startServer() {
+  if (isAffiliatePersistenceConfigured()) {
+    const persistedState = await loadAffiliateCoreState();
+    if (persistedState) {
+      videoProjects = Array.isArray(persistedState.videoProjects)
+        ? (persistedState.videoProjects as VideoProject[])
+        : [];
+      scheduledPosts = Array.isArray(persistedState.scheduledPosts)
+        ? (persistedState.scheduledPosts as ScheduledPost[])
+        : [];
+      users = Array.isArray(persistedState.users)
+        ? (persistedState.users as UserRecord[])
+        : [];
+      deletedVideoProjects.clear();
+      for (const [id, record] of persistedState.deletedVideoProjects || []) {
+        deletedVideoProjects.set(id, record as VideoProject);
+      }
+      deletedScheduledPosts.clear();
+      for (const [id, record] of persistedState.deletedScheduledPosts || []) {
+        deletedScheduledPosts.set(id, record as ScheduledPost);
+      }
+    } else {
+      // First database-backed boot starts clean; demo seed records are not real customer data.
+      videoProjects = [];
+      scheduledPosts = [];
+      users = [];
+      deletedVideoProjects.clear();
+      deletedScheduledPosts.clear();
+    }
+    console.log("Affiliate core entities loaded from Supabase.");
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Supabase persistence is required in production. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+    );
+  } else {
+    console.warn("Supabase persistence is not configured; local development uses in-memory demo data.");
+  }
+
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -5528,7 +5574,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`voom / Base44 Server running on http://localhost:${PORT}`);
+    console.log(`voom API Server running on http://localhost:${PORT}`);
   });
 }
 

@@ -14,7 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { ChannelConnection, PlatformType } from "../types";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 import { googleSignIn } from "../services/googleDriveAuth";
 
 interface SocialLoginModalProps {
@@ -124,7 +124,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
     if (!emailInput.trim() || !handleInput.trim()) return;
     setSubmitting(true);
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "login_account",
         platform: activePlatform,
         account_handle: handleInput.trim(),
@@ -147,7 +147,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
   // 2. Open Interactive OAuth 2.0 Login Popup Window
   const handleOpenOAuthPopup = async (plat: PlatformType) => {
     try {
-      const res = await base44Api.oauth.getAuthUrl(plat, window.location.origin);
+      const res = await apiClient.oauth.getAuthUrl(plat, window.location.origin);
       const targetUrl = res.url || res.login_popup_url || `/oauth/login/${plat}`;
       const popup = window.open(
         targetUrl,
@@ -156,7 +156,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
       );
       if (!popup) {
         // Fallback if browser blocks popup: log in directly
-        await base44Api.functions.channelStatus({
+        await apiClient.functions.channelStatus({
           action: "login_account",
           platform: plat,
           account_handle: handleInput.trim() || PLATFORM_CONFIG[plat].defaultHandle,
@@ -181,7 +181,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
       if (result) {
         const userEmail = result.user.email || "suwapat787@gmail.com";
         const displayName = result.user.displayName || "Suwapat Shorts TH";
-        await base44Api.functions.channelStatus({
+        await apiClient.functions.channelStatus({
           action: "login_account",
           platform: "youtube",
           account_handle: `Acc_YouTube_02 (${displayName})`,
@@ -207,7 +207,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
   const handleLoginAll4 = async () => {
     setSubmitting(true);
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "connect_all",
         logged_in_email: emailInput.trim() || "suwapat787@gmail.com",
         auth_method: "oauth_popup",
@@ -230,7 +230,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
   const handleLogoutPlatform = async (plat: PlatformType) => {
     setSubmitting(true);
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "logout_account",
         platform: plat,
       });

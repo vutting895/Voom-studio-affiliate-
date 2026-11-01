@@ -21,7 +21,7 @@ import {
   PlatformType,
   UserRole,
 } from "../types";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 
 interface FleetAndUsersProps {
   channels: ChannelConnection[];
@@ -90,7 +90,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
   const handleConnectAll = async () => {
     setConnectingAll(true);
     try {
-      await base44Api.functions.channelStatus({ action: "connect_all" });
+      await apiClient.functions.channelStatus({ action: "connect_all" });
       await onRefresh();
       onNotify(
         "ล็อกอินและเชื่อมต่อครบทั้ง 4 แพลตฟอร์ม (TikTok, YouTube Shorts, Instagram Reels, Facebook Page) พร้อมทำงานอัตโนมัติทันที!"
@@ -104,7 +104,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
 
   const handleOAuthPopupConnect = async (plat: PlatformType) => {
     try {
-      const res = await base44Api.oauth.getAuthUrl(plat, window.location.origin);
+      const res = await apiClient.oauth.getAuthUrl(plat, window.location.origin);
       const targetUrl = res.url || res.login_popup_url || `/oauth/login/${plat}`;
 
       const popup = window.open(
@@ -116,7 +116,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
         if (onOpenLoginModal) {
           onOpenLoginModal(plat);
         } else {
-          await base44Api.functions.channelStatus({ action: "connect_all" });
+          await apiClient.functions.channelStatus({ action: "connect_all" });
           await onRefresh();
           onNotify(`เชื่อมต่อ ${PLATFORM_LABELS[plat]} สำเร็จ!`);
         }
@@ -132,7 +132,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
     e.preventDefault();
     if (!oauthTokenInput.trim()) return;
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "set_oauth_token",
         platform: selectedTokenPlatform,
         oauth_token: oauthTokenInput.trim(),
@@ -149,7 +149,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
 
   const handleToggleChannel = async (channelId: string) => {
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "toggle_connection",
         channel_id: channelId,
       });
@@ -164,7 +164,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
     e.preventDefault();
     if (!accountHandle.trim()) return;
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "add_account",
         account_handle: accountHandle.trim(),
         platform,
@@ -182,7 +182,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
     e.preventDefault();
     if (!userEmail.trim() || !userFullName.trim()) return;
     try {
-      await base44Api.entities.User.create({
+      await apiClient.entities.User.create({
         email: userEmail.trim(),
         full_name: userFullName.trim(),
         role: userRole,
@@ -199,7 +199,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
   const handleToggleRole = async (user: UserRecord) => {
     const nextRole: UserRole = user.role === "admin" ? "user" : "admin";
     try {
-      await base44Api.entities.User.update(user.id, { role: nextRole });
+      await apiClient.entities.User.update(user.id, { role: nextRole });
       await onRefresh();
       onNotify(`เปลี่ยนสิทธิ์ของ ${user.full_name} เป็น ${nextRole.toUpperCase()} เรียบร้อย`);
     } catch (err: any) {
@@ -209,7 +209,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
 
   const handleDeleteUser = async (id: string) => {
     try {
-      await base44Api.entities.User.delete(id);
+      await apiClient.entities.User.delete(id);
       await onRefresh();
       onNotify("ลบผู้ใช้งานเรียบร้อยแล้ว");
     } catch (err: any) {
@@ -517,7 +517,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               จัดการทีมและผู้ใช้งาน (GET / POST / PUT / DELETE /entities/User)
             </h3>
             <p className="text-xs text-zinc-400">
-              กำหนดสิทธิ์ผู้ดูแลระบบ (admin) และพนักงานดูแลฟาร์มคลิป (user) ตามสคีมา Base44
+              กำหนดสิทธิ์ผู้ดูแลระบบ (admin) และพนักงานดูแลฟาร์มคลิป (user) ตามสคีมา VOOM API
             </p>
           </div>
         </div>

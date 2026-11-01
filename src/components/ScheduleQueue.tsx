@@ -22,7 +22,7 @@ import {
   PostStatus,
   ScheduledWorkflowStatus,
 } from "../types";
-import { base44Api } from "../services/base44Client";
+import { apiClient } from "../services/apiClient";
 
 interface ScheduleQueueProps {
   posts: ScheduledPost[];
@@ -62,7 +62,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
   const loadWorkflowStatus = async () => {
     try {
-      const wf = await base44Api.workflows.getPublishDuePostsStatus();
+      const wf = await apiClient.workflows.getPublishDuePostsStatus();
       setWorkflowStatus(wf);
     } catch {
       // ignore transient error
@@ -105,7 +105,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
           ? targetProject.caption_facebook
           : targetProject.caption_tiktok;
 
-      await base44Api.entities.ScheduledPost.create({
+      await apiClient.entities.ScheduledPost.create({
         project_id: targetProject.id,
         product_name: targetProject.product_name,
         platform,
@@ -133,7 +133,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
   const handlePublishNow = async (post: ScheduledPost) => {
     setPublishingId(post.id);
     try {
-      const updated = (await base44Api.functions.publishPost({
+      const updated = (await apiClient.functions.publishPost({
         post_id: post.id,
       })) as ScheduledPost;
       await onRefresh();
@@ -163,7 +163,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
       setIsRunningDue(true);
     }
     try {
-      const res = await base44Api.functions.publishDuePosts({
+      const res = await apiClient.functions.publishDuePosts({
         force_all_queued: forceAllQueued,
       });
       await onRefresh();
@@ -196,7 +196,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
   }) => {
     setIsUpdatingWorkflow(true);
     try {
-      const res = await base44Api.workflows.configurePublishDuePosts(updates);
+      const res = await apiClient.workflows.configurePublishDuePosts(updates);
       setWorkflowStatus(res.workflow);
       onNotify(
         res.workflow.enabled
@@ -214,7 +214,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
     e.preventDefault();
     setIsSavingToken(true);
     try {
-      await base44Api.functions.channelStatus({
+      await apiClient.functions.channelStatus({
         action: "set_oauth_token",
         platform: connectorPlatform,
         oauth_token: connectorToken,
@@ -234,7 +234,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
   const handleDeletePost = async (id: string) => {
     try {
-      await base44Api.entities.ScheduledPost.delete(id);
+      await apiClient.entities.ScheduledPost.delete(id);
       await onRefresh();
       onNotify("ลบคิวโพสต์เรียบร้อยแล้ว");
     } catch (err: any) {
@@ -245,7 +245,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
   // Re-queue a post back to 'queued' status so `publishDuePosts` can process it again
   const handleRequeuePost = async (post: ScheduledPost) => {
     try {
-      await base44Api.entities.ScheduledPost.update(post.id, {
+      await apiClient.entities.ScheduledPost.update(post.id, {
         status: "queued",
         scheduled_at: "12:00",
         published_url: undefined,
