@@ -45,7 +45,7 @@ app.use(["/api", "/entities", "/functions", "/oauth", "/auth", "/workflows"], as
   }
 
   const authorization = req.header("authorization") || "";
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match) {
     return res.status(401).json({ error: "authentication_required" });
   }
