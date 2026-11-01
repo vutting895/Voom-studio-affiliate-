@@ -57,11 +57,11 @@ export default function App() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
-    enabled: true,
+    enabled: false,
     interval_seconds: 180,
-    total_cycles_completed: 14,
-    total_videos_rendered: 38,
-    total_posts_published: 64,
+    total_cycles_completed: 0,
+    total_videos_rendered: 0,
+    total_posts_published: 0,
     recent_logs: [],
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -263,7 +263,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span className="text-[#C6F24E] flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>LIVE REVENUE ฿45,920.00</span>
+                  <span>SOCIAL PUBLISHING: OFF</span>
                 </span>
               </div>
               <h1 className="text-2xl font-extrabold text-white mt-1">
