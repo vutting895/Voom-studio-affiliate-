@@ -8,7 +8,7 @@
 
 1. [ฟีเจอร์หลัก (Core Features)](#1-ฟีเจอร์หลัก-core-features)
 2. [สถาปัตยกรรมระบบ (System Architecture)](#2-สถาปัตยกรรมระบบ-system-architecture)
-3. [VOOM API Data Models & REST Specification](#3-voomApi-entities--schema-specification)
+3. [VOOM API Data Models & REST Specification](#3-voom-api-data-models--rest-specification)
    - [`VideoProject` Schema & Endpoints](#videoproject)
    - [`ScheduledPost` Schema & Endpoints](#scheduledpost)
    - [`User` Schema & Endpoints](#user)
@@ -41,7 +41,8 @@
 ## 2. สถาปัตยกรรมระบบ (System Architecture)
 
 * **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Three.js (`@react-three/fiber`) + Motion
-* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + `VOOM REST API`
+* **Backend**: Node.js + Express (`server.ts`) + `@google/genai` SDK + VOOM self-hosted REST API
+* **Persistence status**: Current Express store is in-memory and does not survive restarts. Durable Supabase/Postgres storage, RLS, and migration of existing records are separate required work before Production.
 
 ---
 
@@ -146,11 +147,11 @@
 
 #### Endpoints (`User`)
 
-* `GET /entities/User` — `await voomApi.entities.User.list()`
-* `POST /entities/User` — `await voomApi.entities.User.create(data)`
-* `GET /entities/User/{User_id}` — `await voomApi.entities.User.get(recordId)`
-* `PUT /entities/User/{User_id}` — `await voomApi.entities.User.update(recordId, data)`
-* `DELETE /entities/User/{User_id}` — `await voomApi.entities.User.delete(recordId)`
+* `GET /entities/User` — `fetch("/api/entities/User")`
+* `POST /entities/User` — `fetch("/api/entities/User", { method: "POST", body: JSON.stringify(data) })`
+* `GET /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`)`
+* `PUT /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`, { method: "PUT", body: JSON.stringify(data) })`
+* `DELETE /entities/User/{User_id}` — `fetch(`/api/entities/User/${recordId}`, { method: "DELETE" })`
 
 ---
 
@@ -249,7 +250,7 @@ fly auth login
 fly launch --copy-config --no-deploy
 
 # 3. ตั้งค่า Environment Secrets บน Fly.io
-fly secrets set GEMINI_API_KEY="YOUR_GEMINI_API_KEY" \
+fly secrets set GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 
 # 4. สั่ง Deploy ขึ้น Production
 fly deploy
