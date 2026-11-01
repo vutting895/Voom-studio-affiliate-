@@ -160,4 +160,42 @@ export interface ScheduledWorkflowStatus {
   recent_runs: PublishDuePostsResult[];
 }
 
+export type IdeationSourceType = 'daily_trend' | 'project_remix' | 'google_search';
 
+export interface ContentIdeaRecord {
+  id: string;
+  source_type: IdeationSourceType;
+  source_label: string;
+  trend_keyword: string;
+  product_name: string;
+  product_link: string;
+  marketplace: MarketplaceType;
+  price: string;
+  viral_hook: string;
+  angle_rationale: string;
+  remixed_from_project_id?: string;
+  remixed_from_product_name?: string;
+  search_grounding_urls?: string[];
+  project_id: string;
+  video_url: string;
+  queued_post_ids: string[];
+  target_channels: PlatformType[];
+  scheduled_slots: string[];
+  auto_published: boolean;
+  created_at: string;
+}
+
+export interface ContentIdeationSchedule {
+  enabled: boolean;
+  daily_run_times: string[];
+  batch_size_per_run: number;
+  sources_enabled: IdeationSourceType[];
+  target_channels: PlatformType[];
+  auto_publish_immediately: boolean;
+  custom_niche_keyword: string;
+  last_run_at?: string;
+  next_run_at: string;
+  total_ideas_generated: number;
+  total_batches_completed: number;
+  recent_ideas: ContentIdeaRecord[];
+}

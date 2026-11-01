@@ -187,7 +187,7 @@ export default function App() {
                   : ""
               }`}
             >
-              Auto-Pilot
+              คิดคอนเทนต์อัตโนมัติ
             </a>
             <a
               href="#ai-suite"
@@ -306,7 +306,7 @@ export default function App() {
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Auto-Pilot</span>
+                <span>คิดคอนเทนต์อัตโนมัติ</span>
               </button>
 
               <button

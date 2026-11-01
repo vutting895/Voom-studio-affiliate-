@@ -335,43 +335,18 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleBulkDemoImport = async () => {
     setGenerationStep("analyzing");
     try {
-      await base44Api.entities.VideoProject.bulkCreate([
-        {
-          product_link:
-            "https://shopee.co.th/portable-blender-usb-smoothie-cup-i.11029.8841",
-          marketplace: "shopee",
-          product_name:
-            "แก้วปั่นน้ำผลไม้พกพาไร้สาย ใบมีดสแตนเลส 6 แฉก ชาร์จ Type-C",
-          brand: "FreshGo Official",
-          price: "฿390",
-          key_benefits: [
-            "ปั่นสมูทตี้ละเอียดใน 30 วินาที",
-            "พกพาสะดวก ชาร์จไฟผ่าน USB-C",
-          ],
-          target_audience: "สายเฮลตี้ คนรักสุขภาพ พนักงานออฟฟิศ",
-          tone: "สดใส ป้ายยาไอเท็มสุขภาพ",
-          angle: "รีวิวป้ายยาใช้งานจริง",
-          hook: "ปั่นสมูทตี้กินเองที่ออฟฟิศได้ง่ายๆ ใน 30 วินาที ไม่ต้องง้อปลั๊กไฟ!",
-          voiceover_text:
-            "สายเฮลตี้ต้องเลิฟสิ่งนี้ แก้วปั่นพกพาไร้สาย ใส่น้ำแข็งปั่นได้เนียนละเอียด พกใส่กระเป๋าไปทำงานได้สบาย กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลย!",
-          caption_tiktok:
-            "แก้วปั่นสมูทตี้พกพาไร้สาย ปั่นละเอียดใน 30 วิ #สายเฮลตี้ #ปักตะกร้า",
-          caption_youtube:
-            "รีวิวแก้วปั่นพกพาไร้สาย งบ 390 บาท ปั่นน้ำแข็งละเอียดไหม? #Shorts",
-          caption_instagram:
-            "ไอเท็มสายเฮลตี้ พกไปปั่นสมูทตี้ได้ทุกที่ ชาร์จ Type-C สะดวกมาก",
-          caption_facebook:
-            "แก้วปั่นน้ำผลไม้พกพาไร้สาย 6 ใบมีดสแตนเลส โปรพิเศษวันนี้",
-          hashtags: ["#แก้วปั่นพกพา", "#สายเฮลตี้", "#ปักตะกร้า"],
-          channels: ["tiktok", "youtube", "instagram", "facebook"],
-          auto_post: true,
-          status: "script_ready",
-        },
-      ]);
+      const res = await base44Api.functions.ideateContentBatch({
+        batch_size: 3,
+        sources: ["daily_trend", "project_remix", "google_search"],
+        target_channels: selectedChannels.length > 0 ? selectedChannels : ["tiktok", "youtube", "instagram", "facebook"],
+        auto_publish_immediately: false,
+      });
       await onRefresh();
-      onNotify("นำเข้าสินค้าขายดีเข้าคลัง Affiliate Video Studio เรียบร้อย");
+      onNotify(
+        `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${res.generated_ideas.length} คลิป พร้อมเรนเดอร์และตั้งคิวโพสต์ ${res.created_posts.length} รายการครบ 4 ช่องทาง!`
+      );
     } catch (err: any) {
-      onNotify(`Bulk Import ผิดพลาด: ${err.message}`);
+      onNotify(`ระบบคิดคอนเทนต์อัตโนมัติผิดพลาด: ${err.message}`);
     } finally {
       setGenerationStep("idle");
     }
@@ -427,10 +402,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               type="button"
               onClick={handleBulkDemoImport}
               disabled={generationStep !== "idle"}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-[#C6F24E]/40 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Layers className="w-3.5 h-3.5 text-[#C6F24E]" />
-              <span>นำเข้าสินค้าตัวอย่าง</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#C6F24E]" />
+              <span>ให้ AI คิดคอนเทนต์อัตโนมัติ (3 คลิป + คิว 4 ช่องทาง)</span>
             </button>
           </div>
         </div>

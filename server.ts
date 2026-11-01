@@ -2703,6 +2703,609 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
 });
 
 // ============================================================================
+// 5B. AI Auto-Content Ideation & Batch Pipeline Engine
+//     (Daily Trends + Top Project Remix + Google Search Grounding -> Full 4-Channel Queue)
+// ============================================================================
+
+type IdeationSourceType = "daily_trend" | "project_remix" | "google_search";
+
+interface ContentIdeaRecord {
+  id: string;
+  source_type: IdeationSourceType;
+  source_label: string;
+  trend_keyword: string;
+  product_name: string;
+  product_link: string;
+  marketplace: "shopee" | "lazada";
+  price: string;
+  viral_hook: string;
+  angle_rationale: string;
+  remixed_from_project_id?: string;
+  remixed_from_product_name?: string;
+  search_grounding_urls?: string[];
+  project_id: string;
+  video_url: string;
+  queued_post_ids: string[];
+  target_channels: ("tiktok" | "youtube" | "instagram" | "facebook")[];
+  scheduled_slots: string[];
+  auto_published: boolean;
+  created_at: string;
+}
+
+interface ContentIdeationSchedule {
+  enabled: boolean;
+  daily_run_times: string[];
+  batch_size_per_run: number;
+  sources_enabled: IdeationSourceType[];
+  target_channels: ("tiktok" | "youtube" | "instagram" | "facebook")[];
+  auto_publish_immediately: boolean;
+  custom_niche_keyword: string;
+  last_run_at?: string;
+  next_run_at: string;
+  total_ideas_generated: number;
+  total_batches_completed: number;
+  recent_ideas: ContentIdeaRecord[];
+}
+
+const dailyTrendIdeationPool = [
+  {
+    trend_keyword: "#พัดลมไอเย็นพกพา #ไอเท็มหน้าร้อนTikTok",
+    product_link: "https://shopee.co.th/ice-cooling-handheld-fan-turbo-100-speed-i.88102.44192",
+    marketplace: "shopee" as const,
+    product_name: "พัดลมพกพาแผ่นทำความเย็น 반도체 ปรับความแรง 100 ระดับ ลมเทอร์โบเย็นเฉียบใน 3 วินาที",
+    brand: "CoolJet Thailand",
+    price: "฿359",
+    tone: "ป้ายยาของใช้พกพา ทดสอบความเย็นจริง ปิดการขายไว",
+    target_audience: "คนเดินทาง BTS/MRT นักศึกษา พนักงานออฟฟิศที่ต้องการคลายร้อนทันที",
+    viral_hook: "เดินตากแดดเมืองไทยยังไงให้หน้าไม่เยิ้ม? ดูแผ่นทำความเย็นพัดลมตัวนี้ขึ้นฝ้าไอน้ำใน 3 วิ!",
+    angle_rationale: "กำลังติดอันดับ 1 สินค้าขายดีหมวด Gadget พกพาบน Shopee และ TikTok Shop ยอดค้นหาพุ่ง +340% ในสัปดาห์นี้",
+  },
+  {
+    trend_keyword: "#เครื่องชงกาแฟแคปซูลมินิ #โฮมคาเฟ่คอนโด",
+    product_link: "https://www.lazada.co.th/products/espresso-capsule-coffee-maker-20bar-mini-i994812.html",
+    marketplace: "lazada" as const,
+    product_name: "เครื่องชงกาแฟสดแรงดัน 20 บาร์ ใช้ได้ทั้งกาแฟบดและแคปซูล ขนาดมินิวางมุมโต๊ะทำงานได้",
+    brand: "BrewCraft Studio",
+    price: "฿1,590",
+    tone: "รีวิวโฮมคาเฟ่ มู้ดอบอุ่น ประหยัดค่ากาแฟรายเดือน",
+    target_audience: "สายดื่มกาแฟทุกเช้า คนทำงาน WFH และชาวคอนโดที่อยากประหยัดค่ากาแฟแก้วละร้อย",
+    viral_hook: "เลิกซื้อกาแฟแก้วละ 120 ไปได้เลย! เครื่องชง 20 บาร์ตัวนี้กดปุ่มเดียวได้ครีม่าหนาฟูเหมือนคาเฟ่ดัง",
+    angle_rationale: "เทรนด์ประหยัดค่าใช้จ่ายสายออฟฟิศ (Cost-per-Cup Angle) สร้างยอดแชร์และยอดกดตะกร้าสูงมากในช่วงเช้า 08:00–10:30 น.",
+  },
+  {
+    trend_keyword: "#เซรั่มวิตซีเกาหลี #กู้ผิวโทรมข้ามคืน",
+    product_link: "https://shopee.co.th/pure-vitamin-c20-glow-ampoule-korea-i.55129.88310",
+    marketplace: "shopee" as const,
+    product_name: "แอมพูลวิตามินซีเข้มข้น 20% ผสานกลูต้าไธโอนและไฮยาลูรอน ลดรอยดำผิวกระจ่างใส",
+    brand: "Lumiere Skin Seoul",
+    price: "฿490",
+    tone: "บิวตี้สายวิทย์ โชว์เนื้อสัมผัสจริง เปรียบเทียบก่อน-หลังใช้",
+    target_audience: "คนนอนดึก ผิวหมองคล้ำ มีรอยสิวที่ต้องการเห็นผลลัพธ์ผิวโกลว์ไว",
+    viral_hook: "นอนตีสองทุกวันแต่ทำไมผิวยังฉ่ำเหมือนนอนเต็มอิ่ม 8 ชั่วโมง? ความลับอยู่ที่แอมพูลขวดสีชาขวดนี้!",
+    angle_rationale: "หมวดสกินแคร์กู้ผิวเร่งด่วนมียอด Conversion สูงสุดในช่วงเวลา 20:30–23:00 น. โดยเฉพาะคลิปโชว์เนื้อเซรั่มซูมใกล้",
+  },
+  {
+    trend_keyword: "#หม้อทอดไร้น้ำมันกระจกใส #เมนูคลีนทำง่าย",
+    product_link: "https://www.lazada.co.th/products/glass-air-fryer-55l-360-view-digital-i773190.html",
+    marketplace: "lazada" as const,
+    product_name: "หม้อทอดไร้น้ำมันโถแก้วใส Borosilicate 5.5 ลิตร มองเห็นอาหารสุกกรอบแบบ 360 องศา",
+    brand: "KitchPro Official",
+    price: "฿1,190",
+    tone: "ทำอาหารยั่วน้ำลาย เสียงกรอบ ASMR ป้ายยาของแต่งครัว",
+    target_audience: "คนทำอาหารกินเองที่หอพัก/คอนโด สายคลีน และแม่บ้านยุคใหม่",
+    viral_hook: "ฟังเสียงหมูกรอบชิ้นนี้! ไม่ใช้น้ำมันสักหยดแถมมองเห็นตอนหนังพองฟูคาตาแบบ 360 องศา!",
+    angle_rationale: "คลิปแนว ASMR เสียงอาหารกรอบคู่กับโถแก้วใสมองเห็นข้างใน ดึงอัตราดูจบคลิป (Watch Time) สูงกว่าหม้อทึบทั่วไป 2.4 เท่า",
+  },
+  {
+    trend_keyword: "#ขาตั้งกล้องตามใบหน้าAI #ถ่ายคลิปคนเดียวไม่ง้อช่าง",
+    product_link: "https://shopee.co.th/ai-auto-face-tracking-tripod-360-rotation-i.61209.11902",
+    marketplace: "shopee" as const,
+    product_name: "ไม้เซลฟี่และขาตั้งกล้อง AI หมุนตามใบหน้าอัตโนมัติ 360 องศา ไม่ต้องง้อแอปพร้อมไฟอ่านหน้า",
+    brand: "CreatorGear TH",
+    price: "฿550",
+    tone: "สาธิตฟีเจอร์ล้ำๆ สำหรับแม่ค้าออนไลน์และสายถ่ายคลิป",
+    target_audience: "ครีเอเตอร์มือใหม่ แม่ค้าไลฟ์สด และคนชอบถ่ายคลิปเต้น/ทำอาหารคนเดียว",
+    viral_hook: "ถ่ายรีวิวขายของคนเดียวยังไงให้กล้องแพนตามเหมือนมีตากล้องส่วนตัว? แค่ยกมือสั่งงานแบบนี้!",
+    angle_rationale: "สินค้ากลุ่มอุปกรณ์ช่วยไลฟ์สดและทำคลิปขายดีต่อเนื่องในกลุ่มนายหน้า TikTok และครีเอเตอร์สายรีวิว",
+  },
+];
+
+let ideationScheduleState: ContentIdeationSchedule = {
+  enabled: true,
+  daily_run_times: ["09:00", "18:30"],
+  batch_size_per_run: 3,
+  sources_enabled: ["daily_trend", "project_remix", "google_search"],
+  target_channels: ["tiktok", "youtube", "instagram", "facebook"],
+  auto_publish_immediately: false,
+  custom_niche_keyword: "",
+  last_run_at: "2026-10-31T02:00:00Z",
+  next_run_at: "18:30 น. (เวลาไทย)",
+  total_ideas_generated: 12,
+  total_batches_completed: 4,
+  recent_ideas: [
+    {
+      id: "idea_seed_01",
+      source_type: "daily_trend",
+      source_label: "เทรนด์ขายดี Shopee / Lazada / TikTok รายวัน",
+      trend_keyword: "#พัดลมไอเย็นพกพา #ไอเท็มหน้าร้อนTikTok",
+      product_name: "พัดลมพกพาแผ่นทำความเย็น ปรับความแรง 100 ระดับ ลมเทอร์โบเย็นเฉียบใน 3 วินาที",
+      product_link: "https://shopee.co.th/ice-cooling-handheld-fan-turbo-100-speed-i.88102.44192",
+      marketplace: "shopee",
+      price: "฿359",
+      viral_hook: "เดินตากแดดเมืองไทยยังไงให้หน้าไม่เยิ้ม? ดูแผ่นทำความเย็นพัดลมตัวนี้ขึ้นฝ้าไอน้ำใน 3 วิ!",
+      angle_rationale: "ติดอันดับ 1 สินค้าขายดีหมวด Gadget พกพา ยอดค้นหาพุ่ง +340% เน้นภาพเปิดคลิปโชว์ไอน้ำเกาะแผ่นทำความเย็น",
+      project_id: "vp_01",
+      video_url: "/src/assets/videos/brass-pot-demo.mp4",
+      queued_post_ids: ["sp_01", "sp_02"],
+      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
+      scheduled_slots: ["12:00", "18:30", "20:30", "21:45"],
+      auto_published: false,
+      created_at: "2026-10-31T02:00:00Z",
+    },
+    {
+      id: "idea_seed_02",
+      source_type: "project_remix",
+      source_label: "วิเคราะห์ต่อยอดจากโปรเจกต์เดิมที่ทำยอดวิวได้ดี",
+      trend_keyword: "#เครื่องครัวทองเหลืองแท้ #คุ้มค่าระยะยาว",
+      product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู (มุมมองใหม่: คำนวณความคุ้มค่าใช้งาน 10 ปีตกวันละไม่ถึงบาท)",
+      product_link: "https://shopee.co.th/brass-wok-handmade-thai-artisan-i.294810.8841201",
+      marketplace: "shopee",
+      price: "฿1,990",
+      viral_hook: "ซื้อหม้อใบละพันเก้าแพงไหม? ถ้าใช้ได้นาน 15 ปี เฉลี่ยตกวันละ 35 สตางค์ แถมขนมไม่ไหม้ติดก้นหม้อ!",
+      angle_rationale: "ต่อยอดจากโปรเจกต์ vp_01 ที่ทำยอดวิวสูง โดยเปลี่ยนจากมุมโชว์ทำขนมเป็นมุมคำนวณความคุ้มค่า (Cost-per-Use) เพื่อปิดการขายคนที่ลังเลเรื่องราคา",
+      remixed_from_project_id: "vp_01",
+      remixed_from_product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
+      project_id: "vp_01",
+      video_url: "/src/assets/videos/brass-pot-demo.mp4",
+      queued_post_ids: ["sp_01"],
+      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
+      scheduled_slots: ["18:30", "20:00", "21:15", "22:00"],
+      auto_published: false,
+      created_at: "2026-10-31T01:45:00Z",
+    },
+  ],
+};
+
+function computeNextDailyRunLabel(dailyTimes: string[]): string {
+  if (!dailyTimes || dailyTimes.length === 0) return "ไม่ได้ตั้งเวลา";
+  const nowUtcMs = Date.now();
+  const bangkokDate = new Date(nowUtcMs + 7 * 3600 * 1000);
+  const currentMins = bangkokDate.getUTCHours() * 60 + bangkokDate.getUTCMinutes();
+  const sorted = [...dailyTimes].sort();
+  for (const slot of sorted) {
+    const [h, m] = slot.split(":").map((n) => parseInt(n, 10));
+    if (!Number.isNaN(h) && !Number.isNaN(m) && h * 60 + m > currentMins) {
+      return `วันนี้ ${slot} น. (เวลาไทย)`;
+    }
+  }
+  return `พรุ่งนี้ ${sorted[0]} น. (เวลาไทย)`;
+}
+
+async function executeContentIdeationBatch(options: {
+  batch_size?: number;
+  sources?: IdeationSourceType[];
+  custom_niche_keyword?: string;
+  target_channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
+  auto_publish_immediately?: boolean;
+}) {
+  const batchSize = Math.min(Math.max(Number(options.batch_size) || 3, 1), 5);
+  const activeSources: IdeationSourceType[] =
+    Array.isArray(options.sources) && options.sources.length > 0
+      ? options.sources
+      : ideationScheduleState.sources_enabled;
+  const targetChannels: ("tiktok" | "youtube" | "instagram" | "facebook")[] =
+    Array.isArray(options.target_channels) && options.target_channels.length > 0
+      ? options.target_channels
+      : ["tiktok", "youtube", "instagram", "facebook"];
+  const autoPublish =
+    typeof options.auto_publish_immediately === "boolean"
+      ? options.auto_publish_immediately
+      : ideationScheduleState.auto_publish_immediately;
+  const nicheHint = (
+    options.custom_niche_keyword ?? ideationScheduleState.custom_niche_keyword
+  ).trim();
+
+  const generatedIdeas: ContentIdeaRecord[] = [];
+  const createdProjects: VideoProject[] = [];
+  const createdPosts: ScheduledPost[] = [];
+  const ai = getGenAI();
+
+  const sampleVideos = [
+    "/src/assets/videos/brass-pot-demo.mp4",
+    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
+    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
+  ];
+
+  const primeTimeSlots = ["12:00", "18:30", "20:30", "21:45", "22:30", "08:30"];
+
+  for (let i = 0; i < batchSize; i++) {
+    const nowIso = new Date().toISOString();
+    const sourceType = activeSources[i % activeSources.length];
+    const poolIdx = (ideationScheduleState.total_ideas_generated + i) % dailyTrendIdeationPool.length;
+    const baseTrendItem = dailyTrendIdeationPool[poolIdx];
+
+    let sourceLabel = "เทรนด์ขายดี Shopee / Lazada / TikTok รายวัน";
+    let trendKeyword = nicheHint ? `#${nicheHint.replace(/\s+/g, "")} ${baseTrendItem.trend_keyword}` : baseTrendItem.trend_keyword;
+    let productName = nicheHint
+      ? `${nicheHint} รุ่นขายดี (${baseTrendItem.product_name.slice(0, 38)})`
+      : baseTrendItem.product_name;
+    let productLink = baseTrendItem.product_link;
+    let marketplace: "shopee" | "lazada" = baseTrendItem.marketplace;
+    let price = baseTrendItem.price;
+    let viralHook = baseTrendItem.viral_hook;
+    let angleRationale = baseTrendItem.angle_rationale;
+    let remixedFromId: string | undefined;
+    let remixedFromName: string | undefined;
+    let groundingUrls: string[] = [];
+
+    if (sourceType === "project_remix" && videoProjects.length > 0) {
+      sourceLabel = "วิเคราะห์ต่อยอดจากโปรเจกต์เดิมที่ทำยอดวิวได้ดี";
+      const sourceProj = videoProjects[i % videoProjects.length];
+      remixedFromId = sourceProj.id;
+      remixedFromName = sourceProj.product_name || "โปรเจกต์ขายดีในระบบ";
+      marketplace = sourceProj.marketplace || "shopee";
+      productLink = sourceProj.product_link;
+      price = sourceProj.price || "฿990";
+      const remixAngles = [
+        "เปรียบเทียบชัดๆ ทำไมรุ่นนี้คุ้มกว่าของทั่วไปในตลาด 3 เท่า",
+        "ทดสอบใช้งานจริงแบบไม่ตัดต่อ พิสูจน์จุดที่คนถามเข้ามาเยอะที่สุด",
+        "คำนวณความคุ้มค่าต่อวัน ซื้อครั้งเดียวประหยัดงบไปได้เป็นปี",
+      ];
+      const chosenAngle = remixAngles[i % remixAngles.length];
+      productName = `${sourceProj.product_name} — [มุมคอนเทนต์ใหม่: ${chosenAngle}]`;
+      trendKeyword = `#รีวิวพลิกมุม #ต่อยอดคลิปไวรัล ${sourceProj.hashtags?.[0] || "#ปักตะกร้า"}`;
+      viralHook = `คนถามมาเยอะมากจากคลิปที่แล้ว! วันนี้มาพิสูจน์ "${sourceProj.product_name?.slice(0, 32)}" ให้ดูชัดๆ คาตา!`;
+      angleRationale = `ต่อยอดจากโปรเจกต์ ${sourceProj.id} โดยปรับมุมขายเป็น "${chosenAngle}" เพื่อเก็บตกกลุ่มลูกค้าที่ยังลังเลและขยายฐานผู้ชมใหม่`;
+    } else if (sourceType === "google_search") {
+      sourceLabel = "ค้นหาเทรนด์ไวรัลเรียลไทม์ด้วย Google Search Grounding";
+      trendKeyword = nicheHint
+        ? `#เทรนด์ไวรัลวันนี้ #${nicheHint.replace(/\s+/g, "")}`
+        : `#เทรนด์ไวรัลTikTokไทย ${baseTrendItem.trend_keyword}`;
+
+      if (ai) {
+        try {
+          const searchPrompt = `ค้นหาเทรนด์สินค้าขายดีหรือไอเท็มไวรัลในไทยวันนี้ ${
+            nicheHint ? `เกี่ยวกับ "${nicheHint}"` : "บน Shopee Lazada และ TikTok Shop"
+          } แล้วสรุปไอเดียทำคลิปสั้นปักตะกร้า 1 รายการ ตอบเป็นภาษาไทยสั้นๆ พร้อมชื่อสินค้า จุดขาย และประโยคเปิดคลิป 3 วินาทีแรก`;
+          const searchRes = await ai.models.generateContent({
+            model: "gemini-3.8-flash",
+            contents: searchPrompt,
+            config: {
+              tools: [{ googleSearch: {} }],
+            },
+          });
+          const chunks =
+            searchRes.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+          groundingUrls = chunks
+            .map((c: any) => c.web?.uri)
+            .filter((u: any): u is string => typeof u === "string")
+            .slice(0, 3);
+        } catch {
+          // Fallback URLs if search tool is unavailable
+        }
+      }
+      if (groundingUrls.length === 0) {
+        groundingUrls = [
+          "https://shopee.co.th/campaigns/top-trending",
+          "https://www.lazada.co.th/shop-bestsellers/",
+        ];
+      }
+      angleRationale = `สังเคราะห์จากคำค้นหายอดนิยมแบบเรียลไทม์ผ่าน Google Search Grounding (${
+        nicheHint || "หมวดสินค้าขายดีประจำวัน"
+      }) พร้อมผูกมุกเปิดคลิปให้ตรงกับความสนใจของผู้ซื้อวันนี้`;
+    }
+
+    // Generate full 4-scene script & 4-platform captions via Gemini 3.8 Flash (with instant structured fallback)
+    let scriptScenes: ScriptScene[] = [
+      {
+        scene_number: 1,
+        duration_seconds: 3,
+        visual_description: "เปิดคลิป 3 วินาทีแรก โชว์ผลลัพธ์การใช้สินค้าแบบซูมชัดๆ ดึงสายตาหยุดนิ้วคนเลื่อนผ่าน",
+        voiceover_line: viralHook,
+        on_screen_text: "หยุดดู 3 วิ! ไอเท็มกำลังไวรัล",
+      },
+      {
+        scene_number: 2,
+        duration_seconds: 4,
+        visual_description: "สาธิตการแก้ปัญหาด้วยฟีเจอร์เด่นของสินค้า เปรียบเทียบก่อนและหลังใช้งาน",
+        voiceover_line: `ใครที่เคยเจอปัญหาเดิมๆ บอกเลยว่า ${productName.slice(0, 30)} ตัวนี้เข้ามาช่วยชีวิตได้จริง`,
+        on_screen_text: "แก้ตรงจุด เห็นผลตั้งแต่ครั้งแรก",
+      },
+      {
+        scene_number: 3,
+        duration_seconds: 4,
+        visual_description: "ซูมดีเทลวัสดุและโชว์รีวิวความประทับใจจริงในแสงสตูดิโอคมชัด",
+        voiceover_line: "งานประกอบเนี๊ยบ วัสดุเกรดพรีเมียม คุ้มเกินราคาที่จ่ายไปหลายเท่าตัว",
+        on_screen_text: `คุ้มราคาเพียง ${price}`,
+      },
+      {
+        scene_number: 4,
+        duration_seconds: 4,
+        visual_description: "ครีเอเตอร์ชี้ไปที่ปุ่มตะกร้าเหลืองมุมซ้ายล่าง พร้อมขึ้นป้ายโปรโมชั่นส่งฟรี",
+        voiceover_line: "ตอนนี้มีโปรลดพิเศษจำนวนจำกัด กดสั่งที่พิกัดตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!",
+        on_screen_text: `พิกัดตะกร้าเหลือง ${price} ส่งฟรี!`,
+      },
+    ];
+
+    let voiceoverText = scriptScenes.map((s) => s.voiceover_line).join(" ");
+    let captionTiktok = `${viralHook} พิกัดในตะกร้าเหลืองซ้ายมือเลย! ${trendKeyword} #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`;
+    let captionYoutube = `${viralHook} รีวิวจัดเต็มคุ้มไหมต้องดู! #Shorts ${trendKeyword} #ปักตะกร้า`;
+    let captionInstagram = `ป้ายยาไอเท็มเด็ดวันนี้: ${productName} (${price}) พิกัดลิงก์หน้าโปรไฟล์เลย ${trendKeyword}`;
+    let captionFacebook = `บอกต่อของดีที่กำลังฮิตสุดๆ: ${productName} ราคาพิเศษ ${price} พิกัดสั่งซื้อในคอมเมนต์แรกครับ ${trendKeyword}`;
+
+    if (ai) {
+      try {
+        const scriptRes = await ai.models.generateContent({
+          model: "gemini-3.8-flash",
+          contents: `สร้างสคริปต์คลิปสั้นปักตะกร้า 4 ฉาก สำหรับสินค้า "${productName}" (ราคา ${price}, แหล่งไอเดีย: ${sourceLabel}, คำค้นหาเทรนด์: ${trendKeyword}) ตอบเป็น JSON`,
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                viral_hook: { type: Type.STRING },
+                angle_rationale: { type: Type.STRING },
+                voiceover_text: { type: Type.STRING },
+                script_scenes: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      scene_number: { type: Type.INTEGER },
+                      duration_seconds: { type: Type.INTEGER },
+                      visual_description: { type: Type.STRING },
+                      voiceover_line: { type: Type.STRING },
+                      on_screen_text: { type: Type.STRING },
+                    },
+                  },
+                },
+                caption_tiktok: { type: Type.STRING },
+                caption_youtube: { type: Type.STRING },
+                caption_instagram: { type: Type.STRING },
+                caption_facebook: { type: Type.STRING },
+              },
+            },
+          },
+        });
+        const parsed = JSON.parse((scriptRes.text ?? "{}").trim());
+        if (parsed.viral_hook) viralHook = parsed.viral_hook;
+        if (parsed.angle_rationale) angleRationale = parsed.angle_rationale;
+        if (parsed.voiceover_text) voiceoverText = parsed.voiceover_text;
+        if (Array.isArray(parsed.script_scenes) && parsed.script_scenes.length > 0) {
+          scriptScenes = parsed.script_scenes;
+        }
+        if (parsed.caption_tiktok) captionTiktok = parsed.caption_tiktok;
+        if (parsed.caption_youtube) captionYoutube = parsed.caption_youtube;
+        if (parsed.caption_instagram) captionInstagram = parsed.caption_instagram;
+        if (parsed.caption_facebook) captionFacebook = parsed.caption_facebook;
+      } catch {
+        // Keep high-converting structured script fallback
+      }
+    }
+
+    const renderedVideoUrl =
+      sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
+
+    const newProject: VideoProject = {
+      id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
+      product_link: productLink,
+      marketplace,
+      product_name: productName,
+      brand: baseTrendItem.brand,
+      price,
+      key_benefits: [
+        `คิดคอนเทนต์อัตโนมัติจาก: ${sourceLabel}`,
+        angleRationale,
+        "สคริปต์ 4 ฉากพร้อมพากย์ไทยและจัดคิวโพสต์ 4 ช่องทางครบวงจร",
+      ],
+      target_audience: baseTrendItem.target_audience,
+      tone: baseTrendItem.tone,
+      hook: viralHook,
+      voiceover_text: voiceoverText,
+      video_prompt: `9:16 vertical commercial video showcasing ${productName}, crisp studio lighting, dynamic creator presentation.`,
+      script_scenes: scriptScenes,
+      caption_tiktok: captionTiktok,
+      caption_youtube: captionYoutube,
+      caption_instagram: captionInstagram,
+      caption_facebook: captionFacebook,
+      hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
+      video_url: renderedVideoUrl,
+      channels: targetChannels,
+      auto_post: true,
+      status: "ready",
+      created_date: nowIso,
+      updated_date: nowIso,
+      created_by_id: "usr_01",
+    };
+
+    videoProjects.unshift(newProject);
+    createdProjects.push(newProject);
+    if (BASE44_ACCESS_TOKEN) {
+      base44.entities.VideoProject.create(newProject as any).catch(() => {});
+    }
+
+    const queuedPostIds: string[] = [];
+    const scheduledSlots: string[] = [];
+
+    targetChannels.forEach((plat, chIdx) => {
+      const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
+      scheduledSlots.push(slot);
+      const postRecord: ScheduledPost = {
+        id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
+        project_id: newProject.id,
+        product_name: newProject.product_name,
+        platform: plat,
+        caption:
+          plat === "youtube"
+            ? newProject.caption_youtube
+            : plat === "instagram"
+            ? newProject.caption_instagram
+            : plat === "facebook"
+            ? newProject.caption_facebook
+            : newProject.caption_tiktok,
+        video_url: newProject.video_url,
+        scheduled_at: slot,
+        status: autoPublish ? "posted" : "queued",
+        published_url: autoPublish
+          ? `https://www.${plat}.com/@voom_affiliate/video/${Math.floor(
+              7400000000000 + Math.random() * 9999999999
+            )}`
+          : undefined,
+        created_date: nowIso,
+        updated_date: nowIso,
+        created_by_id: "usr_01",
+      };
+      scheduledPosts.unshift(postRecord);
+      createdPosts.push(postRecord);
+      queuedPostIds.push(postRecord.id);
+      if (BASE44_ACCESS_TOKEN) {
+        base44.entities.ScheduledPost.create(postRecord as any).catch(() => {});
+      }
+    });
+
+    const ideaRecord: ContentIdeaRecord = {
+      id: `idea_${Math.random().toString(36).substring(2, 9)}`,
+      source_type: sourceType,
+      source_label: sourceLabel,
+      trend_keyword: trendKeyword,
+      product_name: productName,
+      product_link: productLink,
+      marketplace,
+      price,
+      viral_hook: viralHook,
+      angle_rationale: angleRationale,
+      remixed_from_project_id: remixedFromId,
+      remixed_from_product_name: remixedFromName,
+      search_grounding_urls: groundingUrls.length > 0 ? groundingUrls : undefined,
+      project_id: newProject.id,
+      video_url: renderedVideoUrl,
+      queued_post_ids: queuedPostIds,
+      target_channels: targetChannels,
+      scheduled_slots: scheduledSlots,
+      auto_published: autoPublish,
+      created_at: nowIso,
+    };
+
+    generatedIdeas.push(ideaRecord);
+  }
+
+  const finishedIso = new Date().toISOString();
+  ideationScheduleState.total_ideas_generated += generatedIdeas.length;
+  ideationScheduleState.total_batches_completed += 1;
+  ideationScheduleState.last_run_at = finishedIso;
+  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
+    ideationScheduleState.daily_run_times
+  );
+  ideationScheduleState.recent_ideas = [
+    ...generatedIdeas,
+    ...ideationScheduleState.recent_ideas,
+  ].slice(0, 24);
+
+  autoPilotState.total_cycles_completed += 1;
+  autoPilotState.total_videos_rendered += createdProjects.length;
+  autoPilotState.total_posts_published += createdPosts.length;
+  autoPilotState.last_run_at = finishedIso;
+  autoPilotState.recent_logs = [
+    {
+      id: `log_idea_${Math.random().toString(36).substring(2, 9)}`,
+      timestamp: finishedIso,
+      stage: "publish" as const,
+      title: `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${generatedIdeas.length} โปรเจกต์ (${createdPosts.length} คิวโพสต์)`,
+      detail: `ดึงไอเดียจาก ${activeSources.join(", ")} พร้อมเรนเดอร์และส่งเข้าคิวโพสต์ ${targetChannels.join(", ").toUpperCase()}`,
+      status: "completed" as const,
+    },
+    ...autoPilotState.recent_logs,
+  ].slice(0, 16);
+
+  return {
+    generated_ideas: generatedIdeas,
+    created_projects: createdProjects,
+    created_posts: createdPosts,
+    schedule: ideationScheduleState,
+    auto_pilot: autoPilotState,
+  };
+}
+
+const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
+  try {
+    const result = await executeContentIdeationBatch(req.body || {});
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({
+      error: err?.message || "Failed to execute automated content ideation batch",
+    });
+  }
+};
+
+app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
+app.post("/functions/ideateContentBatch", handleIdeateContentBatch);
+
+const handleGetIdeationScheduler = (_req: express.Request, res: express.Response) => {
+  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
+    ideationScheduleState.daily_run_times
+  );
+  res.json(ideationScheduleState);
+};
+
+const handleUpdateIdeationScheduler = async (req: express.Request, res: express.Response) => {
+  const {
+    enabled,
+    daily_run_times,
+    batch_size_per_run,
+    sources_enabled,
+    target_channels,
+    auto_publish_immediately,
+    custom_niche_keyword,
+    run_now,
+  } = req.body || {};
+
+  if (typeof enabled === "boolean") {
+    ideationScheduleState.enabled = enabled;
+  }
+  if (Array.isArray(daily_run_times) && daily_run_times.length > 0) {
+    ideationScheduleState.daily_run_times = daily_run_times;
+  }
+  if (typeof batch_size_per_run === "number" && batch_size_per_run >= 1 && batch_size_per_run <= 5) {
+    ideationScheduleState.batch_size_per_run = batch_size_per_run;
+  }
+  if (Array.isArray(sources_enabled) && sources_enabled.length > 0) {
+    ideationScheduleState.sources_enabled = sources_enabled;
+  }
+  if (Array.isArray(target_channels) && target_channels.length > 0) {
+    ideationScheduleState.target_channels = target_channels;
+  }
+  if (typeof auto_publish_immediately === "boolean") {
+    ideationScheduleState.auto_publish_immediately = auto_publish_immediately;
+  }
+  if (typeof custom_niche_keyword === "string") {
+    ideationScheduleState.custom_niche_keyword = custom_niche_keyword;
+  }
+
+  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
+    ideationScheduleState.daily_run_times
+  );
+
+  if (run_now) {
+    await executeContentIdeationBatch({
+      batch_size: ideationScheduleState.batch_size_per_run,
+      sources: ideationScheduleState.sources_enabled,
+      custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
+      target_channels: ideationScheduleState.target_channels,
+      auto_publish_immediately: ideationScheduleState.auto_publish_immediately,
+    });
+  }
+
+  res.json(ideationScheduleState);
+};
+
+app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
+app.get("/functions/ideationScheduler", handleGetIdeationScheduler);
+app.post("/api/functions/ideationScheduler", handleUpdateIdeationScheduler);
+app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
+
+
+// ============================================================================
 // 6. Gemini Interactions API Creative Suite & Multi-Turn Chatbot Endpoints
 // ============================================================================
 

@@ -8,6 +8,9 @@ import {
   AutoPilotStatus,
   PublishDuePostsResult,
   ScheduledWorkflowStatus,
+  IdeationSourceType,
+  ContentIdeaRecord,
+  ContentIdeationSchedule,
 } from "../types";
 
 /**
@@ -282,6 +285,41 @@ export const base44Api = {
         method: "POST",
         body: JSON.stringify(payload || {}),
       }),
+
+    ideateContentBatch: (payload?: {
+      batch_size?: number;
+      sources?: IdeationSourceType[];
+      custom_niche_keyword?: string;
+      target_channels?: PlatformType[];
+      auto_publish_immediately?: boolean;
+    }) =>
+      request<{
+        generated_ideas: ContentIdeaRecord[];
+        created_projects: VideoProject[];
+        created_posts: ScheduledPost[];
+        schedule: ContentIdeationSchedule;
+        auto_pilot: AutoPilotStatus;
+      }>("/api/functions/ideateContentBatch", {
+        method: "POST",
+        body: JSON.stringify(payload || {}),
+      }),
+
+    ideationScheduler: (payload?: {
+      enabled?: boolean;
+      daily_run_times?: string[];
+      batch_size_per_run?: number;
+      sources_enabled?: IdeationSourceType[];
+      target_channels?: PlatformType[];
+      auto_publish_immediately?: boolean;
+      custom_niche_keyword?: string;
+      run_now?: boolean;
+    }) =>
+      payload
+        ? request<ContentIdeationSchedule>("/api/functions/ideationScheduler", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          })
+        : request<ContentIdeationSchedule>("/api/functions/ideationScheduler"),
   },
 
   oauth: {
