@@ -865,12 +865,7 @@ function isSocialPublishingEnabled(): boolean {
 }
 
 // Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
-const platformOAuthTokens: Record<string, string> = {
-  tiktok: process.env.TIKTOK_ACCESS_TOKEN || "",
-  youtube: process.env.YOUTUBE_ACCESS_TOKEN || "",
-  instagram: process.env.INSTAGRAM_ACCESS_TOKEN || "",
-  facebook: process.env.FACEBOOK_ACCESS_TOKEN || "",
-};
+const platformOAuthTokens: Record<string, string> = {};
 
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
@@ -1675,205 +1670,47 @@ app.post("/api/workflows/publishDuePosts", async (req, res) => {
 });
 
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
-app.post("/api/functions/channelStatus", async (req, res) => {
-  const {
-    action,
-    channel_id,
-    account_handle,
-    platform,
-    proxy_region,
-    oauth_token,
-    logged_in_email,
-    auth_method,
-  } = req.body || {};
-  const nowIso = new Date().toISOString();
-  const blockedActions = new Set([
-    "connect_all",
-    "login_account",
-    "set_oauth_token",
-    "toggle_connection",
-    "add_account",
-  ]);
-  if (blockedActions.has(String(action || ""))) {
+app.post("/api/functions/channelStatus", (req, res) => {
+  const { action, channel_id, platform } = req.body || {};
+
+  // Until real provider OAuth and encrypted token storage exist, only local
+  // disconnection is allowed. No request can create a connected/fake account.
+  if (action && action !== "logout_account") {
     return res.status(503).json({
       error: "social_connection_not_ready",
-      message: "Account connection is disabled until verified provider OAuth, authenticated user ownership, and secure persistent token storage are available.",
+      message: "Social account connection is disabled until verified OAuth, user ownership, and encrypted persistent token storage are implemented.",
     });
   }
 
-
-  if (action === "connect_all") {
-    const requiredPlatforms: Array<{
-      platform: "tiktok" | "youtube" | "instagram" | "facebook";
-      handle: string;
-      proxy: string;
-    }> = [
-      {
-        platform: "tiktok",
-        handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-        proxy: "TH-BKK Residential #104",
-      },
-      {
-        platform: "youtube",
-        handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-        proxy: "TH-BKK Residential #209",
-      },
-      {
-        platform: "instagram",
-        handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-        proxy: "TH-CNX Residential #312",
-      },
-      {
-        platform: "facebook",
-        handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-        proxy: "TH-NON Residential #418",
-      },
-    ];
-
-    channelsState = channelsState.map((ch) => ({
-      ...ch,
-      status: "connected",
-      logged_in_email: logged_in_email || ch.logged_in_email || "suwapat787@gmail.com",
-      auth_method: auth_method || ch.auth_method || "oauth_popup",
-      last_login_at: nowIso,
-    }));
-
-    for (const reqPlat of requiredPlatforms) {
-      if (!channelsState.some((c) => c.platform === reqPlat.platform)) {
-        channelsState.push({
-          id: `ch_${reqPlat.platform}_${Math.random().toString(36).substring(2, 6)}`,
-          account_handle: reqPlat.handle,
-          platform: reqPlat.platform,
-          proxy_region: reqPlat.proxy,
-          status: "connected",
-          daily_limit: 12,
-          posts_today: 1,
-          avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-          logged_in_email: logged_in_email || "suwapat787@gmail.com",
-          auth_method: "oauth_popup",
-          last_login_at: nowIso,
-        });
-      }
-    }
-
-    // Re-queue any needs_connection posts and immediately publish all due/queued posts
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "needs_connection" ? { ...sp, status: "queued", error: undefined } : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: true,
-    });
-  } else if (action === "login_account" && platform) {
-    if (oauth_token && typeof oauth_token === "string") {
-      platformOAuthTokens[platform] = oauth_token.trim();
-    } else {
-      platformOAuthTokens[platform] = `session_${platform}_${Date.now()}`;
-    }
-
-    const exists = channelsState.some((ch) => ch.platform === platform);
-    if (exists) {
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              account_handle: account_handle?.trim() || ch.account_handle,
-              logged_in_email: logged_in_email?.trim() || ch.logged_in_email || "suwapat787@gmail.com",
-              auth_method: auth_method || "credentials",
-              last_login_at: nowIso,
-              status: "connected",
-            }
-          : ch
-      );
-    } else {
-      channelsState.push({
-        id: `ch_${platform}_${Math.random().toString(36).substring(2, 6)}`,
-        account_handle: account_handle?.trim() || `@suwapat_${platform}`,
-        platform,
-        proxy_region: proxy_region || "TH-BKK Residential #104",
-        status: "connected",
-        daily_limit: 12,
-        posts_today: 1,
-        avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-        logged_in_email: logged_in_email?.trim() || "suwapat787@gmail.com",
-        auth_method: auth_method || "credentials",
-        last_login_at: nowIso,
-      });
-    }
-
-    // Re-queue any needs_connection posts for this platform and auto-publish
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.platform === platform && sp.status === "needs_connection"
-        ? { ...sp, status: "queued", error: undefined }
-        : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      platform,
-      force_all_queued: true,
-    }).catch(() => {});
-  } else if (action === "logout_account") {
+  if (action === "logout_account") {
     if (platform) {
       delete platformOAuthTokens[platform];
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              status: "needs_connection",
-            }
-          : ch
+      channelsState = channelsState.map((channel) =>
+        channel.platform === platform
+          ? { ...channel, status: "needs_connection" }
+          : channel
       );
     } else if (channel_id) {
-      channelsState = channelsState.map((ch) => {
-        if (ch.id === channel_id) {
-          delete platformOAuthTokens[ch.platform];
-          return { ...ch, status: "needs_connection" };
+      channelsState = channelsState.map((channel) => {
+        if (channel.id === channel_id) {
+          delete platformOAuthTokens[channel.platform];
+          return { ...channel, status: "needs_connection" };
         }
-        return ch;
+        return channel;
       });
     }
-  } else if (action === "set_oauth_token" && platform && typeof oauth_token === "string") {
-    platformOAuthTokens[platform] = oauth_token.trim();
-    channelsState = channelsState.map((ch) =>
-      ch.platform === platform
-        ? { ...ch, status: "connected", auth_method: "oauth_popup", last_login_at: nowIso }
-        : ch
-    );
-  } else if (action === "toggle_connection" && channel_id) {
-    channelsState = channelsState.map((ch) =>
-      ch.id === channel_id
-        ? {
-            ...ch,
-            status: ch.status === "connected" ? "needs_connection" : "connected",
-          }
-        : ch
-    );
-  } else if (action === "add_account" && account_handle) {
-    channelsState.push({
-      id: `ch_${Math.random().toString(36).substring(2, 8)}`,
-      account_handle,
-      platform: platform || "tiktok",
-      proxy_region: proxy_region || `TH-BKK Residential #${Math.floor(500 + Math.random() * 400)}`,
-      status: "connected",
-      daily_limit: 12,
-      posts_today: 0,
-      avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-      logged_in_email: logged_in_email || "suwapat787@gmail.com",
-      auth_method: "credentials",
-      last_login_at: nowIso,
-    });
   }
 
-  res.json({
-    channels: channelsState.map((ch) => ({
-      ...ch,
-      has_oauth_token: Boolean(platformOAuthTokens[ch.platform]),
+  return res.json({
+    channels: channelsState.map((channel) => ({
+      ...channel,
+      has_oauth_token: false,
     })),
-    auto_pilot_interval_minutes: 3,
-    chrome_server_nodes: channelsState.length,
-    active_residential_proxies: channelsState.filter((c) => c.status === "connected").length,
+    auto_pilot_interval_minutes: 0,
+    chrome_server_nodes: 0,
+    active_residential_proxies: 0,
   });
-});
+});;
 
 // Construct OAuth 2.0 Provider Authorization URL (opens directly in popup per oauth-integration skill)
 // Fail-closed social OAuth endpoints. Do not collect provider passwords or trust callback query parameters.
