@@ -43,6 +43,8 @@ jobs:
           fi
       - name: TypeScript validation
         run: bun run lint
+      - name: Security regression checks
+        run: bun run security:check
       - name: Production build
         run: bun run build
       - name: Upload generated Bun lockfile
