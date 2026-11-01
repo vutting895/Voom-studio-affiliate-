@@ -26,7 +26,7 @@ import {
   AutoPilotStatus,
   PlatformType,
 } from "./types";
-import { base44Api } from "./services/base44Client";
+import { apiClient } from "./services/apiClient";
 import { LandingShowcase } from "./components/LandingShowcase";
 import { AutoPilotHub } from "./components/AutoPilotHub";
 import { PipelineStudio } from "./components/PipelineStudio";
@@ -96,11 +96,11 @@ export default function App() {
     try {
       const [projList, postList, userList, channelRes, apStatus, gitRes] =
         await Promise.all([
-          base44Api.entities.VideoProject.list({ sort_by: "-created_date" }),
-          base44Api.entities.ScheduledPost.list({ sort_by: "-created_date" }),
-          base44Api.entities.User.list(),
-          base44Api.functions.channelStatus({}),
-          base44Api.functions.autoPilotStatus(),
+          apiClient.entities.VideoProject.list({ sort_by: "-created_date" }),
+          apiClient.entities.ScheduledPost.list({ sort_by: "-created_date" }),
+          apiClient.entities.User.list(),
+          apiClient.functions.channelStatus({}),
+          apiClient.functions.autoPilotStatus(),
           fetch("/api/git/status")
             .then((r) => r.json())
             .catch(() => null),
@@ -131,9 +131,7 @@ export default function App() {
       }
       await loadAllData();
       notify(
-        `อัปเดตข้อมูลจาก Git (${data?.git?.branch || "main"} @ ${
-          data?.git?.commit_hash || "HEAD"
-        }) & ซิงค์ Base44 สำเร็จ (${data?.synced_from_base44?.total_video_projects || 0} โปรเจกต์)`
+        `ตรวจสอบ Self-hosted API (${data?.git?.branch || "runtime"}) สำเร็จ (${data?.entities_count?.video_projects || 0} โปรเจกต์)`
       );
     } catch {
       notify("ไม่สามารถซิงค์ข้อมูลจาก Git ได้");
@@ -472,7 +470,7 @@ export default function App() {
             <FlyInfrastructureOverview onNotify={notify} />
           )}
 
-          {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
+          {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Self-hosted API, Bioscience Lab, and 3D Stage */}
           {activeView === "admin" && (
             <div className="space-y-6">
               {/* Admin Section Header & Sub-Navigation */}
@@ -484,10 +482,10 @@ export default function App() {
                       <span>VOOM ADMIN CONTROL CENTER · SYSTEM & SPECIALIST TOOLS</span>
                     </div>
                     <h2 className="text-xl font-extrabold text-white">
-                      ส่วนผู้ดูแลระบบ (Admin Console) — Fly.io MCP Overview, ช่องทาง, Base44 SDK, ห้องแล็บ & 3D Stage
+                      ส่วนผู้ดูแลระบบ (Admin Console) — Fly.io MCP Overview, ช่องทาง, Self-hosted API, ห้องแล็บ & 3D Stage
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1">
-                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fly.io Infrastructure Overview, Fleet ({channels.length}), Base44 SDK, Bioscience Lab และ 3D Stage
+                      รวมเครื่องมือระดับผู้ดูแลระบบและนักพัฒนาไว้ในจุดเดียว: Fly.io Infrastructure Overview, Fleet ({channels.length}), Self-hosted API, Bioscience Lab และ 3D Stage
                     </p>
                   </div>
 
@@ -577,7 +575,7 @@ export default function App() {
                     <div>
                       <div className="flex items-center gap-2 text-xs font-extrabold">
                         <Code2 className="w-4 h-4 shrink-0" />
-                        <span>Base44 SDK</span>
+                        <span>Self-hosted API</span>
                       </div>
                       <p
                         className={`text-[11px] mt-1 ${
