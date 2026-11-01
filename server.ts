@@ -1640,42 +1640,37 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
 app.post("/api/workflows/publishDuePosts", async (req, res) => {
-  const {
-    enabled,
-    interval_seconds,
-    cron_expression,
-    run_now,
-    force_all_queued,
-  } = req.body || {};
+  const { enabled, interval_seconds, cron_expression, run_now } = req.body || {};
 
-  if (typeof enabled === "boolean") {
-    publishDuePostsWorkflowState.enabled = enabled;
+  // Scheduled publishing is intentionally unavailable while provider OAuth,
+  // tenant-owned persistence, and the encrypted token vault are incomplete.
+  if (enabled === true || run_now === true) {
+    publishDuePostsWorkflowState.enabled = false;
+    restartPublishDuePostsWorkflowTimer();
+    return res.status(503).json({
+      error: "scheduled_publishing_not_ready",
+      message: "Scheduled publishing is disabled until verified OAuth, tenant isolation, encrypted token storage, and provider publication tests are complete.",
+      enabled: false,
+    });
   }
+
+  publishDuePostsWorkflowState.enabled = false;
   if (typeof interval_seconds === "number" && interval_seconds >= 15) {
     publishDuePostsWorkflowState.interval_seconds = interval_seconds;
     const mins = Math.max(1, Math.round(interval_seconds / 60));
     publishDuePostsWorkflowState.cron_expression =
-      cron_expression || `*/${mins} * * * *`;
-    publishDuePostsWorkflowState.next_run_at = new Date(
-      Date.now() + interval_seconds * 1000
-    ).toISOString();
+      typeof cron_expression === "string" && cron_expression.trim()
+        ? cron_expression.trim()
+        : `*/${mins} * * * *`;
   } else if (typeof cron_expression === "string" && cron_expression.trim()) {
     publishDuePostsWorkflowState.cron_expression = cron_expression.trim();
   }
-
   restartPublishDuePostsWorkflowTimer();
 
-  let lastExecution: PublishDuePostsExecution | undefined;
-  if (run_now) {
-    lastExecution = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
-    });
-  }
-
-  res.json({
+  return res.json({
     workflow: publishDuePostsWorkflowState,
-    last_execution: lastExecution,
+    enabled: false,
+    publishing_enabled: false,
   });
 });
 
