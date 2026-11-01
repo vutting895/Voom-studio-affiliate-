@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "migrate:base44-export": "tsx scripts/importBase44Export.ts"
+    "migrate:base44-export": "tsx scripts/importBase44Export.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
