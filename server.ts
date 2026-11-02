@@ -25,6 +25,10 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
+
+// Minimal unauthenticated liveness endpoint for the Fly platform health check.
+// It intentionally exposes no tenant, dependency, or infrastructure details.
+app.get("/healthz", (_req, res) => res.status(200).json({ ok: true }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Legacy Base44-compatible paths are intentionally retired; they must never
