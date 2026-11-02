@@ -1,4 +1,4 @@
-import { createQueuedSocialPost, readSocialChannelStatus, applySocialChannelAction, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "./functions/socialPublishingGuard.ts";
+import { readSocialChannelStatus, applySocialChannelAction, socialConnectionDisabled, socialOAuthDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "./functions/socialPublishingGuard.ts";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
