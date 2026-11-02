@@ -89,3 +89,25 @@ test("read-only channel status succeeds with an empty, fail-closed account list"
   assert.equal(status.chrome_server_nodes, 0);
   assert.equal(status.active_residential_proxies, 0);
 });
+
+test("channelStatus read-only hydration succeeds with no action", () => {
+  const result = readSocialChannelStatus([{ id: "ch-1", platform: "tiktok" as const, status: "needs_connection" as const }]);
+  assert.equal(result.publishing_enabled, false);
+  assert.equal(result.channels[0].has_oauth_token, false);
+  assert.equal(result.channels[0].status, "needs_connection");
+});
+
+test("channelStatus rejects client connection assertions but allows logout", () => {
+  const channels = [{ id: "ch-1", platform: "tiktok" as const, status: "needs_connection" as const }];
+  for (const action of ["connect_all", "login_account", "set_oauth_token", "toggle_connection", "add_account"]) {
+    assert.equal(applySocialChannelAction(channels, action), null, action);
+  }
+  const loggedOut = applySocialChannelAction([{ ...channels[0], status: "connected" as const }], "logout_account", "tiktok");
+  assert.equal(loggedOut?.[0].status, "needs_connection");
+});
+
+test("shared queued-post constructor overrides any requested published state", () => {
+  const post = createQueuedSocialPost({ id: "post-1", status: "posted", published_url: "https://fake.example/post" });
+  assert.equal(post.status, "queued");
+  assert.equal(post.published_url, undefined);
+});
