@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { queuedSocialPostState, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
+import { queuedSocialPostState, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -46,4 +46,20 @@ test("auto-pilot creates queue-only state and never fabricates a published URL",
   const state = queuedSocialPostState();
   assert.equal(state.status, "queued");
   assert.equal(state.published_url, undefined);
+});
+
+test("client-supplied social login actions cannot create a connected account", () => {
+  for (const action of ["connect_all", "login_account", "set_oauth_token", "toggle_connection", "add_account"]) {
+    const result = socialConnectionDisabled();
+    assert.equal(result.connected, false, action);
+    assert.equal(result.status, "needs_connection", action);
+    assert.equal(result.publishing_enabled, false, action);
+  }
+});
+
+test("OAuth callback remains disabled and rejects client-supplied codes", () => {
+  const result = socialOAuthDisabled();
+  assert.equal(result.status, "disabled");
+  assert.equal(result.connected, false);
+  assert.match(result.error, /No authorization code/);
 });
