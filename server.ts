@@ -1,4 +1,4 @@
-import { createQueuedSocialPost, readSocialChannelStatus, applySocialChannelAction, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
+import { createQueuedSocialPost, readSocialChannelStatus, applySocialChannelAction, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "./functions/socialPublishingGuard.ts";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -861,9 +861,8 @@ async function publishToPlatform(
   published_url?: string;
   error?: string;
 }> {
-  // Disable every legacy server route until provider OAuth and tenant ownership
-  // are verified. Do not call provider APIs or fabricate published URLs.
-  return socialPublishingDisabled(platform);
+  // Shared, directly-tested boundary: provider callback is never invoked before release gates pass.
+  return guardedSocialPublish(platform, _post);
 }
 
 // 1. POST /api/functions/analyzeProduct
@@ -1755,7 +1754,7 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
   const slots = ["08:00", "12:00", "20:30", "23:00"];
 
   (channels as ("tiktok" | "youtube" | "instagram" | "facebook")[]).forEach((plat, idx) => {
-    const postRecord = createQueuedSocialPost({
+    const postRecord = queueSocialPostForWorkflow({
       id: `sp_${Math.random().toString(36).substring(2, 9)}`,
       project_id: newProject.id,
       product_name: newProject.product_name,
@@ -1773,7 +1772,11 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
       created_date: now,
       updated_date: now,
       created_by_id: "usr_01",
-    }) as ScheduledPost;
+    }, "auto-pilot", publish_immediately, () => publishToPlatform(plat, {
+      caption: plat === "youtube" ? newProject.caption_youtube : plat === "instagram" ? newProject.caption_instagram : plat === "facebook" ? newProject.caption_facebook : newProject.caption_tiktok,
+      video_url: newProject.video_url,
+      product_name: newProject.product_name,
+    })) as ScheduledPost;
     scheduledPosts.unshift(postRecord);
     createdPosts.push(postRecord);
   });
@@ -2232,7 +2235,7 @@ async function executeContentIdeationBatch(options: {
     targetChannels.forEach((plat, chIdx) => {
       const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
       scheduledSlots.push(slot);
-      const postRecord = createQueuedSocialPost({
+      const postRecord = queueSocialPostForWorkflow({
         id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
         project_id: newProject.id,
         product_name: newProject.product_name,
@@ -2250,7 +2253,11 @@ async function executeContentIdeationBatch(options: {
         created_date: nowIso,
         updated_date: nowIso,
         created_by_id: "usr_01",
-      }) as ScheduledPost;
+      }, "ideation", options.auto_publish_immediately === true, () => publishToPlatform(plat, {
+        caption: plat === "youtube" ? newProject.caption_youtube : plat === "instagram" ? newProject.caption_instagram : plat === "facebook" ? newProject.caption_facebook : newProject.caption_tiktok,
+        video_url: newProject.video_url,
+        product_name: newProject.product_name,
+      })) as ScheduledPost;
       scheduledPosts.unshift(postRecord);
       createdPosts.push(postRecord);
       queuedPostIds.push(postRecord.id);
