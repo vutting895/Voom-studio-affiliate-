@@ -93,3 +93,15 @@ test("rejects invalid expected revisions", async () => {
     /non-negative expected snapshot revision/
   );
 });
+
+
+test("recognizes SQLSTATE 40001 from a non-409 response with a generic message", async () => {
+  configure();
+  globalThis.fetch = (async () =>
+    new Response('{"message":"database operation failed","code":"40001"}', { status: 500 })) as typeof fetch;
+
+  await assert.rejects(
+    () => saveTenantAffiliateState(tenantA, { videoProjects: [], scheduledPosts: [], users: [] }, 2),
+    /revision conflict; reload before retrying/
+  );
+});
