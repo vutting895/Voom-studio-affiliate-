@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
+import { queuedSocialPostState, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -40,4 +40,10 @@ test("all social providers fail closed even when credentials and connected chann
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("auto-pilot creates queue-only state and never fabricates a published URL", () => {
+  const state = queuedSocialPostState();
+  assert.equal(state.status, "queued");
+  assert.equal(state.published_url, undefined);
 });
