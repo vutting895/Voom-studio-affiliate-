@@ -8,7 +8,7 @@ export interface SupabaseSession {
 }
 const STORAGE_KEY = "voom.supabase.session.v1";
 const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env || {};
-const baseUrl = (runtimeEnv.VITE_SUPABASE_URL || "").replace(/\\/+$/, "");
+const baseUrl = (runtimeEnv.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
 const publicKey = runtimeEnv.VITE_SUPABASE_PUBLISHABLE_KEY || runtimeEnv.VITE_SUPABASE_ANON_KEY || "";
 
 let authEpoch = 0;
