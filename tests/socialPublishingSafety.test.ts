@@ -90,11 +90,23 @@ test("read-only channel status succeeds with an empty, fail-closed account list"
   assert.equal(status.active_residential_proxies, 0);
 });
 
-test("channelStatus read-only hydration succeeds with no action", () => {
-  const result = readSocialChannelStatus([{ id: "ch-1", platform: "tiktok" as const, status: "needs_connection" as const }]);
+test("channelStatus read-only hydration succeeds and strips all token fields", () => {
+  const result = readSocialChannelStatus([{
+    id: "ch-1",
+    platform: "tiktok" as const,
+    status: "needs_connection" as const,
+    access_token: "secret-access",
+    refresh_token: "secret-refresh",
+    oauth_token: "secret-oauth",
+    token: "secret-token",
+  }]);
   assert.equal(result.publishing_enabled, false);
   assert.equal(result.channels[0].has_oauth_token, false);
   assert.equal(result.channels[0].status, "needs_connection");
+  assert.equal("access_token" in result.channels[0], false);
+  assert.equal("refresh_token" in result.channels[0], false);
+  assert.equal("oauth_token" in result.channels[0], false);
+  assert.equal("token" in result.channels[0], false);
 });
 
 test("channelStatus rejects client connection assertions but allows logout", () => {
