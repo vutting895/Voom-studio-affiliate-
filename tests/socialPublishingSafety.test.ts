@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
+import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
