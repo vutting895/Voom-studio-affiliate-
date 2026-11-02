@@ -1473,25 +1473,15 @@ app.post("/api/workflows/publishDuePosts", async (req, res) => {
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
 app.post("/api/functions/channelStatus", (req, res) => {
   const { action, platform, channel_id } = req.body || {};
-
-  // The app calls this endpoint during initial data loading with an empty body.
-  // Read-only status must succeed even while all social account connections are disabled.
-  if (!action) {
-    return res.json(readOnlySocialChannelStatus());
+  if (action === undefined || action === null || action === "") {
+    return res.json(readSocialChannelStatus(channelsState));
   }
-
-  // Logout is safe; all other client-supplied connection/token mutations stay disabled.
-  if (action !== "logout_account") {
+  const updatedChannels = applySocialChannelAction(channelsState, action, platform, channel_id);
+  if (!updatedChannels) {
     return res.status(503).json(socialConnectionDisabled());
   }
-
-  channelsState = channelsState.map((channel) => {
-    if ((platform && channel.platform === platform) || (channel_id && channel.id === channel_id)) {
-      return { ...channel, status: "needs_connection" as const, auth_method: undefined, last_login_at: undefined };
-    }
-    return channel;
-  });
-  return res.json(readOnlySocialChannelStatus());
+  channelsState = updatedChannels;
+  return res.json(readSocialChannelStatus(channelsState));
 });
 
 app.get("/api/oauth/:platform/url", (_req, res) => {
@@ -1765,7 +1755,7 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
   const slots = ["08:00", "12:00", "20:30", "23:00"];
 
   (channels as ("tiktok" | "youtube" | "instagram" | "facebook")[]).forEach((plat, idx) => {
-    const postRecord: ScheduledPost = {
+    const postRecord = createQueuedSocialPost({
       id: `sp_${Math.random().toString(36).substring(2, 9)}`,
       project_id: newProject.id,
       product_name: newProject.product_name,
@@ -1780,11 +1770,10 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
           : newProject.caption_tiktok,
       video_url: newProject.video_url,
       scheduled_at: slots[(scheduledPosts.length + idx) % slots.length],
-      ...queuedSocialPostState(),
       created_date: now,
       updated_date: now,
       created_by_id: "usr_01",
-    };
+    }) as ScheduledPost;
     scheduledPosts.unshift(postRecord);
     createdPosts.push(postRecord);
   });
@@ -2243,7 +2232,7 @@ async function executeContentIdeationBatch(options: {
     targetChannels.forEach((plat, chIdx) => {
       const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
       scheduledSlots.push(slot);
-      const postRecord: ScheduledPost = {
+      const postRecord = createQueuedSocialPost({
         id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
         project_id: newProject.id,
         product_name: newProject.product_name,
@@ -2258,11 +2247,10 @@ async function executeContentIdeationBatch(options: {
             : newProject.caption_tiktok,
         video_url: newProject.video_url,
         scheduled_at: slot,
-        ...queuedSocialPostState(),
         created_date: nowIso,
         updated_date: nowIso,
         created_by_id: "usr_01",
-      };
+      }) as ScheduledPost;
       scheduledPosts.unshift(postRecord);
       createdPosts.push(postRecord);
       queuedPostIds.push(postRecord.id);
