@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { queuedSocialPostState, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
+import { queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -78,4 +78,14 @@ test("server publisher guard never returns a published URL", () => {
     assert.equal(result.status, "needs_connection");
     assert.equal("published_url" in result, false);
   }
+});
+
+
+test("read-only channel status succeeds with an empty, fail-closed account list", () => {
+  const status = readOnlySocialChannelStatus();
+  assert.deepEqual(status.channels, []);
+  assert.equal(status.publishing_enabled, false);
+  assert.equal(status.auto_pilot_interval_minutes, 0);
+  assert.equal(status.chrome_server_nodes, 0);
+  assert.equal(status.active_residential_proxies, 0);
 });
