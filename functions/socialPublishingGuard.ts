@@ -47,7 +47,21 @@ export type SocialChannelRecord = {
 /** Read-only channel status used by initial app hydration. */
 export function readSocialChannelStatus<T extends SocialChannelRecord>(channels: T[]) {
   return {
-    channels: channels.map((channel) => ({ ...channel, has_oauth_token: false })),
+    channels: channels.map((channel) => {
+      const {
+        access_token: _accessToken,
+        refresh_token: _refreshToken,
+        oauth_token: _oauthToken,
+        token: _token,
+        ...safeChannel
+      } = channel as T & {
+        access_token?: unknown;
+        refresh_token?: unknown;
+        oauth_token?: unknown;
+        token?: unknown;
+      };
+      return { ...safeChannel, has_oauth_token: false };
+    }),
     publishing_enabled: false as const,
   };
 }
