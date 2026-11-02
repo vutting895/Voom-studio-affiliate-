@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
+import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, socialWorkflowDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
+import { rejectBulkPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "../functions/socialPublishingRouteGuards.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
   const originalFetch = globalThis.fetch;
@@ -175,4 +176,76 @@ test("Auto-Pilot orchestration remains queue-only even when publish_immediately 
   assert.equal(post.status, "queued");
   assert.equal(post.published_url, undefined);
   assert.equal(providerCalls, 0);
+});
+
+
+test("scheduled and manual bulk publishing workflow is permanently fail-closed", () => {
+  const state = socialWorkflowDisabled();
+  assert.equal(state.enabled, false);
+  assert.equal(state.publishing_enabled, false);
+  assert.equal(state.status, "disabled");
+  assert.match(state.error, /disabled/i);
+});
+
+
+test("HTTP route guards reject direct and bulk publishing without changing queued records", () => {
+  const queuedPosts = [
+    { id: "queued-1", status: "queued", published_url: undefined },
+    { id: "queued-2", status: "queued", published_url: undefined },
+  ];
+  const before = structuredClone(queuedPosts);
+  const makeResponse = () => {
+    const response: { code?: number; payload?: unknown; status(code: number): any; json(payload: unknown): any } = {
+      status(code) { this.code = code; return this; },
+      json(payload) { this.payload = payload; return this; },
+    };
+    return response;
+  };
+
+  const directResponse = makeResponse();
+  rejectDirectPublishDuePosts({ body: { force_all_queued: true } }, directResponse);
+  assert.equal(directResponse.code, 409);
+  assert.equal((directResponse.payload as any).publishing_enabled, false);
+
+  for (const body of [{ due_only: true }, { run_due: true }]) {
+    const response = makeResponse();
+    let nextCalled = false;
+    rejectBulkPublishPost({ body }, response, () => { nextCalled = true; });
+    assert.equal(response.code, 409);
+    assert.equal((response.payload as any).status, "disabled");
+    assert.equal(nextCalled, false);
+  }
+
+  assert.deepEqual(queuedPosts, before);
+});
+
+test("workflow HTTP route rejects enable and trigger attempts and keeps workflow disabled", () => {
+  let workflow = { enabled: false, total_runs: 0, total_posted: 0 };
+  let disableCalls = 0;
+  const handler = createPublishWorkflowControlHandler(
+    () => workflow,
+    () => { disableCalls += 1; workflow = { ...workflow, enabled: false }; },
+  );
+  const makeResponse = () => {
+    const response: { code?: number; payload?: unknown; status(code: number): any; json(payload: unknown): any } = {
+      status(code) { this.code = code; return this; },
+      json(payload) { this.payload = payload; return this; },
+    };
+    return response;
+  };
+
+  for (const body of [{ enabled: true }, { run_now: true }, { force_all_queued: true }]) {
+    const response = makeResponse();
+    handler({ body }, response);
+    assert.equal(response.code, 409);
+    assert.equal((response.payload as any).workflow.enabled, false);
+    assert.equal(disableCalls, 0);
+  }
+
+  const disableResponse = makeResponse();
+  handler({ body: { enabled: false } }, disableResponse);
+  assert.equal(disableResponse.code, 200);
+  assert.equal((disableResponse.payload as any).publishing_enabled, false);
+  assert.equal(workflow.enabled, false);
+  assert.equal(disableCalls, 1);
 });
