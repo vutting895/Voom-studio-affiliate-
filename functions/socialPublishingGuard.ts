@@ -6,3 +6,11 @@ export function socialPublishingDisabled(platform: SocialPlatform) {
     error: `Social publishing is disabled until secure ${platform.toUpperCase()} OAuth and tenant-scoped token storage are verified.`,
   };
 }
+
+/** Queue-only state used until real provider OAuth and tenant-scoped storage pass review. */
+export function queuedSocialPostState() {
+  return {
+    status: "queued" as const,
+    published_url: undefined,
+  };
+}
