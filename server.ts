@@ -1500,24 +1500,26 @@ app.post("/api/workflows/publishDuePosts", async (req, res) => {
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
 app.post("/api/functions/channelStatus", (req, res) => {
   const action = req.body?.action;
+  const safeStatus = {
+    channels: [],
+    auto_pilot_interval_minutes: 0,
+    chrome_server_nodes: 0,
+    active_residential_proxies: 0,
+    publishing_enabled: false,
+  };
+
+  // App hydration and refresh requests are read-only and must succeed with an empty account list.
+  if (!action) return res.status(200).json(safeStatus);
+
   if (action === "logout_account") {
     channelsState = [];
-    return res.json({
-      channels: [],
-      auto_pilot_interval_minutes: 0,
-      chrome_server_nodes: 0,
-      active_residential_proxies: 0,
-      publishing_enabled: false,
-    });
+    return res.status(200).json(safeStatus);
   }
 
   // Never accept credentials, tokens, client-supplied status, or fabricated account handles.
   return res.status(409).json({
     ...socialConnectionDisabled(),
-    channels: [],
-    auto_pilot_interval_minutes: 0,
-    chrome_server_nodes: 0,
-    active_residential_proxies: 0,
+    ...safeStatus,
   });
 });
 
