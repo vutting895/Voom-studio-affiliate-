@@ -1,6 +1,6 @@
 import { socialWorkflowDisabled } from "./socialPublishingGuard.ts";
 
-type RequestLike = { body?: Record<string, unknown> };
+type RequestLike = { body?: any };
 type ResponseLike = {
   status(code: number): ResponseLike;
   json(payload: unknown): unknown;
