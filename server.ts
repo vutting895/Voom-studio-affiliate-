@@ -1159,7 +1159,7 @@ async function executePublishDuePosts(options?: {
     scheduledPosts,
     videoProjects,
     channelsState,
-    oauthTokens: platformOAuthTokens,
+    oauthTokens: {},
     triggered_by: options?.triggered_by || "manual",
     force_all_queued: options?.force_all_queued,
     platform: options?.platform,
