@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
+import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, socialWorkflowDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -175,4 +175,13 @@ test("Auto-Pilot orchestration remains queue-only even when publish_immediately 
   assert.equal(post.status, "queued");
   assert.equal(post.published_url, undefined);
   assert.equal(providerCalls, 0);
+});
+
+
+test("scheduled and manual bulk publishing workflow is permanently fail-closed", () => {
+  const state = socialWorkflowDisabled();
+  assert.equal(state.enabled, false);
+  assert.equal(state.publishing_enabled, false);
+  assert.equal(state.status, "disabled");
+  assert.match(state.error, /disabled/i);
 });

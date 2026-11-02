@@ -26,6 +26,16 @@ export function socialOAuthDisabled() {
 }
 
 
+/** Manual and scheduled publishing workflow stays disabled until the OAuth release gates pass. */
+export function socialWorkflowDisabled() {
+  return {
+    enabled: false as const,
+    publishing_enabled: false as const,
+    status: "disabled" as const,
+    error: "Scheduled and manual publishing workflows are disabled until verified provider OAuth, tenant ownership, and secure token storage are implemented.",
+  };
+}
+
 /** Safe read-only status payload while social OAuth and account ownership remain disabled. */
 export function readOnlySocialChannelStatus() {
   return {

@@ -11,7 +11,7 @@ import {
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
-import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
+import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled, socialWorkflowDisabled } from "./functions/socialPublishingGuard.ts";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -1242,16 +1242,9 @@ app.post("/api/functions/publishPost", async (req, res) => {
   } = req.body || {};
   const now = new Date().toISOString();
 
-  // Mode A: Run all due queued posts automatically (due_only / run_due)
+  // Manual bulk publishing remains closed; do not mutate queued records or invoke dispatch.
   if (due_only || run_due) {
-    const wfResult = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: true,
-    });
-    return res.json({
-      published_count: wfResult.posted_count,
-      posts: wfResult.posts,
-    });
+    return res.status(409).json(socialWorkflowDisabled());
   }
 
   // Mode B: Publish a specific ScheduledPost by post_id
@@ -1434,21 +1427,8 @@ function restartPublishDuePostsWorkflowTimer() {
 restartPublishDuePostsWorkflowTimer();
 
 // Direct Backend Function Endpoint: POST /api/functions/publishDuePosts
-app.post("/api/functions/publishDuePosts", async (req, res) => {
-  const { force_all_queued = false, platform, limit } = req.body || {};
-  try {
-    const result = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
-      platform,
-      limit,
-    });
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Failed to execute publishDuePosts function",
-    });
-  }
+app.post("/api/functions/publishDuePosts", (_req, res) => {
+  return res.status(409).json(socialWorkflowDisabled());
 });
 
 // Scheduled Workflow Status Endpoint: GET /api/workflows/publishDuePosts
@@ -1457,43 +1437,20 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 });
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
-app.post("/api/workflows/publishDuePosts", async (req, res) => {
-  const {
-    enabled,
-    interval_seconds,
-    cron_expression,
-    run_now,
-    force_all_queued,
-  } = req.body || {};
-
-  if (typeof enabled === "boolean") {
-    publishDuePostsWorkflowState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 15) {
-    publishDuePostsWorkflowState.interval_seconds = interval_seconds;
-    const mins = Math.max(1, Math.round(interval_seconds / 60));
-    publishDuePostsWorkflowState.cron_expression =
-      cron_expression || `*/${mins} * * * *`;
-    publishDuePostsWorkflowState.next_run_at = new Date(
-      Date.now() + interval_seconds * 1000
-    ).toISOString();
-  } else if (typeof cron_expression === "string" && cron_expression.trim()) {
-    publishDuePostsWorkflowState.cron_expression = cron_expression.trim();
-  }
-
-  restartPublishDuePostsWorkflowTimer();
-
-  let lastExecution: PublishDuePostsExecution | undefined;
-  if (run_now) {
-    lastExecution = await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: Boolean(force_all_queued),
+app.post("/api/workflows/publishDuePosts", (req, res) => {
+  // Do not permit client requests to enable a timer or trigger an immediate publish run.
+  if (req.body?.enabled === true || req.body?.run_now === true || req.body?.force_all_queued === true) {
+    return res.status(409).json({
+      ...socialWorkflowDisabled(),
+      workflow: publishDuePostsWorkflowState,
     });
   }
 
-  res.json({
+  publishDuePostsWorkflowState.enabled = false;
+  restartPublishDuePostsWorkflowTimer();
+  return res.status(200).json({
+    ...socialWorkflowDisabled(),
     workflow: publishDuePostsWorkflowState,
-    last_execution: lastExecution,
   });
 });
 
