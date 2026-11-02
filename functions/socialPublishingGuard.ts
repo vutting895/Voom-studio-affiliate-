@@ -14,3 +14,13 @@ export function queuedSocialPostState() {
     published_url: undefined,
   };
 }
+
+/** No social-account state can be asserted by a client-supplied login action. */
+export function socialConnectionDisabled() {
+  return { status: "needs_connection" as const, connected: false, publishing_enabled: false, error: "Social account connection is disabled until verified provider OAuth and tenant-scoped token storage are implemented." };
+}
+
+/** OAuth routes remain closed until state validation, code exchange, and token vault exist. */
+export function socialOAuthDisabled() {
+  return { status: "disabled" as const, connected: false, publishing_enabled: false, error: "Social OAuth is not configured. No authorization code or client-supplied token is accepted." };
+}
