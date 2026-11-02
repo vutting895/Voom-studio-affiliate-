@@ -7,8 +7,9 @@ export interface SupabaseSession {
   user: { id: string; email?: string };
 }
 const STORAGE_KEY = "voom.supabase.session.v1";
-const baseUrl = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
-const publicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+const runtimeEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env || {};
+const baseUrl = (runtimeEnv.VITE_SUPABASE_URL || "").replace(/\/+$/, "");
+const publicKey = runtimeEnv.VITE_SUPABASE_PUBLISHABLE_KEY || runtimeEnv.VITE_SUPABASE_ANON_KEY || "";
 
 function configured() { return Boolean(baseUrl && publicKey); }
 function save(session: SupabaseSession) {
