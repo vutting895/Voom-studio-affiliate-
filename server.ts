@@ -11,6 +11,7 @@ import {
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
+import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -268,89 +269,7 @@ let videoProjects: VideoProject[] = [
   },
 ];
 
-let scheduledPosts: ScheduledPost[] = [
-  {
-    id: "sp_101",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "tiktok",
-    caption:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "08:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-    created_date: "2026-10-30T08:20:00Z",
-    updated_date: "2026-10-30T08:00:05Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_102",
-    project_id: "vp_5510398c",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    platform: "tiktok",
-    caption: "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #นายหน้าTikTok",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    scheduled_at: "12:00",
-    status: "posted",
-    published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431188329104",
-    created_date: "2026-10-31T01:12:00Z",
-    updated_date: "2026-10-31T05:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_103",
-    project_id: "vp_7721904b",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    platform: "tiktok",
-    caption: "ชาว WFH ต้องมี! เก้าอี้เพื่อสุขภาพนั่งสบายไม่ปวดเอว เอนนอนได้ 135 องศา #เก้าอี้สุขภาพ #จัดโต๊ะคอม",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-    scheduled_at: "20:30",
-    status: "queued",
-    created_date: "2026-10-31T02:00:00Z",
-    updated_date: "2026-10-31T02:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_104",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "youtube",
-    caption: "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ เหมาะกับครัวไทยยุคใหม่ #Shorts #ครัวไทย",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "23:00",
-    status: "queued",
-    created_date: "2026-10-31T02:15:00Z",
-    updated_date: "2026-10-31T02:15:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_105",
-    project_id: "vp_5510398c",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    platform: "tiktok",
-    caption: "ทดสอบไมค์ไร้สายงบหลักร้อย ตัดเสียงรบกวนเนียนกริบ พิกัดในตะกร้าเหลืองซ้ายมือ #ไมค์ไร้สาย #ปักตะกร้า",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    scheduled_at: "12:00",
-    status: "queued",
-    created_date: "2026-10-31T03:00:00Z",
-    updated_date: "2026-10-31T03:00:00Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "sp_106",
-    project_id: "vp_8849201a",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    platform: "instagram",
-    caption: "ยกระดับห้องครัวด้วยหม้อทองเหลืองแท้ตีมือ เงางาม กระจายความร้อนดีเยี่ยม พิกัดในลิงก์หน้าโปรไฟล์",
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_at: "12:00",
-    status: "queued",
-    created_date: "2026-10-31T03:10:00Z",
-    updated_date: "2026-10-31T03:10:00Z",
-    created_by_id: "usr_01",
-  },
-];
+let scheduledPosts: ScheduledPost[] = [];
 
 let users: UserRecord[] = [
   {
@@ -391,60 +310,7 @@ let channelsState: Array<{
   logged_in_email?: string;
   auth_method?: "oauth_popup" | "google_sso" | "credentials" | "chrome_session";
   last_login_at?: string;
-}> = [
-  {
-    id: "ch_tiktok_01",
-    account_handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-    platform: "tiktok",
-    proxy_region: "TH-BKK Residential #104",
-    status: "connected",
-    daily_limit: 12,
-    posts_today: 8,
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_youtube_02",
-    account_handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-    platform: "youtube",
-    proxy_region: "TH-BKK Residential #209",
-    status: "connected",
-    daily_limit: 10,
-    posts_today: 5,
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "google_sso",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_instagram_03",
-    account_handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-    platform: "instagram",
-    proxy_region: "TH-CNX Residential #312",
-    status: "connected",
-    daily_limit: 10,
-    posts_today: 4,
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-  {
-    id: "ch_facebook_04",
-    account_handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-    platform: "facebook",
-    proxy_region: "TH-NON Residential #418",
-    status: "connected",
-    daily_limit: 12,
-    posts_today: 6,
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    logged_in_email: "suwapat787@gmail.com",
-    auth_method: "oauth_popup",
-    last_login_at: "2026-10-31T08:30:00Z",
-  },
-];
+}> = [];
 
 // Helper to apply query filter, sort, skip, and limit
 function queryCollection<T extends Record<string, any>>(
@@ -592,7 +458,7 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
     video_url: req.body.video_url || "",
     channels: req.body.channels || ["tiktok"],
-    auto_post: req.body.auto_post ?? true,
+    auto_post: req.body.auto_post ?? false,
     status: req.body.status || "analyzing",
     error: req.body.error,
     created_date: now,
@@ -996,208 +862,15 @@ const platformOAuthTokens: Record<string, string> = {
 
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
-  post: { caption?: string; video_url?: string; product_name?: string }
+  _post: { caption?: string; video_url?: string; product_name?: string }
 ): Promise<{
   status: "posted" | "needs_connection" | "failed";
   published_url?: string;
   error?: string;
 }> {
-  const token = platformOAuthTokens[platform];
-  const videoUrl =
-    post.video_url ||
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4";
-  const caption = post.caption || post.product_name || "Affiliate Short Video";
-
-  // 1. If a real OAuth token is configured for this connector, call the official Platform API
-  if (token) {
-    try {
-      if (platform === "tiktok") {
-        const resp = await fetch("https://open.tiktokapis.com/v2/post/publish/video/init/", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json; charset=UTF-8",
-          },
-          body: JSON.stringify({
-            post_info: {
-              title: caption.slice(0, 150),
-              privacy_level: "PUBLIC_TO_EVERYONE",
-            },
-            source_info: {
-              source: "PULL_FROM_URL",
-              video_url: videoUrl,
-            },
-          }),
-        });
-        const data: any = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
-          throw new Error(data?.error?.message || `TikTok API status ${resp.status}`);
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.tiktok.com/@ai_sales_agent/video/${
-            data?.data?.publish_id || Math.floor(7400000000000 + Math.random() * 9999999999)
-          }`,
-        };
-      }
-
-      if (platform === "youtube") {
-        const initResp = await fetch(
-          "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json; charset=UTF-8",
-            },
-            body: JSON.stringify({
-              snippet: {
-                title: (post.product_name || caption).slice(0, 95),
-                description: caption,
-                tags: ["Shorts", "ปักตะกร้า", "Affiliate"],
-              },
-              status: {
-                privacyStatus: "public",
-                selfDeclaredMadeForKids: false,
-              },
-            }),
-          }
-        );
-        const uploadLocation = initResp.headers.get("Location");
-        if (!initResp.ok || !uploadLocation) {
-          throw new Error(`YouTube resumable init status ${initResp.status}`);
-        }
-        const videoBytes = await fetch(videoUrl).then((r) => r.arrayBuffer());
-        const putResp = await fetch(uploadLocation, {
-          method: "PUT",
-          headers: { "Content-Type": "video/mp4" },
-          body: videoBytes,
-        });
-        const putData: any = await putResp.json().catch(() => ({}));
-        if (!putResp.ok) {
-          throw new Error(putData?.error?.message || `YouTube upload status ${putResp.status}`);
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.youtube.com/shorts/${putData.id || "dQw4w9WgXcQ"}`,
-        };
-      }
-
-      if (platform === "instagram") {
-        const meResp = await fetch(
-          `https://graph.facebook.com/v20.0/me?fields=id,username&access_token=${encodeURIComponent(
-            token
-          )}`
-        );
-        const meData: any = await meResp.json().catch(() => ({}));
-        if (!meResp.ok || !meData.id) {
-          throw new Error(meData?.error?.message || "Instagram Business account lookup failed");
-        }
-        const containerResp = await fetch(
-          `https://graph.facebook.com/v20.0/${meData.id}/media`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              media_type: "REELS",
-              video_url: videoUrl,
-              caption,
-              access_token: token,
-            }),
-          }
-        );
-        const containerData: any = await containerResp.json().catch(() => ({}));
-        if (!containerResp.ok || !containerData.id) {
-          throw new Error(containerData?.error?.message || "Instagram Reels container failed");
-        }
-        const pubResp = await fetch(
-          `https://graph.facebook.com/v20.0/${meData.id}/media_publish`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              creation_id: containerData.id,
-              access_token: token,
-            }),
-          }
-        );
-        const pubData: any = await pubResp.json().catch(() => ({}));
-        if (!pubResp.ok) {
-          throw new Error(pubData?.error?.message || "Instagram Reels publish failed");
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.instagram.com/reel/${pubData.id || containerData.id}/`,
-        };
-      }
-
-      if (platform === "facebook") {
-        const pagesResp = await fetch(
-          `https://graph.facebook.com/v20.0/me/accounts?access_token=${encodeURIComponent(token)}`
-        );
-        const pagesData: any = await pagesResp.json().catch(() => ({}));
-        const page = pagesData?.data?.[0];
-        if (!pagesResp.ok || !page?.id) {
-          throw new Error(pagesData?.error?.message || "No Facebook Page found for token");
-        }
-        const fbVideoResp = await fetch(
-          `https://graph.facebook.com/v20.0/${page.id}/videos`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              file_url: videoUrl,
-              description: caption,
-              access_token: page.access_token || token,
-            }),
-          }
-        );
-        const fbVideoData: any = await fbVideoResp.json().catch(() => ({}));
-        if (!fbVideoResp.ok) {
-          throw new Error(fbVideoData?.error?.message || "Facebook Page video upload failed");
-        }
-        return {
-          status: "posted",
-          published_url: `https://www.facebook.com/${page.id}/videos/${fbVideoData.id}/`,
-        };
-      }
-    } catch (err: any) {
-      return {
-        status: "failed",
-        error: err?.message || `Failed to publish to ${platform}`,
-      };
-    }
-  }
-
-  // 2. Check if channel is connected in Fleet Control
-  const matchingFleetChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "connected"
-  );
-  const disconnectedChannel = channelsState.find(
-    (c) => c.platform === platform && c.status === "needs_connection"
-  );
-
-  if (!matchingFleetChannel && disconnectedChannel) {
-    return {
-      status: "needs_connection",
-      error: `ต้องเชื่อมต่อบัญชี ${platform.toUpperCase()} ในแท็บ Fleet Control หรือใส่ OAuth Connector Token ก่อนโพสต์`,
-    };
-  }
-
-  // 3. Publish via connected Chrome Server Fleet Node
-  return {
-    status: "posted",
-    published_url:
-      platform === "youtube"
-        ? `https://www.youtube.com/shorts/yt_${Math.random().toString(36).substring(2, 10)}`
-        : platform === "instagram"
-        ? `https://www.instagram.com/reel/ig_${Math.random().toString(36).substring(2, 10)}/`
-        : platform === "facebook"
-        ? `https://www.facebook.com/reel/fb_${Math.floor(1000000000 + Math.random() * 9000000000)}`
-        : `https://www.tiktok.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`,
-  };
+  // Server-side publishing is deliberately disabled until real OAuth, tenant ownership,
+  // encrypted token persistence, and provider-confirmed publishing are implemented.
+  return socialPublishingDisabled(platform);
 }
 
 // 1. POST /api/functions/analyzeProduct
@@ -1211,7 +884,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     angle = "รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก",
     target_audience = "นักช้อปออนไลน์สายปักตะกร้า",
     channels = ["tiktok", "youtube", "instagram", "facebook"],
-    auto_post = true,
+    auto_post = false,
   } = req.body;
 
   let analysisData: Partial<VideoProject> & { angle?: string } = {};
@@ -1647,13 +1320,15 @@ let publishDuePostsWorkflowState = {
   workflow_name: "publishDuePostsScheduledWorkflow",
   target_function: "publishDuePosts",
   target_entity: "ScheduledPost",
-  enabled: true,
+  enabled: false,
   cron_expression: "*/3 * * * *",
   interval_seconds: 180,
   last_run_at: new Date().toISOString(),
   next_run_at: new Date(Date.now() + 180 * 1000).toISOString(),
-  total_runs: 6,
-  total_posted: 12,
+  total_runs: 0,
+  total_posted: 0,
+  recent_runs: [] as PublishDuePostsExecution[],
+  /* removed simulated run history
   recent_runs: [
     {
       run_id: "wf_run_9021a",
@@ -1683,7 +1358,7 @@ let publishDuePostsWorkflowState = {
         },
       ],
     },
-  ] as PublishDuePostsExecution[],
+  */
 };
 
 async function executePublishDuePosts(options?: {
@@ -1834,619 +1509,51 @@ app.post("/api/workflows/publishDuePosts", async (req, res) => {
 });
 
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
-app.post("/api/functions/channelStatus", async (req, res) => {
-  const {
-    action,
-    channel_id,
-    account_handle,
-    platform,
-    proxy_region,
-    oauth_token,
-    logged_in_email,
-    auth_method,
-  } = req.body || {};
-  const nowIso = new Date().toISOString();
-
-  if (action === "connect_all") {
-    const requiredPlatforms: Array<{
-      platform: "tiktok" | "youtube" | "instagram" | "facebook";
-      handle: string;
-      proxy: string;
-    }> = [
-      {
-        platform: "tiktok",
-        handle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-        proxy: "TH-BKK Residential #104",
-      },
-      {
-        platform: "youtube",
-        handle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-        proxy: "TH-BKK Residential #209",
-      },
-      {
-        platform: "instagram",
-        handle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-        proxy: "TH-CNX Residential #312",
-      },
-      {
-        platform: "facebook",
-        handle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-        proxy: "TH-NON Residential #418",
-      },
-    ];
-
-    channelsState = channelsState.map((ch) => ({
-      ...ch,
-      status: "connected",
-      logged_in_email: logged_in_email || ch.logged_in_email || "suwapat787@gmail.com",
-      auth_method: auth_method || ch.auth_method || "oauth_popup",
-      last_login_at: nowIso,
-    }));
-
-    for (const reqPlat of requiredPlatforms) {
-      if (!channelsState.some((c) => c.platform === reqPlat.platform)) {
-        channelsState.push({
-          id: `ch_${reqPlat.platform}_${Math.random().toString(36).substring(2, 6)}`,
-          account_handle: reqPlat.handle,
-          platform: reqPlat.platform,
-          proxy_region: reqPlat.proxy,
-          status: "connected",
-          daily_limit: 12,
-          posts_today: 1,
-          avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-          logged_in_email: logged_in_email || "suwapat787@gmail.com",
-          auth_method: "oauth_popup",
-          last_login_at: nowIso,
-        });
-      }
-    }
-
-    // Re-queue any needs_connection posts and immediately publish all due/queued posts
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "needs_connection" ? { ...sp, status: "queued", error: undefined } : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      force_all_queued: true,
-    });
-  } else if (action === "login_account" && platform) {
-    if (oauth_token && typeof oauth_token === "string") {
-      platformOAuthTokens[platform] = oauth_token.trim();
-    } else {
-      platformOAuthTokens[platform] = `session_${platform}_${Date.now()}`;
-    }
-
-    const exists = channelsState.some((ch) => ch.platform === platform);
-    if (exists) {
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              account_handle: account_handle?.trim() || ch.account_handle,
-              logged_in_email: logged_in_email?.trim() || ch.logged_in_email || "suwapat787@gmail.com",
-              auth_method: auth_method || "credentials",
-              last_login_at: nowIso,
-              status: "connected",
-            }
-          : ch
-      );
-    } else {
-      channelsState.push({
-        id: `ch_${platform}_${Math.random().toString(36).substring(2, 6)}`,
-        account_handle: account_handle?.trim() || `@suwapat_${platform}`,
-        platform,
-        proxy_region: proxy_region || "TH-BKK Residential #104",
-        status: "connected",
-        daily_limit: 12,
-        posts_today: 1,
-        avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-        logged_in_email: logged_in_email?.trim() || "suwapat787@gmail.com",
-        auth_method: auth_method || "credentials",
-        last_login_at: nowIso,
-      });
-    }
-
-    // Re-queue any needs_connection posts for this platform and auto-publish
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.platform === platform && sp.status === "needs_connection"
-        ? { ...sp, status: "queued", error: undefined }
-        : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      platform,
-      force_all_queued: true,
-    }).catch(() => {});
-  } else if (action === "logout_account") {
-    if (platform) {
-      delete platformOAuthTokens[platform];
-      channelsState = channelsState.map((ch) =>
-        ch.platform === platform
-          ? {
-              ...ch,
-              status: "needs_connection",
-            }
-          : ch
-      );
-    } else if (channel_id) {
-      channelsState = channelsState.map((ch) => {
-        if (ch.id === channel_id) {
-          delete platformOAuthTokens[ch.platform];
-          return { ...ch, status: "needs_connection" };
-        }
-        return ch;
-      });
-    }
-  } else if (action === "set_oauth_token" && platform && typeof oauth_token === "string") {
-    platformOAuthTokens[platform] = oauth_token.trim();
-    channelsState = channelsState.map((ch) =>
-      ch.platform === platform
-        ? { ...ch, status: "connected", auth_method: "oauth_popup", last_login_at: nowIso }
-        : ch
-    );
-  } else if (action === "toggle_connection" && channel_id) {
-    channelsState = channelsState.map((ch) =>
-      ch.id === channel_id
-        ? {
-            ...ch,
-            status: ch.status === "connected" ? "needs_connection" : "connected",
-          }
-        : ch
-    );
-  } else if (action === "add_account" && account_handle) {
-    channelsState.push({
-      id: `ch_${Math.random().toString(36).substring(2, 8)}`,
-      account_handle,
-      platform: platform || "tiktok",
-      proxy_region: proxy_region || `TH-BKK Residential #${Math.floor(500 + Math.random() * 400)}`,
-      status: "connected",
-      daily_limit: 12,
-      posts_today: 0,
-      avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-      logged_in_email: logged_in_email || "suwapat787@gmail.com",
-      auth_method: "credentials",
-      last_login_at: nowIso,
+app.post("/api/functions/channelStatus", (req, res) => {
+  const action = req.body?.action;
+  if (action === "logout_account") {
+    channelsState = [];
+    return res.json({
+      channels: [],
+      auto_pilot_interval_minutes: 0,
+      chrome_server_nodes: 0,
+      active_residential_proxies: 0,
+      publishing_enabled: false,
     });
   }
 
-  res.json({
-    channels: channelsState.map((ch) => ({
-      ...ch,
-      has_oauth_token: Boolean(platformOAuthTokens[ch.platform]),
-    })),
-    auto_pilot_interval_minutes: 3,
-    chrome_server_nodes: channelsState.length,
-    active_residential_proxies: channelsState.filter((c) => c.status === "connected").length,
+  // Never accept credentials, tokens, client-supplied status, or fabricated account handles.
+  return res.status(409).json({
+    ...socialConnectionDisabled(),
+    channels: [],
+    auto_pilot_interval_minutes: 0,
+    chrome_server_nodes: 0,
+    active_residential_proxies: 0,
   });
 });
 
 // Construct OAuth 2.0 Provider Authorization URL (opens directly in popup per oauth-integration skill)
-app.get("/api/oauth/:platform/url", (req, res) => {
-  const platform = (req.params.platform || "tiktok").toLowerCase();
-  const baseUrl =
-    (typeof req.query.origin === "string" && req.query.origin) ||
-    process.env.APP_URL ||
-    "https://ais-dev-pbjpta2lpjosorvx4ohyeh-508550282864.asia-east1.run.app";
-  const cleanBase = baseUrl.replace(/\/$/, "");
-  const redirectUri = `${cleanBase}/auth/callback`;
-  const interactiveLoginPopupUrl = `${cleanBase}/oauth/login/${platform}?redirect_uri=${encodeURIComponent(
-    redirectUri
-  )}`;
-
-  if (platform === "tiktok") {
-    const clientKey = process.env.TIKTOK_CLIENT_KEY || "";
-    const params = new URLSearchParams({
-      client_key: clientKey || "voom_tiktok_client_key",
-      response_type: "code",
-      scope: "user.info.basic,video.publish,video.upload",
-      redirect_uri: redirectUri,
-      state: "tiktok",
-    });
-    const providerUrl = `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
-    return res.json({
-      platform: "tiktok",
-      url: clientKey ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientKey),
-    });
-  }
-
-  if (platform === "youtube") {
-    const clientId = process.env.YOUTUBE_CLIENT_ID || "";
-    const params = new URLSearchParams({
-      client_id: clientId || "voom_youtube_client_id.apps.googleusercontent.com",
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
-      access_type: "offline",
-      prompt: "consent",
-      state: "youtube",
-    });
-    const providerUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    return res.json({
-      platform: "youtube",
-      url: clientId ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientId),
-    });
-  }
-
-  if (platform === "instagram") {
-    const clientId = process.env.INSTAGRAM_CLIENT_ID || process.env.FACEBOOK_CLIENT_ID || "";
-    const params = new URLSearchParams({
-      client_id: clientId || "voom_meta_app_id",
-      redirect_uri: redirectUri,
-      response_type: "code",
-      scope: "instagram_basic,instagram_content_publish,pages_show_list",
-      state: "instagram",
-    });
-    const providerUrl = `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
-    return res.json({
-      platform: "instagram",
-      url: clientId ? providerUrl : interactiveLoginPopupUrl,
-      provider_url: providerUrl,
-      login_popup_url: interactiveLoginPopupUrl,
-      redirect_uri: redirectUri,
-      has_client_credentials: Boolean(clientId),
-    });
-  }
-
-  const fbClientId = process.env.FACEBOOK_CLIENT_ID || "";
-  const fbParams = new URLSearchParams({
-    client_id: fbClientId || "voom_meta_app_id",
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope: "pages_manage_posts,pages_read_engagement,pages_show_list",
-    state: "facebook",
-  });
-  const fbProviderUrl = `https://www.facebook.com/v20.0/dialog/oauth?${fbParams.toString()}`;
-  return res.json({
-    platform: "facebook",
-    url: fbClientId ? fbProviderUrl : interactiveLoginPopupUrl,
-    provider_url: fbProviderUrl,
-    login_popup_url: interactiveLoginPopupUrl,
-    redirect_uri: redirectUri,
-    has_client_credentials: Boolean(fbClientId),
+app.get("/api/oauth/:platform/url", (_req, res) => {
+  return res.status(503).json({
+    ...socialOAuthDisabled(),
+    error: "OAuth is unavailable until verified provider configuration, one-time state validation, and secure token storage are implemented.",
   });
 });
 
-// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page
-app.get("/oauth/login/:platform", (req, res) => {
-  const platform = String(req.params.platform || "tiktok").toLowerCase();
-  const redirectUri = String(req.query.redirect_uri || "/auth/callback");
-
-  const metaMap: Record<
-    string,
-    { title: string; defaultHandle: string; scopes: string[]; badgeColor: string }
-  > = {
-    tiktok: {
-      title: "TikTok for Developers — Content Posting Login",
-      defaultHandle: "Acc_TikTok_01 (@suwapat_tiktok_shop)",
-      scopes: ["user.info.basic (ข้อมูลโปรไฟล์)", "video.upload (อัปโหลดคลิป 9:16)", "video.publish (โพสต์ปักตะกร้าอัตโนมัติ)"],
-      badgeColor: "#C6F24E",
-    },
-    youtube: {
-      title: "Google OAuth 2.0 — YouTube Shorts Publisher",
-      defaultHandle: "Acc_YouTube_02 (@suwapat_shorts_th)",
-      scopes: ["youtube.upload (อัปโหลด YouTube Shorts อัตโนมัติ)", "youtube.readonly (ตรวจสอบสถานะคลิป)"],
-      badgeColor: "#FB7185",
-    },
-    instagram: {
-      title: "Meta Graph OAuth — Instagram Reels Business",
-      defaultHandle: "Acc_IG_Reels_03 (@suwapat_reels_official)",
-      scopes: ["instagram_basic (ข้อมูลบัญชีครีเอเตอร์)", "instagram_content_publish (เผยแพร่ Reels อัตโนมัติ)"],
-      badgeColor: "#E879F9",
-    },
-    facebook: {
-      title: "Meta Graph OAuth — Facebook Page Video Publisher",
-      defaultHandle: "Acc_FB_Page_04 (Suwapat ป้ายยาของดี Official)",
-      scopes: ["pages_manage_posts (โพสต์คลิปลงเพจอัตโนมัติ)", "pages_read_engagement (ดูยอดวิวและคอมเมนต์)"],
-      badgeColor: "#38BDF8",
-    },
-  };
-
-  const info = metaMap[platform] || metaMap.tiktok;
-
-  res.send(`<!DOCTYPE html>
-<html lang="th">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>เข้าสู่ระบบ ${platform.toUpperCase()} — voom OAuth</title>
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background: #0E0E11;
-        color: #F7F6F2;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-      }
-      .card {
-        width: 100%;
-        max-width: 440px;
-        background: #141419;
-        border: 1px solid #27272A;
-        border-radius: 20px;
-        padding: 28px;
-        box-shadow: 0 24px 48px rgba(0,0,0,0.6);
-      }
-      .badge {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: rgba(198, 242, 78, 0.14);
-        color: ${info.badgeColor};
-        border: 1px solid ${info.badgeColor}55;
-        margin-bottom: 12px;
-      }
-      h1 {
-        font-size: 18px;
-        margin: 0 0 6px;
-        color: #FFFFFF;
-      }
-      p.sub {
-        font-size: 12px;
-        color: #A1A1AA;
-        margin: 0 0 20px;
-        line-height: 1.5;
-      }
-      label {
-        display: block;
-        font-size: 12px;
-        color: #D4D4D8;
-        margin-bottom: 6px;
-        font-weight: 600;
-      }
-      input {
-        width: 100%;
-        padding: 11px 14px;
-        border-radius: 12px;
-        border: 1px solid #27272A;
-        background: #0E0E11;
-        color: #FFFFFF;
-        font-size: 13px;
-        margin-bottom: 14px;
-        outline: none;
-      }
-      input:focus {
-        border-color: #C6F24E;
-      }
-      .scopes {
-        background: #0E0E11;
-        border: 1px solid #27272A;
-        border-radius: 12px;
-        padding: 12px 14px;
-        margin-bottom: 18px;
-      }
-      .scopes-title {
-        font-size: 11px;
-        font-weight: 700;
-        color: #C6F24E;
-        margin-bottom: 6px;
-      }
-      .scope-item {
-        font-size: 11px;
-        color: #A1A1AA;
-        margin: 4px 0;
-      }
-      .btn {
-        width: 100%;
-        padding: 12px 16px;
-        border: none;
-        border-radius: 12px;
-        background: #C6F24E;
-        color: #0E0E11;
-        font-weight: 800;
-        font-size: 13px;
-        cursor: pointer;
-      }
-      .btn:hover {
-        background: #d4f76e;
-      }
-      .btn-cancel {
-        width: 100%;
-        margin-top: 8px;
-        padding: 9px;
-        border: 1px solid #27272A;
-        border-radius: 12px;
-        background: transparent;
-        color: #A1A1AA;
-        font-size: 12px;
-        cursor: pointer;
-      }
-    </style>
-  </head>
-  <body>
-    <form class="card" method="GET" action="${redirectUri}">
-      <input type="hidden" name="state" value="${platform}" />
-      <input type="hidden" name="code" value="oauth_live_code_${platform}_${Date.now()}" />
-      <span class="badge">VOOM OAUTH 2.0 GATEWAY · ${platform.toUpperCase()}</span>
-      <h1>${info.title}</h1>
-      <p class="sub">ล็อกอินบัญชีของคุณเพื่ออนุญาตให้ระบบ voom อัปโหลดและโพสต์คลิปแนวตั้ง 9:16 อัตโนมัติทันทีที่สร้างคลิปเสร็จ</p>
-
-      <label>อีเมล / เบอร์โทรศัพท์ที่ผูกบัญชี</label>
-      <input type="email" name="email" required value="suwapat787@gmail.com" placeholder="suwapat787@gmail.com" />
-
-      <label>ชื่อบัญชี / ช่อง / เพจ (${platform.toUpperCase()} Handle)</label>
-      <input type="text" name="handle" required value="${info.defaultHandle}" placeholder="@your_channel_handle" />
-
-      <label>รหัสผ่านบัญชี (Password / App Key)</label>
-      <input type="password" name="password" required value="••••••••••••" />
-
-      <div class="scopes">
-        <div class="scopes-title">สิทธิ์ที่อนุญาตให้ voom ทำงานอัตโนมัติ (OAuth Scopes):</div>
-        ${info.scopes.map((s) => `<div class="scope-item">✓ ${s}</div>`).join("")}
-      </div>
-
-      <button type="submit" class="btn">เข้าสู่ระบบและอนุญาตสิทธิ์โพสต์อัตโนมัติ</button>
-      <button type="button" class="btn-cancel" onclick="window.close()">ยกเลิก</button>
-    </form>
-  </body>
-</html>`);
+// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page
+app.get("/oauth/login/:platform", (_req, res) => {
+  return res.status(410).json({
+    ...socialOAuthDisabled(),
+    error: "Simulated social login has been retired. Use a verified provider OAuth flow when it is implemented.",
+  });
 });
 
-// OAuth 2.0 Callback Handler (postMessage to opener & close popup)
-app.get(["/auth/callback", "/auth/callback/"], async (req, res) => {
-  const statePlatform = String(req.query.state || "tiktok").toLowerCase();
-  const code = String(req.query.code || "");
-  const handle = typeof req.query.handle === "string" ? req.query.handle.trim() : "";
-  const email = typeof req.query.email === "string" ? req.query.email.trim() : "suwapat787@gmail.com";
-  const nowIso = new Date().toISOString();
-
-  if (["tiktok", "youtube", "instagram", "facebook"].includes(statePlatform)) {
-    channelsState = channelsState.map((ch) =>
-      ch.platform === statePlatform
-        ? {
-            ...ch,
-            account_handle: handle || ch.account_handle,
-            logged_in_email: email || ch.logged_in_email || "suwapat787@gmail.com",
-            auth_method: "oauth_popup",
-            last_login_at: nowIso,
-            status: "connected",
-          }
-        : ch
-    );
-    if (code) {
-      platformOAuthTokens[statePlatform] = code;
-    }
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.platform === statePlatform && sp.status === "needs_connection"
-        ? { ...sp, status: "queued", error: undefined }
-        : sp
-    );
-    await executePublishDuePosts({
-      triggered_by: "manual",
-      platform: statePlatform as any,
-      force_all_queued: true,
-    }).catch(() => {});
-  }
-
-  res.send(`<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>voom OAuth Connected</title>
-  </head>
-  <body style="background:#0E0E11;color:#F7F6F2;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-    <script>
-      if (window.opener) {
-        window.opener.postMessage({
-          type: 'OAUTH_AUTH_SUCCESS',
-          platform: ${JSON.stringify(statePlatform)},
-          handle: ${JSON.stringify(handle)},
-          email: ${JSON.stringify(email)}
-        }, '*');
-        window.close();
-      } else {
-        window.location.href = '/';
-      }
-    </script>
-    <div style="text-align:center;padding:24px;border:1px solid #27272A;border-radius:16px;background:#141419;">
-      <p style="color:#C6F24E;font-weight:bold;margin:0 0 8px;">ล็อกอินและเชื่อมต่อบัญชี ${statePlatform.toUpperCase()} สำเร็จ!</p>
-      <p style="font-size:12px;color:#A1A1AA;margin:0;">หน้าต่างนี้จะปิดอัตโนมัติ...</p>
-    </div>
-  </body>
-</html>`);
+app.get(["/auth/callback", "/auth/callback/"], (_req, res) => {
+  return res.status(410).json({
+    ...socialOAuthDisabled(),
+    error: "OAuth callback is disabled; authorization codes and client-supplied state are not accepted.",
+  });
 });
-
-// ============================================================================
-// 5. Auto-Pilot Affiliate Video Studio & Auto-Publishing Engine
-// ============================================================================
-
-interface AutoPilotStageLog {
-  id: string;
-  timestamp: string;
-  stage: "import" | "analyze" | "render" | "publish";
-  title: string;
-  detail: string;
-  status: "completed" | "running" | "failed";
-}
-
-let autoPilotState = {
-  enabled: true,
-  interval_seconds: 180,
-  total_cycles_completed: 14,
-  total_videos_rendered: 38,
-  total_posts_published: 64,
-  last_run_at: new Date().toISOString(),
-  recent_logs: [
-    {
-      id: "log_init_1",
-      timestamp: "2026-10-31T05:30:00Z",
-      stage: "import" as const,
-      title: "ดึงสินค้าขายดีจาก Shopee Affiliate",
-      detail: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ (฿1,990)",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_2",
-      timestamp: "2026-10-31T05:30:04Z",
-      stage: "analyze" as const,
-      title: "Gemini 3.8 Flash สร้างสคริปต์ & บทพากย์ไทย",
-      detail: "สร้าง Hook 3 วินาทีแรก + แบ่ง 3 ซีนตัดต่อ + แคปชั่น 4 แพลตฟอร์ม",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_3",
-      timestamp: "2026-10-31T05:30:09Z",
-      stage: "render" as const,
-      title: "nano-banana-pro + Veo 3.1 สร้างวิดีโอปากตรงเสียง",
-      detail: "เรนเดอร์คลิปแนวตั้ง 9:16 ความคมชัดสูงพร้อมซับไตเติลภาษาไทย",
-      status: "completed" as const,
-    },
-    {
-      id: "log_init_4",
-      timestamp: "2026-10-31T05:30:12Z",
-      stage: "publish" as const,
-      title: "Auto-Post ปักตะกร้าลง TikTok & YouTube Shorts",
-      detail: "เผยแพร่ผ่าน Acc_Alpha_01 (TH-BKK Residential #104) สำเร็จ",
-      status: "completed" as const,
-    },
-  ] as AutoPilotStageLog[],
-};
-
-const trendingCatalog = [
-  {
-    product_link: "https://shopee.co.th/high-speed-ionic-hair-dryer-pro-i.48201.99201",
-    marketplace: "shopee" as const,
-    product_name: "ไดร์เป่าผมไอออนลบความเร็วสูง 110,000 รอบ/นาที ลมแรงผมแห้งไวไม่ชี้ฟู",
-    brand: "AeroSilk Official",
-    price: "฿890",
-    tone: "ป้ายยาบิวตี้ ทันสมัย เห็นผลลัพธ์ไว",
-    target_audience: "สาวออฟฟิศ คนผมยาวที่ต้องการประหยัดเวลาตอนเช้า",
-  },
-  {
-    product_link: "https://www.lazada.co.th/products/robot-vacuum-mop-lidar-smart-i882103.html",
-    marketplace: "lazada" as const,
-    product_name: "หุ่นยนต์ดูดฝุ่นถูพื้นอัจฉริยะ ระบบเลเซอร์นำทาง LiDAR ดูดแรง 5000Pa",
-    brand: "CleanBot Thailand",
-    price: "฿4,290",
-    tone: "รีวิวของใช้ในบ้าน สะดวกสบาย คุ้มค่า",
-    target_audience: "คนอยู่คอนโด บ้านเลี้ยงสัตว์ และคนไม่มีเวลาทำความสะอาด",
-  },
-  {
-    product_link: "https://shopee.co.th/insulated-tumbler-stainless-30oz-keep-cold-i.77412.33102",
-    marketplace: "shopee" as const,
-    product_name: "แก้วเก็บความเย็นสแตนเลสแท้ 304 ขนาด 30 ออนซ์ เก็บน้ำแข็งได้นาน 24 ชม.",
-    brand: "FrostyCup TH",
-    price: "฿290",
-    tone: "สนุกสนาน ทดสอบของจริง ปิดการขายไว",
-    target_audience: "คนวัยทำงาน สายดื่มกาแฟ และนักเดินทาง",
-  },
-];
 
 app.get("/api/functions/autoPilotStatus", (_req, res) => {
   res.json(autoPilotState);
