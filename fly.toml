@@ -7,9 +7,15 @@ primary_region = "sin"
 [build]
   dockerfile = "Dockerfile"
 
+  [build.args]
+    VITE_SUPABASE_URL = "https://rovhmjeowracayicbqij.supabase.co"
+    VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8v2gtmbRHCoKKnE3P2ZgaQ_Vr3tZYza"
+
 [env]
   NODE_ENV = "production"
   PORT = "3000"
+  SUPABASE_URL = "https://rovhmjeowracayicbqij.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8v2gtmbRHCoKKnE3P2ZgaQ_Vr3tZYza"
 
 [http_service]
   internal_port = 3000
@@ -24,7 +30,7 @@ primary_region = "sin"
     interval = "30s"
     method = "GET"
     timeout = "5s"
-    path = "/api/mcp/fly"
+    path = "/healthz"
 
 [[vm]]
   memory = "1gb"

@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState } from "react";
 import {
   Wand2,
@@ -223,7 +224,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleGenerateFreeImage = async (project: VideoProject) => {
     setGeneratingImageId(project.id);
     try {
-      const res = await fetch("/api/ai/generate-image", {
+      const res = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

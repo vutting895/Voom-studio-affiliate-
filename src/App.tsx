@@ -26,7 +26,7 @@ import {
   AutoPilotStatus,
   PlatformType,
 } from "./types";
-import { apiClient } from "./services/apiClient";
+import { apiClient, authenticatedFetch } from "./services/apiClient";
 import { LandingShowcase } from "./components/LandingShowcase";
 import { AutoPilotHub } from "./components/AutoPilotHub";
 import { PipelineStudio } from "./components/PipelineStudio";
@@ -101,7 +101,7 @@ export default function App() {
           apiClient.entities.User.list(),
           apiClient.functions.channelStatus({}),
           apiClient.functions.autoPilotStatus(),
-          fetch("/api/git/status")
+          authenticatedFetch("/api/git/status")
             .then((r) => r.json())
             .catch(() => null),
         ]);
@@ -121,7 +121,7 @@ export default function App() {
   const handleSyncGit = useCallback(async () => {
     setIsSyncingGit(true);
     try {
-      const resp = await fetch("/api/git/sync", {
+      const resp = await authenticatedFetch("/api/git/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });

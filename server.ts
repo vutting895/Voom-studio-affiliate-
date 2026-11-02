@@ -5,6 +5,8 @@ import path from "path";
 import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
+import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
+import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -23,7 +25,41 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
+
+// Minimal unauthenticated liveness endpoint for the Fly platform health check.
+// It intentionally exposes no tenant, dependency, or infrastructure details.
+app.get("/healthz", (_req, res) => res.status(200).json({ ok: true }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
+
+// Legacy Base44-compatible paths are intentionally retired; they must never
+// bypass the authenticated /api namespace.
+app.use(["/entities", "/functions"], (_req, res) => {
+  res.status(410).json({ error: "Legacy endpoints are retired. Use authenticated /api routes.", code: "LEGACY_ENDPOINT_RETIRED" });
+});
+
+// Single-owner rollout gate. The current in-memory workspace is shared process
+// state, not tenant-partitioned; until tenant persistence is fully activated,
+// only the explicitly configured owner may use any API route.
+const verifySupabaseUser = requireSupabaseAuth();
+const ownerApiGate: express.RequestHandler = (req, res, next) => {
+  if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
+
+  const ownerId = process.env.SUPABASE_OWNER_USER_ID;
+  if (!ownerId) {
+    return res.status(503).json({ error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.", code: "AUTH_OWNER_NOT_CONFIGURED" });
+  }
+
+  return verifySupabaseUser(req as any, res, () => {
+    const tenantId = (req as any).tenantId as string | undefined;
+    if (!isConfiguredWorkspaceOwner(tenantId, ownerId)) {
+      return res.status(403).json({ error: "This workspace is restricted to its configured owner.", code: "WORKSPACE_OWNER_REQUIRED" });
+    }
+    return next();
+  });
+};
+app.use("/api", ownerApiGate);
+// OAuth initiation is private; only the registered callback remains public.
+app.use("/oauth/login", ownerApiGate);
 
 // Gemini SDK Initialization (Server-Side Only)
 function getGenAI() {
