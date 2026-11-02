@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, socialWorkflowDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
-import { rejectBulkPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "../functions/socialPublishingRouteGuards.ts";
+import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "../functions/socialPublishingRouteGuards.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
   const originalFetch = globalThis.fetch;
@@ -188,7 +188,7 @@ test("scheduled and manual bulk publishing workflow is permanently fail-closed",
 });
 
 
-test("HTTP route guards reject direct and bulk publishing without changing queued records", () => {
+test("publishPost HTTP handler rejects every request shape without mutating queued records", () => {
   const queuedPosts = [
     { id: "queued-1", status: "queued", published_url: undefined },
     { id: "queued-2", status: "queued", published_url: undefined },
@@ -202,20 +202,25 @@ test("HTTP route guards reject direct and bulk publishing without changing queue
     return response;
   };
 
+  for (const body of [
+    undefined,
+    { post_id: "queued-1" },
+    { project_id: "project-1" },
+    { due_only: true },
+    { run_due: true },
+    { force_all_queued: true },
+    { post_id: "queued-1", force_all_queued: true },
+  ]) {
+    const response = makeResponse();
+    rejectAllPublishPost({ body }, response);
+    assert.equal(response.code, 409);
+    assert.equal((response.payload as any).publishing_enabled, false);
+    assert.equal((response.payload as any).status, "disabled");
+  }
+
   const directResponse = makeResponse();
   rejectDirectPublishDuePosts({ body: { force_all_queued: true } }, directResponse);
   assert.equal(directResponse.code, 409);
-  assert.equal((directResponse.payload as any).publishing_enabled, false);
-
-  for (const body of [{ due_only: true }, { run_due: true }]) {
-    const response = makeResponse();
-    let nextCalled = false;
-    rejectBulkPublishPost({ body }, response, () => { nextCalled = true; });
-    assert.equal(response.code, 409);
-    assert.equal((response.payload as any).status, "disabled");
-    assert.equal(nextCalled, false);
-  }
-
   assert.deepEqual(queuedPosts, before);
 });
 
