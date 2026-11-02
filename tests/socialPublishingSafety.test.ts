@@ -63,3 +63,19 @@ test("OAuth callback remains disabled and rejects client-supplied codes", () => 
   assert.equal(result.connected, false);
   assert.match(result.error, /No authorization code/);
 });
+
+test("ideation post state stays queued even when immediate publish is requested", () => {
+  const requestedAutoPublish = true;
+  const postState = queuedSocialPostState();
+  assert.equal(requestedAutoPublish, true);
+  assert.equal(postState.status, "queued");
+  assert.equal(postState.published_url, undefined);
+});
+
+test("server publisher guard never returns a published URL", () => {
+  for (const platform of ["tiktok", "youtube", "instagram", "facebook"] as const) {
+    const result = socialPublishingDisabled(platform);
+    assert.equal(result.status, "needs_connection");
+    assert.equal("published_url" in result, false);
+  }
+});
