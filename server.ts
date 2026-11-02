@@ -5,6 +5,7 @@ import path from "path";
 import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
+import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -24,6 +25,36 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
+
+// Legacy Base44-compatible paths are intentionally retired; they must never
+// bypass the authenticated /api namespace.
+app.use(["/entities", "/functions"], (_req, res) => {
+  res.status(410).json({ error: "Legacy endpoints are retired. Use authenticated /api routes.", code: "LEGACY_ENDPOINT_RETIRED" });
+});
+
+// Single-owner rollout gate. The current in-memory workspace is shared process
+// state, not tenant-partitioned; until tenant persistence is fully activated,
+// only the explicitly configured owner may use any API route.
+const verifySupabaseUser = requireSupabaseAuth();
+app.use("/api", (req, res, next) => {
+  if (
+    (req.method === "GET" && req.path === "/health/persistence") ||
+    (req.method === "GET" && req.path === "/mcp/fly/callback")
+  ) return next();
+
+  const ownerId = process.env.SUPABASE_OWNER_USER_ID || "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+    return res.status(503).json({ error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.", code: "AUTH_OWNER_NOT_CONFIGURED" });
+  }
+
+  return verifySupabaseUser(req as any, res, () => {
+    const tenantId = (req as any).tenantId as string | undefined;
+    if (!tenantId || tenantId.toLowerCase() !== ownerId.toLowerCase()) {
+      return res.status(403).json({ error: "This workspace is restricted to its configured owner.", code: "WORKSPACE_OWNER_REQUIRED" });
+    }
+    return next();
+  });
+});
 
 // Gemini SDK Initialization (Server-Side Only)
 function getGenAI() {
