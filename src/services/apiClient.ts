@@ -1,3 +1,4 @@
+import { supabaseAuth } from "./supabaseAuth";
 import {
   VideoProject,
   ScheduledPost,
@@ -13,13 +14,17 @@ import {
   ContentIdeationSchedule,
 } from "../types";
 
+export async function authenticatedFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const token = await supabaseAuth.getAccessToken();
+  if (!token) throw new Error("กรุณาเข้าสู่ระบบก่อนใช้งาน");
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) headers.set("Content-Type", "application/json");
+  headers.set("Authorization", "Bearer " + token);
+  return fetch(path, { ...options, headers, cache: "no-store" });
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    headers: {
-      "Content-Type": "application/json",
-    },
-    ...options,
-  });
+  const res = await authenticatedFetch(path, options);
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
     throw new Error(errBody.error || `Request failed with status ${res.status}`);
