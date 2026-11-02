@@ -37,8 +37,8 @@ app.use(["/entities", "/functions"], (_req, res) => {
 // state, not tenant-partitioned; until tenant persistence is fully activated,
 // only the explicitly configured owner may use any API route.
 const verifySupabaseUser = requireSupabaseAuth();
-app.use("/api", (req, res, next) => {
-  if (isPublicApiRoute(req.method, req.path)) return next();
+const ownerApiGate: express.RequestHandler = (req, res, next) => {
+  if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
 
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
   if (!ownerId) {
@@ -52,7 +52,10 @@ app.use("/api", (req, res, next) => {
     }
     return next();
   });
-});
+};
+app.use("/api", ownerApiGate);
+// OAuth initiation is private; only the registered callback remains public.
+app.use("/oauth/login", ownerApiGate);
 
 // Gemini SDK Initialization (Server-Side Only)
 function getGenAI() {
