@@ -988,6 +988,12 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 // ============================================================================
 
 // Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
+const platformOAuthTokens: Record<string, string> = {
+  tiktok: process.env.TIKTOK_ACCESS_TOKEN || "",
+  youtube: process.env.YOUTUBE_ACCESS_TOKEN || "",
+  instagram: process.env.INSTAGRAM_ACCESS_TOKEN || "",
+  facebook: process.env.FACEBOOK_ACCESS_TOKEN || "",
+};
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
   _post: { caption?: string; video_url?: string; product_name?: string }
