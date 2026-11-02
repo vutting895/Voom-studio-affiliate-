@@ -1,4 +1,4 @@
-import { socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
+import { queuedSocialPostState, socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -2478,12 +2478,7 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
           : newProject.caption_tiktok,
       video_url: newProject.video_url,
       scheduled_at: slots[(scheduledPosts.length + idx) % slots.length],
-      status: publish_immediately ? "posted" : "queued",
-      published_url: publish_immediately
-        ? `https://www.${plat}.com/@ai_sales_agent/video/${Math.floor(
-            7400000000000 + Math.random() * 9999999999
-          )}`
-        : undefined,
+      ...queuedSocialPostState(),
       created_date: now,
       updated_date: now,
       created_by_id: "usr_01",
@@ -2492,45 +2487,20 @@ app.post("/api/functions/runAutoPilotCycle", async (req, res) => {
     createdPosts.push(postRecord);
   });
 
-  // Also publish any existing 'queued' posts if publish_immediately is true
-  if (publish_immediately) {
-    scheduledPosts = scheduledPosts.map((sp) =>
-      sp.status === "queued"
-        ? {
-            ...sp,
-            status: "posted",
-            published_url:
-              sp.published_url ||
-              `https://www.${sp.platform}.com/@ai_sales_agent/video/${Math.floor(
-                7400000000000 + Math.random() * 9999999999
-              )}`,
-            updated_date: now,
-          }
-        : sp
-    );
-  }
-
-  // Increment Fleet account daily post counters
-  channelsState = channelsState.map((ch, i) =>
-    ch.status === "connected" && i === 0
-      ? { ...ch, posts_today: Math.min(ch.daily_limit, ch.posts_today + 1) }
-      : ch
-  );
-
+  // Social publishing is fail-closed: never mark queued posts as published.
+  // Real OAuth, tenant ownership, and encrypted token storage must be verified first.
   const publishLog: AutoPilotStageLog = {
     id: `log_${Math.random().toString(36).substring(2, 9)}`,
     timestamp: new Date().toISOString(),
     stage: "publish",
-    title: publish_immediately
-      ? `4. โพสต์คลิปและปักตะกร้าอัตโนมัติลง ${channels.join(", ").toUpperCase()}`
-      : `4. จัดคิวโพสต์อัตโนมัติลง Smart Schedule`,
-    detail: `เผยแพร่ผ่าน Chrome Server Fleet สำเร็จ (${createdPosts.length} ช่องทาง)`,
+    title: "4. จัดคิวโพสต์อัตโนมัติ (รอเชื่อมต่อบัญชีจริง)",
+    detail: `บันทึกคิว ${createdPosts.length} รายการแล้ว · ยังไม่มีการเผยแพร่ไปยังแพลตฟอร์ม`,
     status: "completed",
   };
 
   autoPilotState.total_cycles_completed += 1;
   autoPilotState.total_videos_rendered += 1;
-  autoPilotState.total_posts_published += createdPosts.length;
+  // Published count remains unchanged until a provider confirms a real publish result.
   autoPilotState.last_run_at = now;
   autoPilotState.recent_logs = [
     publishLog,
