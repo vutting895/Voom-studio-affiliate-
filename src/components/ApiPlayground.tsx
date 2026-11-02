@@ -662,7 +662,7 @@ export const ApiPlayground: React.FC = () => {
     }
   };
 
-  const clientSnippet = `import { apiClient } from "../services/apiClient";
+  const clientSnippet = `import { apiClient, authenticatedFetch } from "../services/apiClient";
 
 // ${activeSpec.description}
 ${activeSpec.clientCode}`;
