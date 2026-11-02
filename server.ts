@@ -11,8 +11,8 @@ import {
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
-import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
-import { rejectBulkPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
+import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
+import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -878,22 +878,6 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 // Backend Functions (/api/functions/*)
 // ============================================================================
 
-// Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
-const platformOAuthTokens: Record<string, string> = {};
-
-async function publishToPlatform(
-  platform: "tiktok" | "youtube" | "instagram" | "facebook",
-  _post: { caption?: string; video_url?: string; product_name?: string }
-): Promise<{
-  status: "posted" | "needs_connection" | "failed";
-  published_url?: string;
-  error?: string;
-}> {
-  // Server-side publishing is deliberately disabled until real OAuth, tenant ownership,
-  // encrypted token persistence, and provider-confirmed publishing are implemented.
-  return socialPublishingDisabled(platform);
-}
-
 // 1. POST /api/functions/analyzeProduct
 app.post("/api/functions/analyzeProduct", async (req, res) => {
   const {
@@ -1128,94 +1112,9 @@ app.post("/api/functions/renderProjectVideo", async (req, res) => {
     updated_date: now,
   };
 
+  // Rendering never triggers social publishing; the channel workflow remains queue-only.
+  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
   const autoPublishedPosts: ScheduledPost[] = [];
-
-  // If auto_post is enabled, create ScheduledPosts and immediately publish them via publishToPlatform across all selected channels
-  if (videoProjects[idx].auto_post !== false) {
-    const project = videoProjects[idx];
-    const targetPlatforms =
-      project.channels && project.channels.length > 0
-        ? project.channels
-        : (["tiktok", "youtube", "instagram", "facebook"] as const);
-
-    for (let i = 0; i < targetPlatforms.length; i++) {
-      const platform = targetPlatforms[i];
-      const caption =
-        platform === "youtube"
-          ? project.caption_youtube
-          : platform === "instagram"
-          ? project.caption_instagram
-          : platform === "facebook"
-          ? project.caption_facebook
-          : project.caption_tiktok;
-
-      const pubResult = await publishToPlatform(platform, {
-        caption,
-        video_url: project.video_url,
-        product_name: project.product_name,
-      });
-
-      const existingPostIdx = scheduledPosts.findIndex(
-        (sp) => sp.project_id === project.id && sp.platform === platform
-      );
-
-      if (existingPostIdx !== -1) {
-        scheduledPosts[existingPostIdx] = {
-          ...scheduledPosts[existingPostIdx],
-          status: pubResult.status,
-          published_url: pubResult.published_url,
-          error: pubResult.error,
-          updated_date: now,
-        };
-        autoPublishedPosts.push(scheduledPosts[existingPostIdx]);
-      } else {
-        const newPost: ScheduledPost = {
-          id: `sp_${Math.random().toString(36).substring(2, 9)}`,
-          project_id: project.id,
-          product_name: project.product_name,
-          platform: platform as any,
-          caption,
-          video_url: project.video_url,
-          scheduled_at: "ทันที (Auto-Post)",
-          status: pubResult.status,
-          published_url: pubResult.published_url,
-          error: pubResult.error,
-          created_date: now,
-          updated_date: now,
-          created_by_id: "usr_01",
-        };
-        scheduledPosts.unshift(newPost);
-        autoPublishedPosts.push(newPost);
-      }
-
-      if (pubResult.status === "posted") {
-        channelsState = channelsState.map((ch) =>
-          ch.platform === platform && ch.status === "connected"
-            ? { ...ch, posts_today: Math.min(ch.daily_limit, ch.posts_today + 1) }
-            : ch
-        );
-      }
-    }
-
-    const postedList = autoPublishedPosts.filter((p) => p.status === "posted");
-    if (postedList.length > 0) {
-      autoPilotState.total_videos_rendered += 1;
-      autoPilotState.total_posts_published += postedList.length;
-      autoPilotState.recent_logs = [
-        {
-          id: `log_${Math.random().toString(36).substring(2, 9)}`,
-          timestamp: now,
-          stage: "publish" as const,
-          title: `Auto-Post ทันทีหลังสร้างคลิปเสร็จ (${postedList
-            .map((p) => p.platform.toUpperCase())
-            .join(", ")})`,
-          detail: `เผยแพร่ "${project.product_name}" ลง ${postedList.length} ช่องทางอัตโนมัติสำเร็จ`,
-          status: "completed" as const,
-        },
-        ...autoPilotState.recent_logs,
-      ].slice(0, 16);
-    }
-  }
 
   res.json({
     project: videoProjects[idx],
@@ -1230,94 +1129,7 @@ app.post("/api/functions/renderProjectVideo", async (req, res) => {
 });
 
 // 3. POST /api/functions/publishPost
-app.post("/api/functions/publishPost", rejectBulkPublishPost, async (req, res) => {
-  const {
-    post_id,
-    project_id,
-    platform = "tiktok",
-    platforms,
-    scheduled_at,
-    publish_immediately = true,
-  } = req.body || {};
-  const now = new Date().toISOString();
-
-  // Mode B: Publish a specific ScheduledPost by post_id
-  if (post_id) {
-    const idx = scheduledPosts.findIndex((p) => p.id === post_id);
-    if (idx === -1) return res.status(404).json({ error: "ScheduledPost not found" });
-
-    const targetPost = scheduledPosts[idx];
-    const pubResult = await publishToPlatform(targetPost.platform, {
-      caption: targetPost.caption,
-      video_url: targetPost.video_url,
-      product_name: targetPost.product_name,
-    });
-
-    scheduledPosts[idx] = {
-      ...targetPost,
-      status: pubResult.status,
-      published_url: pubResult.published_url,
-      error: pubResult.error,
-      updated_date: now,
-    };
-    return res.json(scheduledPosts[idx]);
-  }
-
-  // Mode C: Create and publish/schedule post(s) for a VideoProject
-  if (project_id) {
-    const project = videoProjects.find((p) => p.id === project_id);
-    if (!project) return res.status(404).json({ error: "VideoProject not found" });
-
-    const targetPlatforms: ("tiktok" | "youtube" | "instagram" | "facebook")[] =
-      Array.isArray(platforms) && platforms.length > 0 ? platforms : [platform];
-
-    const results: ScheduledPost[] = [];
-
-    for (const plat of targetPlatforms) {
-      const caption =
-        plat === "youtube"
-          ? project.caption_youtube
-          : plat === "instagram"
-          ? project.caption_instagram
-          : plat === "facebook"
-          ? project.caption_facebook
-          : project.caption_tiktok;
-
-      const isScheduledFuture = Boolean(scheduled_at && !publish_immediately);
-      const pubResult = isScheduledFuture
-        ? { status: "queued" as const, published_url: undefined, error: undefined }
-        : await publishToPlatform(plat, {
-            caption,
-            video_url: project.video_url,
-            product_name: project.product_name,
-          });
-
-      const newPost: ScheduledPost = {
-        id: `sp_${Math.random().toString(36).substring(2, 9)}`,
-        project_id: project.id,
-        product_name: project.product_name,
-        platform: plat,
-        caption,
-        video_url:
-          project.video_url ||
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-        scheduled_at: scheduled_at || "ทันที",
-        status: pubResult.status,
-        published_url: pubResult.published_url,
-        error: pubResult.error,
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
-      scheduledPosts.unshift(newPost);
-      results.push(newPost);
-    }
-
-    return res.json(results.length === 1 ? results[0] : { published_count: results.length, posts: results });
-  }
-
-  res.status(400).json({ error: "Either post_id, project_id, or due_only is required" });
-});
+app.post("/api/functions/publishPost", rejectAllPublishPost);
 
 // ============================================================================
 // 3b. Backend Function `publishDuePosts` & Scheduled Workflow Engine
