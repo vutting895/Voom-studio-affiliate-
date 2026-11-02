@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "../functions/socialPublishingGuard.ts";
+import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
 import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -122,4 +122,57 @@ test("shared queued-post constructor overrides any requested published state", (
   const post = createQueuedSocialPost({ id: "post-1", status: "posted", published_url: "https://fake.example/post" });
   assert.equal(post.status, "queued");
   assert.equal(post.published_url, undefined);
+});
+
+
+test("legacy publisher orchestration never invokes the provider callback", async () => {
+  let providerCalls = 0;
+  const providerPublish = async () => {
+    providerCalls += 1;
+    return { status: "posted", published_url: "https://fake.example/post" };
+  };
+
+  for (const platform of ["tiktok", "youtube", "instagram", "facebook"] as const) {
+    const result = await guardedSocialPublish(platform, {
+      video_url: "https://example.com/video.mp4",
+      caption: "test",
+    }, providerPublish);
+    assert.equal(result.status, "needs_connection");
+    assert.equal("published_url" in result, false);
+  }
+  assert.equal(providerCalls, 0);
+});
+
+test("ideation orchestration ignores immediate-publish requests and never calls provider", async () => {
+  let providerCalls = 0;
+  const providerPublish = async () => {
+    providerCalls += 1;
+    return { status: "posted", published_url: "https://fake.example/post" };
+  };
+  const post = queueSocialPostForWorkflow({
+    id: "ideation-post",
+    status: "posted",
+    published_url: "https://fake.example/post",
+  }, "ideation", true, providerPublish);
+
+  assert.equal(post.status, "queued");
+  assert.equal(post.published_url, undefined);
+  assert.equal(providerCalls, 0);
+});
+
+test("Auto-Pilot orchestration remains queue-only even when publish_immediately is true", async () => {
+  let providerCalls = 0;
+  const providerPublish = async () => {
+    providerCalls += 1;
+    return { status: "posted", published_url: "https://fake.example/post" };
+  };
+  const post = queueSocialPostForWorkflow({
+    id: "autopilot-post",
+    status: "posted",
+    published_url: "https://fake.example/post",
+  }, "auto-pilot", true, providerPublish);
+
+  assert.equal(post.status, "queued");
+  assert.equal(post.published_url, undefined);
+  assert.equal(providerCalls, 0);
 });
