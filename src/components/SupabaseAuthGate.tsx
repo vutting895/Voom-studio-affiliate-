@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { supabaseAuth, type SupabaseSession } from "../services/supabaseAuth";
-import { setApiAccessTokenProvider } from "../services/apiClient";
 
 export function SupabaseAuthGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<SupabaseSession | null>(() => supabaseAuth.getSession());
@@ -11,7 +10,6 @@ export function SupabaseAuthGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setApiAccessTokenProvider(() => supabaseAuth.getAccessToken());
     const sync = () => setSession(supabaseAuth.getSession());
     window.addEventListener("voom-auth-change", sync);
     window.addEventListener("storage", sync);
