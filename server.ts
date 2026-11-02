@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
+import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -37,19 +38,16 @@ app.use(["/entities", "/functions"], (_req, res) => {
 // only the explicitly configured owner may use any API route.
 const verifySupabaseUser = requireSupabaseAuth();
 app.use("/api", (req, res, next) => {
-  if (
-    (req.method === "GET" && req.path === "/health/persistence") ||
-    (req.method === "GET" && req.path === "/mcp/fly/callback")
-  ) return next();
+  if (isPublicApiRoute(req.method, req.path)) return next();
 
-  const ownerId = process.env.SUPABASE_OWNER_USER_ID || "";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+  const ownerId = process.env.SUPABASE_OWNER_USER_ID;
+  if (!ownerId) {
     return res.status(503).json({ error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.", code: "AUTH_OWNER_NOT_CONFIGURED" });
   }
 
   return verifySupabaseUser(req as any, res, () => {
     const tenantId = (req as any).tenantId as string | undefined;
-    if (!tenantId || tenantId.toLowerCase() !== ownerId.toLowerCase()) {
+    if (!isConfiguredWorkspaceOwner(tenantId, ownerId)) {
       return res.status(403).json({ error: "This workspace is restricted to its configured owner.", code: "WORKSPACE_OWNER_REQUIRED" });
     }
     return next();
