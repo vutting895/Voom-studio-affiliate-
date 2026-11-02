@@ -1328,37 +1328,6 @@ let publishDuePostsWorkflowState = {
   total_runs: 0,
   total_posted: 0,
   recent_runs: [] as PublishDuePostsExecution[],
-  /* removed simulated run history
-  recent_runs: [
-    {
-      run_id: "wf_run_9021a",
-      function_name: "publishDuePosts" as const,
-      triggered_by: "scheduled_workflow" as const,
-      executed_at: new Date(Date.now() - 180 * 1000).toISOString(),
-      current_th_time: "15:10",
-      checked_queued_count: 2,
-      due_count: 2,
-      posted_count: 2,
-      needs_connection_count: 0,
-      failed_count: 0,
-      posts: [],
-      dispatch_logs: [
-        {
-          post_id: "sp_101",
-          product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-          platform: "tiktok" as const,
-          scheduled_at: "08:00",
-          previous_status: "queued" as const,
-          new_status: "posted" as const,
-          api_endpoint: "POST https://open.tiktokapis.com/v2/post/publish/video/init/",
-          connector_mode: "chrome_fleet" as const,
-          published_url: "https://www.tiktok.com/@ai_sales_agent/video/7431092841920",
-          duration_ms: 48,
-          timestamp: new Date(Date.now() - 180 * 1000).toISOString(),
-        },
-      ],
-    },
-  */
 };
 
 async function executePublishDuePosts(options?: {
@@ -1540,7 +1509,7 @@ app.get("/api/oauth/:platform/url", (_req, res) => {
   });
 });
 
-// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page// Interactive OAuth 2.0 Sign-In & Permission Consent Popup Page
+// Simulated OAuth login is retired.
 app.get("/oauth/login/:platform", (_req, res) => {
   return res.status(410).json({
     ...socialOAuthDisabled(),
@@ -1555,19 +1524,70 @@ app.get(["/auth/callback", "/auth/callback/"], (_req, res) => {
   });
 });
 
+// ============================================================================
+// 5. Auto-Pilot Affiliate Video Studio & Auto-Publishing Engine
+// ============================================================================
+
+interface AutoPilotStageLog {
+  id: string;
+  timestamp: string;
+  stage: "import" | "analyze" | "render" | "publish";
+  title: string;
+  detail: string;
+  status: "completed" | "running" | "failed";
+}
+
+let autoPilotState = {
+  enabled: false,
+  interval_seconds: 180,
+  total_cycles_completed: 0,
+  total_videos_rendered: 0,
+  total_posts_published: 0,
+  last_run_at: "",
+  recent_logs: [] as AutoPilotStageLog[],
+};
+
+const trendingCatalog = [
+  {
+    product_link: "https://shopee.co.th/high-speed-ionic-hair-dryer-pro-i.48201.99201",
+    marketplace: "shopee" as const,
+    product_name: "ไดร์เป่าผมไอออนลบความเร็วสูง 110,000 รอบ/นาที ลมแรงผมแห้งไวไม่ชี้ฟู",
+    brand: "AeroSilk Official",
+    price: "฿890",
+    tone: "ป้ายยาบิวตี้ ทันสมัย เห็นผลลัพธ์ไว",
+    target_audience: "สาวออฟฟิศ คนผมยาวที่ต้องการประหยัดเวลาตอนเช้า",
+  },
+  {
+    product_link: "https://www.lazada.co.th/products/robot-vacuum-mop-lidar-smart-i882103.html",
+    marketplace: "lazada" as const,
+    product_name: "หุ่นยนต์ดูดฝุ่นถูพื้นอัจฉริยะ ระบบเลเซอร์นำทาง LiDAR ดูดแรง 5000Pa",
+    brand: "CleanBot Thailand",
+    price: "฿4,290",
+    tone: "รีวิวของใช้ในบ้าน สะดวกสบาย คุ้มค่า",
+    target_audience: "คนอยู่คอนโด บ้านเลี้ยงสัตว์ และคนไม่มีเวลาทำความสะอาด",
+  },
+  {
+    product_link: "https://shopee.co.th/insulated-tumbler-stainless-30oz-keep-cold-i.77412.33102",
+    marketplace: "shopee" as const,
+    product_name: "แก้วเก็บความเย็นสแตนเลสแท้ 304 ขนาด 30 ออนซ์ เก็บน้ำแข็งได้นาน 24 ชม.",
+    brand: "FrostyCup TH",
+    price: "฿290",
+    tone: "สนุกสนาน ทดสอบของจริง ปิดการขายไว",
+    target_audience: "คนวัยทำงาน สายดื่มกาแฟ และนักเดินทาง",
+  },
+];
+
+
 app.get("/api/functions/autoPilotStatus", (_req, res) => {
   res.json(autoPilotState);
 });
 
-app.post("/api/functions/autoPilotToggle", (req, res) => {
-  const { enabled, interval_seconds } = req.body || {};
-  if (typeof enabled === "boolean") {
-    autoPilotState.enabled = enabled;
-  }
-  if (typeof interval_seconds === "number" && interval_seconds >= 30) {
-    autoPilotState.interval_seconds = interval_seconds;
-  }
-  res.json(autoPilotState);
+app.post("/api/functions/autoPilotToggle", (_req, res) => {
+  autoPilotState.enabled = false;
+  return res.status(409).json({
+    ...autoPilotState,
+    error: "Auto-Pilot publishing is disabled until provider OAuth and tenant-scoped token storage pass review.",
+  });
 });
 
 // End-to-End Automated Pipeline Execution (Import -> Analyze -> Render -> Auto-Post)
