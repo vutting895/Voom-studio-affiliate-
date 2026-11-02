@@ -877,7 +877,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     angle = "รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก",
     target_audience = "นักช้อปออนไลน์สายปักตะกร้า",
     channels = ["tiktok", "youtube", "instagram", "facebook"],
-    auto_post = true,
+    auto_post = false,
   } = req.body;
 
   let analysisData: Partial<VideoProject> & { angle?: string } = {};
@@ -2249,12 +2249,7 @@ async function executeContentIdeationBatch(options: {
             : newProject.caption_tiktok,
         video_url: newProject.video_url,
         scheduled_at: slot,
-        status: autoPublish ? "posted" : "queued",
-        published_url: autoPublish
-          ? `https://www.${plat}.com/@voom_affiliate/video/${Math.floor(
-              7400000000000 + Math.random() * 9999999999
-            )}`
-          : undefined,
+        ...queuedSocialPostState(),
         created_date: nowIso,
         updated_date: nowIso,
         created_by_id: "usr_01",
