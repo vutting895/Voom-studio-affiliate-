@@ -1,8 +1,10 @@
-# fly.toml app configuration file for voom-studio-affiliate
-# Read-only MCP inspection target (Do not auto-deploy from Build Mode)
+# fly.toml app configuration file generated for voom-studio-affiliate on 2026-11-02T12:51:40Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
 app = "voom-studio-affiliate"
-primary_region = "sin"
+primary_region = 'sin'
 
 [build]
   dockerfile = "Dockerfile"
@@ -14,19 +16,17 @@ primary_region = "sin"
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = false
   auto_start_machines = true
   min_machines_running = 1
-  processes = ["app"]
-
-  [[http_service.checks]]
-    grace_period = "15s"
-    interval = "30s"
-    method = "GET"
-    timeout = "5s"
-    path = "/api/mcp/fly"
+  processes = ['app']
+  checks = [{ grace_period = '15s', interval = '30s', method = 'GET', path = '/api/mcp/fly', timeout = '5s' }]
 
 [[vm]]
-  memory = "1gb"
-  cpu_kind = "shared"
+  memory = '1gb'
+  cpu_kind = 'shared'
   cpus = 1
+
+[deploy]
+  release_command = '~/.fly/bin/flyctl auth login'
+  strategy = 'rolling'
