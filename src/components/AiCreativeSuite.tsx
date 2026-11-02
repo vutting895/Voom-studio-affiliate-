@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useRef } from "react";
 import {
   Video,
@@ -184,7 +185,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
 
     setIsGeneratingImage(true);
     try {
-      const res = await fetch("/api/ai/generate-image", {
+      const res = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -242,7 +243,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     e.preventDefault();
     setIsGeneratingVideo(true);
     try {
-      const res = await fetch("/api/ai/generate-video", {
+      const res = await authenticatedFetch("/api/ai/generate-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -316,7 +317,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         reader.readAsDataURL(blob);
       });
 
-      const res = await fetch("/api/ai/transcribe", {
+      const res = await authenticatedFetch("/api/ai/transcribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -343,7 +344,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     if (!searchQuery.trim()) return;
     setIsSearchingWeb(true);
     try {
-      const res = await fetch("/api/ai/search-grounding", {
+      const res = await authenticatedFetch("/api/ai/search-grounding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: searchQuery }),
@@ -368,7 +369,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     if (!liveVoiceInput.trim()) return;
     setIsLiveVoiceLoading(true);
     try {
-      const res = await fetch("/api/ai/live-voice", {
+      const res = await authenticatedFetch("/api/ai/live-voice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -396,7 +397,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     if (!musicPrompt.trim()) return;
     setIsGeneratingMusic(true);
     try {
-      const res = await fetch("/api/ai/generate-music", {
+      const res = await authenticatedFetch("/api/ai/generate-music", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -432,7 +433,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     setIsChatLoading(true);
 
     try {
-      const res = await fetch("/api/ai/chat", {
+      const res = await authenticatedFetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
