@@ -36,3 +36,36 @@ export function readOnlySocialChannelStatus() {
     publishing_enabled: false,
   };
 }
+
+export type SocialChannelRecord = {
+  id: string;
+  platform: SocialPlatform;
+  status: "connected" | "needs_connection";
+  [key: string]: unknown;
+};
+
+/** Read-only channel status used by initial app hydration. */
+export function readSocialChannelStatus<T extends SocialChannelRecord>(channels: T[]) {
+  return {
+    channels: channels.map((channel) => ({ ...channel, has_oauth_token: false })),
+    publishing_enabled: false as const,
+  };
+}
+
+/** Only logout is accepted; client assertions can never create a connection. */
+export function applySocialChannelAction<T extends SocialChannelRecord>(
+  channels: T[], action: unknown, platform?: unknown, channelId?: unknown
+) {
+  if (action !== "logout_account") return null;
+  return channels.map((channel) => {
+    if ((platform && channel.platform === platform) || (channelId && channel.id === channelId)) {
+      return { ...channel, status: "needs_connection" as const, auth_method: undefined, last_login_at: undefined };
+    }
+    return channel;
+  });
+}
+
+/** Shared constructor used by actual Auto-Pilot and ideation post creation. */
+export function createQueuedSocialPost<T extends Record<string, unknown>>(post: T) {
+  return { ...post, ...queuedSocialPostState() };
+}
