@@ -11,7 +11,7 @@ import {
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
-import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled, socialWorkflowDisabled } from "./functions/socialPublishingGuard.ts";
+import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import { rejectBulkPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
 import {
   publishDuePosts as runPublishDuePostsFunction,
@@ -1237,8 +1237,6 @@ app.post("/api/functions/publishPost", rejectBulkPublishPost, async (req, res) =
     platform = "tiktok",
     platforms,
     scheduled_at,
-    due_only,
-    run_due,
     publish_immediately = true,
   } = req.body || {};
   const now = new Date().toISOString();
