@@ -1,3 +1,4 @@
+import { socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -987,13 +988,6 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 // ============================================================================
 
 // Shared Multi-Platform Publisher Engine (TikTok, YouTube Shorts, IG Reels, Facebook Page)
-const platformOAuthTokens: Record<string, string> = {
-  tiktok: process.env.TIKTOK_ACCESS_TOKEN || "",
-  youtube: process.env.YOUTUBE_ACCESS_TOKEN || "",
-  instagram: process.env.INSTAGRAM_ACCESS_TOKEN || "",
-  facebook: process.env.FACEBOOK_ACCESS_TOKEN || "",
-};
-
 async function publishToPlatform(
   platform: "tiktok" | "youtube" | "instagram" | "facebook",
   _post: { caption?: string; video_url?: string; product_name?: string }
@@ -1002,12 +996,9 @@ async function publishToPlatform(
   published_url?: string;
   error?: string;
 }> {
-  // Fail closed: provider OAuth, tenant ownership, and secure token persistence
-  // have not yet been verified. Never call a provider or fabricate a URL.
-  return {
-    status: "needs_connection",
-    error: `Social publishing is disabled until secure ${platform.toUpperCase()} OAuth and tenant-scoped token storage are verified.`,
-  };
+  // Disable every legacy server route until provider OAuth and tenant ownership
+  // are verified. Do not call provider APIs or fabricate published URLs.
+  return socialPublishingDisabled(platform);
 }
 
 // 1. POST /api/functions/analyzeProduct
