@@ -83,3 +83,30 @@ export function applySocialChannelAction<T extends SocialChannelRecord>(
 export function createQueuedSocialPost<T extends Record<string, unknown>>(post: T) {
   return { ...post, ...queuedSocialPostState() };
 }
+
+
+/**
+ * Testable publishing boundary shared by legacy server publisher routes.
+ * The callback represents the external provider operation and must never run
+ * until OAuth, tenant ownership, and token storage have passed the release gates.
+ */
+export async function guardedSocialPublish<T>(
+  platform: SocialPlatform,
+  _post: T,
+  _providerPublish?: () => Promise<unknown>
+) {
+  return socialPublishingDisabled(platform);
+}
+
+/**
+ * Shared orchestration for Auto-Pilot and ideation. Immediate-publish requests
+ * are deliberately ignored while the publishing gate is closed.
+ */
+export function queueSocialPostForWorkflow<T extends Record<string, unknown>>(
+  post: T,
+  _workflow: "auto-pilot" | "ideation",
+  _publishImmediately: boolean,
+  _providerPublish?: () => Promise<unknown>
+) {
+  return createQueuedSocialPost(post);
+}
