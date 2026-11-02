@@ -1567,36 +1567,6 @@ let autoPilotState = {
   recent_logs: [] as AutoPilotStageLog[],
 };
 
-const trendingCatalog = [
-  {
-    product_link: "https://shopee.co.th/high-speed-ionic-hair-dryer-pro-i.48201.99201",
-    marketplace: "shopee" as const,
-    product_name: "ไดร์เป่าผมไอออนลบความเร็วสูง 110,000 รอบ/นาที ลมแรงผมแห้งไวไม่ชี้ฟู",
-    brand: "AeroSilk Official",
-    price: "฿890",
-    tone: "ป้ายยาบิวตี้ ทันสมัย เห็นผลลัพธ์ไว",
-    target_audience: "สาวออฟฟิศ คนผมยาวที่ต้องการประหยัดเวลาตอนเช้า",
-  },
-  {
-    product_link: "https://www.lazada.co.th/products/robot-vacuum-mop-lidar-smart-i882103.html",
-    marketplace: "lazada" as const,
-    product_name: "หุ่นยนต์ดูดฝุ่นถูพื้นอัจฉริยะ ระบบเลเซอร์นำทาง LiDAR ดูดแรง 5000Pa",
-    brand: "CleanBot Thailand",
-    price: "฿4,290",
-    tone: "รีวิวของใช้ในบ้าน สะดวกสบาย คุ้มค่า",
-    target_audience: "คนอยู่คอนโด บ้านเลี้ยงสัตว์ และคนไม่มีเวลาทำความสะอาด",
-  },
-  {
-    product_link: "https://shopee.co.th/insulated-tumbler-stainless-30oz-keep-cold-i.77412.33102",
-    marketplace: "shopee" as const,
-    product_name: "แก้วเก็บความเย็นสแตนเลสแท้ 304 ขนาด 30 ออนซ์ เก็บน้ำแข็งได้นาน 24 ชม.",
-    brand: "FrostyCup TH",
-    price: "฿290",
-    tone: "สนุกสนาน ทดสอบของจริง ปิดการขายไว",
-    target_audience: "คนวัยทำงาน สายดื่มกาแฟ และนักเดินทาง",
-  },
-];
-
 
 app.get("/api/functions/autoPilotStatus", (_req, res) => {
   res.json(autoPilotState);
