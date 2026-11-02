@@ -12,6 +12,7 @@ import {
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { socialPublishingDisabled, socialConnectionDisabled, socialOAuthDisabled, socialWorkflowDisabled } from "./functions/socialPublishingGuard.ts";
+import { rejectBulkPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
 import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
@@ -1229,7 +1230,7 @@ app.post("/api/functions/renderProjectVideo", async (req, res) => {
 });
 
 // 3. POST /api/functions/publishPost
-app.post("/api/functions/publishPost", async (req, res) => {
+app.post("/api/functions/publishPost", rejectBulkPublishPost, async (req, res) => {
   const {
     post_id,
     project_id,
@@ -1241,11 +1242,6 @@ app.post("/api/functions/publishPost", async (req, res) => {
     publish_immediately = true,
   } = req.body || {};
   const now = new Date().toISOString();
-
-  // Manual bulk publishing remains closed; do not mutate queued records or invoke dispatch.
-  if (due_only || run_due) {
-    return res.status(409).json(socialWorkflowDisabled());
-  }
 
   // Mode B: Publish a specific ScheduledPost by post_id
   if (post_id) {
@@ -1427,9 +1423,7 @@ function restartPublishDuePostsWorkflowTimer() {
 restartPublishDuePostsWorkflowTimer();
 
 // Direct Backend Function Endpoint: POST /api/functions/publishDuePosts
-app.post("/api/functions/publishDuePosts", (_req, res) => {
-  return res.status(409).json(socialWorkflowDisabled());
-});
+app.post("/api/functions/publishDuePosts", rejectDirectPublishDuePosts);
 
 // Scheduled Workflow Status Endpoint: GET /api/workflows/publishDuePosts
 app.get("/api/workflows/publishDuePosts", (_req, res) => {
@@ -1437,22 +1431,16 @@ app.get("/api/workflows/publishDuePosts", (_req, res) => {
 });
 
 // Scheduled Workflow Control & Trigger Endpoint: POST /api/workflows/publishDuePosts
-app.post("/api/workflows/publishDuePosts", (req, res) => {
-  // Do not permit client requests to enable a timer or trigger an immediate publish run.
-  if (req.body?.enabled === true || req.body?.run_now === true || req.body?.force_all_queued === true) {
-    return res.status(409).json({
-      ...socialWorkflowDisabled(),
-      workflow: publishDuePostsWorkflowState,
-    });
-  }
-
-  publishDuePostsWorkflowState.enabled = false;
-  restartPublishDuePostsWorkflowTimer();
-  return res.status(200).json({
-    ...socialWorkflowDisabled(),
-    workflow: publishDuePostsWorkflowState,
-  });
-});
+app.post(
+  "/api/workflows/publishDuePosts",
+  createPublishWorkflowControlHandler(
+    () => publishDuePostsWorkflowState,
+    () => {
+      publishDuePostsWorkflowState.enabled = false;
+      restartPublishDuePostsWorkflowTimer();
+    },
+  ),
+);
 
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
 app.post("/api/functions/channelStatus", (req, res) => {
