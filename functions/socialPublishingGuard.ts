@@ -24,3 +24,15 @@ export function socialConnectionDisabled() {
 export function socialOAuthDisabled() {
   return { status: "disabled" as const, connected: false, publishing_enabled: false, error: "Social OAuth is not configured. No authorization code or client-supplied token is accepted." };
 }
+
+
+/** Safe read-only status payload while social OAuth and account ownership remain disabled. */
+export function readOnlySocialChannelStatus() {
+  return {
+    channels: [],
+    auto_pilot_interval_minutes: 0,
+    chrome_server_nodes: 0,
+    active_residential_proxies: 0,
+    publishing_enabled: false,
+  };
+}
