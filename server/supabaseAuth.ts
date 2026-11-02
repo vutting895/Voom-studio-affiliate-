@@ -78,7 +78,7 @@ export async function verifySupabaseAccessToken(
  * Express middleware. The tenant identifier is assigned only from the user
  * returned by Supabase Auth, never from request params, body, or metadata.
  */
-export function requireSupabaseAuth(options: SupabaseAuthOptions = ()) {
+export function requireSupabaseAuth(options: SupabaseAuthOptions = {}) {
   return async (req: AuthenticatedAffiliateRequest, res: Response, next: NextFunction) => {
     const authorization = req.header("authorization") || "";
     const match = /^Bearer ([^\s]+)$/i.exec(authorization);
