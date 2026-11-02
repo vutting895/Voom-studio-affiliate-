@@ -1,4 +1,4 @@
-import { queuedSocialPostState, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
+import { queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled } from "./functions/socialPublishingGuard.ts";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -1473,16 +1473,25 @@ app.post("/api/workflows/publishDuePosts", async (req, res) => {
 // 4. POST /api/functions/channelStatus & Multi-Platform OAuth 2.0 / Login Endpoints
 app.post("/api/functions/channelStatus", (req, res) => {
   const { action, platform, channel_id } = req.body || {};
+
+  // The app calls this endpoint during initial data loading with an empty body.
+  // Read-only status must succeed even while all social account connections are disabled.
+  if (!action) {
+    return res.json(readOnlySocialChannelStatus());
+  }
+
+  // Logout is safe; all other client-supplied connection/token mutations stay disabled.
   if (action !== "logout_account") {
     return res.status(503).json(socialConnectionDisabled());
   }
+
   channelsState = channelsState.map((channel) => {
     if ((platform && channel.platform === platform) || (channel_id && channel.id === channel_id)) {
       return { ...channel, status: "needs_connection" as const, auth_method: undefined, last_login_at: undefined };
     }
     return channel;
   });
-  return res.json({ channels: channelsState.map((channel) => ({ ...channel, has_oauth_token: false })), publishing_enabled: false });
+  return res.json(readOnlySocialChannelStatus());
 });
 
 app.get("/api/oauth/:platform/url", (_req, res) => {
