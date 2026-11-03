@@ -4875,7 +4875,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
