@@ -270,7 +270,11 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
       hasSnapshot: rows.length > 0,
     };
   } catch {
-    return { configured: true, reachable: false, hasSnapshot: false };
+    return {
+      configured: isAffiliatePersistenceConfigured(),
+      reachable: false,
+      hasSnapshot: false,
+    };
   }
 }
 
