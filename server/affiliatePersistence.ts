@@ -161,6 +161,37 @@ export function isAffiliatePersistenceConfigured(): boolean {
   return Boolean(config.endpoint && config.serviceRoleKey);
 }
 
+/**
+ * Verify every table used by the domain API before a release is accepted.
+ * A zero-row projection checks table availability without reading customer data.
+ */
+export async function verifyAffiliateEntityTables(): Promise<void> {
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    throw new Error("Supabase persistence is not configured.");
+  }
+
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    const response = await fetch(
+      `${config.restBaseUrl}/${table}?select=id&limit=0`,
+      {
+        method: "GET",
+        headers: headers(config.serviceRoleKey),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        unauthorizedConfigSignature = config.signature;
+      }
+      throw new Error(
+        `Supabase entity table (${table}) verification failed (HTTP ${response.status})`
+      );
+    }
+  }
+}
+
 function headers(
   serviceRoleKey: string,
   extra?: Record<string, string>
@@ -295,7 +326,6 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
       unauthorizedConfigSignature = config.signature;
-      return [];
     }
     throw new Error(
       `Supabase entity table (${table}) read failed (HTTP ${response.status})`

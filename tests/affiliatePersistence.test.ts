@@ -12,6 +12,8 @@ import {
   sanitizeEntityRowForPersistence,
   saveAffiliateCoreState,
   upsertAffiliateEntityRow,
+  queryAffiliateEntityTable,
+  verifyAffiliateEntityTables,
 } from "../server/affiliatePersistence.ts";
 import {
   createDemoSeedState,
@@ -83,6 +85,37 @@ test("health reports configured but unreachable when Supabase returns 503", asyn
     reachable: false,
     hasSnapshot: false,
   });
+});
+
+test("release verification probes each entity table without reading row data", async () => {
+  configurePersistence();
+  const requested: string[] = [];
+  globalThis.fetch = (async (input) => {
+    requested.push(String(input));
+    return new Response("[]", { status: 200 });
+  }) as typeof fetch;
+
+  await verifyAffiliateEntityTables();
+
+  assert.equal(requested.length, AFFILIATE_ENTITY_TABLES.length);
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    assert.ok(
+      requested.some((url) => url.endsWith(`/${table}?select=id&limit=0`)),
+      `Expected release verifier to probe ${table}`
+    );
+  }
+});
+
+test("entity table authorization failures reject reads instead of pretending the table is empty", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () =>
+    new Response("Forbidden", { status: 403 })) as typeof fetch;
+
+  await assert.rejects(
+    () => queryAffiliateEntityTable("ai_jobs", "11111111-1111-4111-8111-111111111111"),
+    /HTTP 403/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
 test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
