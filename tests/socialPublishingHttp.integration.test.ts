@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { test } from "node:test";
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("real HTTP routes keep render and social publishing fail-closed", async () => {
+  const port = 32000 + (process.pid % 20000);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const isBun = Boolean((process.versions as Record<string, string | undefined>).bun);
+  const commandArgs = isBun ? ["run", "dev"] : ["--import", "tsx", "server.ts"];
+  const child = spawn(process.execPath, commandArgs, {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      NODE_ENV: "test",
+      PORT: String(port),
+      SUPABASE_URL: "",
+      SUPABASE_SERVICE_ROLE_KEY: "",
+      GEMINI_API_KEY: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { output += chunk; });
+
+  const request = async (path: string, init?: RequestInit) =>
+    fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...init?.headers },
+    });
+
+  try {
+    let ready = false;
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(`Test server exited before readiness. Output: ${output}`);
+      }
+      try {
+        const response = await request("/api/workflows/publishDuePosts");
+        if (response.ok) {
+          ready = true;
+          break;
+        }
+      } catch {
+        // The server is still starting.
+      }
+      await delay(150);
+    }
+    assert.equal(ready, true, `Test server did not become ready. Output: ${output}`);
+
+    const createProject = await request("/api/entities/VideoProject/bulk", {
+      method: "POST",
+      body: JSON.stringify([{
+        id: "http-integration-render-project",
+        product_link: "https://example.invalid/product",
+        product_name: "HTTP integration test project",
+        status: "script_ready",
+        auto_post: true,
+        channels: ["tiktok", "youtube"],
+      }]),
+    });
+    assert.equal(createProject.status, 201);
+    const beforePostsResponse = await request("/api/entities/ScheduledPost");
+    assert.equal(beforePostsResponse.status, 200);
+    const beforePosts = await beforePostsResponse.json() as unknown[];
+
+    const renderResponse = await request("/api/functions/renderProjectVideo", {
+      method: "POST",
+      body: JSON.stringify({ project_id: "http-integration-render-project" }),
+    });
+    assert.equal(renderResponse.status, 200);
+    const renderResult = await renderResponse.json() as {
+      project: { auto_post?: boolean };
+      auto_published_posts: unknown[];
+    };
+    assert.equal(renderResult.project.auto_post, false);
+    assert.deepEqual(renderResult.auto_published_posts, []);
+
+    const afterRenderPostsResponse = await request("/api/entities/ScheduledPost");
+    const afterRenderPosts = await afterRenderPostsResponse.json() as unknown[];
+    assert.deepEqual(afterRenderPosts, beforePosts, "rendering must not create or publish posts");
+
+    const createPostResponse = await request("/api/entities/ScheduledPost", {
+      method: "POST",
+      body: JSON.stringify({
+        id: "http-integration-queued-post",
+        project_id: "http-integration-render-project",
+        platform: "tiktok",
+        status: "queued",
+      }),
+    });
+    assert.equal(createPostResponse.status, 201);
+    const createdPost = await createPostResponse.json();
+
+    const publishResponse = await request("/api/functions/publishPost", {
+      method: "POST",
+      body: JSON.stringify({ post_id: "http-integration-queued-post" }),
+    });
+    assert.equal(publishResponse.status, 409);
+    const publishPayload = await publishResponse.json() as {
+      status?: string;
+      publishing_enabled?: boolean;
+    };
+    assert.equal(publishPayload.status, "disabled");
+    assert.equal(publishPayload.publishing_enabled, false);
+
+    const persistedPostResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post");
+    assert.equal(persistedPostResponse.status, 200);
+    const persistedPost = await persistedPostResponse.json();
+    assert.deepEqual(
+      persistedPost,
+      createdPost,
+      "rejected publishing must leave every persisted post field unchanged",
+    );
+
+    const enableWorkflowResponse = await request("/api/workflows/publishDuePosts", {
+      method: "POST",
+      body: JSON.stringify({ enabled: true }),
+    });
+    assert.equal(enableWorkflowResponse.status, 409);
+    const workflowResponse = await request("/api/workflows/publishDuePosts");
+    const workflow = await workflowResponse.json() as { enabled: boolean };
+    assert.equal(workflow.enabled, false);
+  } finally {
+    child.kill("SIGTERM");
+    if (child.exitCode === null) {
+      await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+    }
+  }
+});
