@@ -273,6 +273,46 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
   }
 }
 
+/**
+ * Atomically insert an idempotent domain record. The existing database unique
+ * constraint on idempotency_key is the concurrency boundary; callers must read
+ * the canonical row after this call to handle a concurrent winner.
+ */
+export async function insertAffiliateEntityRowIfAbsent(
+  table: "ai_jobs" | "media_assets",
+  row: Record<string, unknown>,
+  ownerId: string
+): Promise<boolean> {
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    return false;
+  }
+
+  const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
+  const response = await fetch(
+    `${config.restBaseUrl}/${table}?on_conflict=idempotency_key`,
+    {
+      method: "POST",
+      headers: headers(config.serviceRoleKey, {
+        Prefer: "resolution=ignore-duplicates,return=minimal",
+      }),
+      body: JSON.stringify([normalizedRow]),
+    }
+  );
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      unauthorizedConfigSignature = config.signature;
+      return false;
+    }
+    throw new Error(
+      `Supabase entity table (${table}) idempotent insert failed (HTTP ${response.status})`
+    );
+  }
+
+  return true;
+}
+
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,

@@ -4,6 +4,7 @@ import {
   AFFILIATE_ENTITY_TABLES,
   SUPABASE_MEDIA_BUCKET,
   checkAffiliatePersistence,
+  insertAffiliateEntityRowIfAbsent,
   isAffiliatePersistenceConfigured,
   queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
@@ -625,12 +626,25 @@ export function registerV2DomainRoutes(
 
     if (configured) {
       try {
-        const saved = await upsertAffiliateEntityRow(
+        const saved = await insertAffiliateEntityRowIfAbsent(
           "ai_jobs",
           job as unknown as Record<string, unknown>,
           ownerId
         );
         if (!saved) return persistenceUnavailable(res);
+        const canonical = await findPersistentEntity<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+        );
+        if (!canonical) return persistenceUnavailable(res);
+        if (canonical.id !== job.id) {
+          return res.status(200).json({
+            ok: true,
+            idempotent_replay: true,
+            job: canonical,
+          });
+        }
       } catch (error) {
         return persistenceFailed(res, "AI job write", error);
       }
@@ -845,12 +859,27 @@ export function registerV2DomainRoutes(
 
     if (configured) {
       try {
-        const saved = await upsertAffiliateEntityRow(
+        const saved = await insertAffiliateEntityRowIfAbsent(
           "media_assets",
           asset as unknown as Record<string, unknown>,
           ownerId
         );
         if (!saved) return persistenceUnavailable(res);
+        const canonical = await findPersistentEntity<MediaAssetRecord>(
+          "media_assets",
+          ownerId,
+          `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+        );
+        if (!canonical) return persistenceUnavailable(res);
+        if (canonical.id !== asset.id) {
+          return res.status(200).json({
+            ok: true,
+            idempotent_replay: true,
+            upload_required: true,
+            upload_implemented: false,
+            asset: canonical,
+          });
+        }
       } catch (error) {
         return persistenceFailed(res, "media registry write", error);
       }

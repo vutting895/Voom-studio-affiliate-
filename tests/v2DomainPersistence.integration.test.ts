@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
+  insertAffiliateEntityRowIfAbsent,
   resetAffiliatePersistenceStateForTests,
 } from "../server/affiliatePersistence.ts";
 import {
@@ -28,10 +29,20 @@ function mockSupabaseFetch(): typeof fetch {
       if (failWrites) return new Response("Unavailable", { status: 503 });
       const incoming = JSON.parse(String(init.body || "[]")) as EntityRow[];
       const next = [...rows];
+      const conflictTarget = url.searchParams.get("on_conflict");
       for (const item of incoming) {
-        const index = next.findIndex((row) => row.id === item.id);
-        if (index >= 0) next[index] = { ...next[index], ...item };
-        else next.push(item);
+        const index = next.findIndex((row) =>
+          conflictTarget === "idempotency_key"
+            ? row.idempotency_key === item.idempotency_key
+            : row.id === item.id
+        );
+        if (index >= 0) {
+          const prefer = (init.headers as Record<string, string> | undefined)?.Prefer || "";
+          if (prefer.includes("ignore-duplicates")) continue;
+          next[index] = { ...next[index], ...item };
+        } else {
+          next.push(item);
+        }
       }
       tables.set(table, next);
       return new Response(null, { status: 204 });
@@ -184,6 +195,68 @@ test("AI jobs and media metadata survive a fresh route registry using Supabase a
   );
   assert.equal(replay.statusCode, 200);
   assert.equal(replay.body.idempotent_replay, true);
+});
+
+test("concurrent requests with the same AI idempotency key return one canonical persisted job", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.SUPABASE_URL = "https://affiliate-test.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "integration-test-service-role";
+  resetAffiliatePersistenceStateForTests();
+  globalThis.fetch = mockSupabaseFetch();
+
+  const router = makeRouter();
+  const [first, second] = await Promise.all([
+    invoke(
+      router,
+      "POST",
+      "/api/ai/jobs",
+      { job_type: "analyze_product", input_payload: { request: "same" } },
+      {},
+      { "idempotency-key": "concurrent-key" }
+    ),
+    invoke(
+      router,
+      "POST",
+      "/api/ai/jobs",
+      { job_type: "analyze_product", input_payload: { request: "same" } },
+      {},
+      { "idempotency-key": "concurrent-key" }
+    ),
+  ]);
+
+  assert.deepEqual([first.statusCode, second.statusCode].sort(), [200, 201]);
+  assert.equal(first.body.job.id, second.body.job.id);
+  assert.equal(tables.get("ai_jobs")?.length, 1);
+});
+
+test("idempotent insert targets the database unique key and ignores duplicate writes", async () => {
+  process.env.SUPABASE_URL = "https://affiliate-test.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "integration-test-service-role";
+  resetAffiliatePersistenceStateForTests();
+  let requestUrl = "";
+  let prefer = "";
+  globalThis.fetch = (async (input, init) => {
+    requestUrl = String(input);
+    prefer = String((init?.headers as Record<string, string> | undefined)?.Prefer || "");
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+
+  const saved = await insertAffiliateEntityRowIfAbsent(
+    "ai_jobs",
+    {
+      id: "job_1",
+      owner_id: ownerId,
+      idempotency_key: "owner:once",
+      job_type: "analyze_product",
+      status: "queued",
+      input_payload: {},
+    },
+    ownerId
+  );
+
+  assert.equal(saved, true);
+  assert.match(requestUrl, /ai_jobs\?on_conflict=idempotency_key$/);
+  assert.match(prefer, /resolution=ignore-duplicates/);
 });
 
 test("AI job writes fail closed when the persistent database rejects the write", async () => {
