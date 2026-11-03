@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Server,
@@ -168,7 +169,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const triggerGitSyncCheck = useCallback(async () => {
     setIsSyncingGitState(true);
     try {
-      const resp = await fetch("/api/git/sync-state", {
+      const resp = await authenticatedFetch("/api/git/sync-state", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -222,9 +223,9 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
     setIsLoading(true);
     try {
       const [statusRes, overviewRes, logsRes] = await Promise.all([
-        fetch("/api/mcp/fly").then((r) => r.json()),
-        fetch("/api/mcp/fly/overview").then((r) => r.json()),
-        fetch("/api/mcp/fly/audit-logs").then((r) => r.json()),
+        authenticatedFetch("/api/mcp/fly").then((r) => r.json()),
+        authenticatedFetch("/api/mcp/fly/overview").then((r) => r.json()),
+        authenticatedFetch("/api/mcp/fly/audit-logs").then((r) => r.json()),
       ]);
       setConnectorState(statusRes);
       if (statusRes?.authorized_org_slug) {
@@ -243,7 +244,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const runDiagnostics = useCallback(async () => {
     setIsRunningDiag(true);
     try {
-      const resp = await fetch("/api/mcp/fly/diagnostics", {
+      const resp = await authenticatedFetch("/api/mcp/fly/diagnostics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -287,7 +288,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const handleStartOAuth = async () => {
     try {
       const origin = window.location.origin;
-      const resp = await fetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
+      const resp = await authenticatedFetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
       const data = await resp.json();
       if (data?.url) {
         window.open(data.url, "fly_mcp_oauth_popup", "width=620,height=740");
@@ -301,7 +302,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const handleVerifyOrUpdateOrg = async () => {
     setIsLoading(true);
     try {
-      await fetch("/api/mcp/fly/auth", {
+      await authenticatedFetch("/api/mcp/fly/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -320,7 +321,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const handleDisconnectOAuth = async () => {
     setIsLoading(true);
     try {
-      await fetch("/api/mcp/fly/auth", {
+      await authenticatedFetch("/api/mcp/fly/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "disconnect" }),
@@ -345,7 +346,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
     };
 
     try {
-      const resp = await fetch("/api/mcp/fly/tools/call", {
+      const resp = await authenticatedFetch("/api/mcp/fly/tools/call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -355,7 +356,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
       });
       const data = await resp.json();
       setToolCallResult(data);
-      const logsRes = await fetch("/api/mcp/fly/audit-logs").then((r) => r.json());
+      const logsRes = await authenticatedFetch("/api/mcp/fly/audit-logs").then((r) => r.json());
       if (Array.isArray(logsRes?.logs)) {
         setAuditLogs(logsRes.logs);
       }
