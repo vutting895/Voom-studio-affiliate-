@@ -321,7 +321,34 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
 
+  const ownerCannotBeOverridden = sanitizeEntityRowForPersistence(
+    "ai_jobs",
+    {
+      id: "job_owner_override",
+      owner_id: "attacker_tenant",
+      created_by_id: "legacy_tenant",
+    },
+    "owner_tenant_a"
+  );
+  assert.equal(ownerCannotBeOverridden.owner_id, "owner_tenant_a");
+  assert.throws(
+    () => sanitizeEntityRowForPersistence("ai_jobs", { id: "job_missing_owner" }, ""),
+    /Authenticated owner ID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /Authenticated owner ID is required/
+  );
+
   configurePersistence();
+  await assert.rejects(
+    () => queryAffiliateEntityTable("ai_jobs", ""),
+    /Authenticated owner ID is required/
+  );
+  await assert.rejects(
+    () => upsertAffiliateEntityRow("ai_jobs", { id: "job_missing_owner" }, ""),
+    /Authenticated owner ID is required/
+  );
   assert.equal(
     getSupabaseStorageObjectUrl("owner_tenant_a", "clip.mp4"),
     "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/owner_tenant_a/clip.mp4"

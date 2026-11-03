@@ -91,11 +91,19 @@ export function getEntityTableEndpoint(
   return `${config.restBaseUrl}/${table}`;
 }
 
+function requireOwnerId(ownerId: string): string {
+  const normalized = typeof ownerId === "string" ? ownerId.trim() : "";
+  if (!normalized) {
+    throw new Error("Authenticated owner ID is required for entity persistence.");
+  }
+  return normalized;
+}
+
 export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanOwner = requireOwnerId(ownerId).replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -110,17 +118,12 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  authenticatedOwnerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
-
+  const ownerId = requireOwnerId(authenticatedOwnerId);
   const base: Record<string, unknown> = {
     ...row,
+    // Authenticated request context always wins over caller-supplied row fields.
     owner_id: ownerId,
   };
 
@@ -316,14 +319,15 @@ export async function insertAffiliateEntityRowIfAbsent(
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
+  const authenticatedOwnerId = requireOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
   }
 
-  const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
+  const normalizedRow = sanitizeEntityRowForPersistence(table, row, authenticatedOwnerId);
 
   const response = await fetch(`${config.restBaseUrl}/${table}?on_conflict=id`, {
     method: "POST",
@@ -348,15 +352,16 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  const authenticatedOwnerId = requireOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
   }
 
-  const query = `select=*&owner_id=eq.${encodeURIComponent(ownerId)}&${extraQuery}`;
+  const query = `select=*&owner_id=eq.${encodeURIComponent(authenticatedOwnerId)}&${extraQuery}`;
   const response = await fetch(`${config.restBaseUrl}/${table}?${query}`, {
     method: "GET",
     headers: headers(config.serviceRoleKey),
