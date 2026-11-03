@@ -424,6 +424,9 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
   );
   assert.match(releaseVerifier, /VITE_SUPABASE_URL/);
   assert.match(releaseVerifier, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_OWNER_USER_ID/);
+  assert.match(releaseVerifier, /uuidPattern\.test\(workspaceOwnerId\)/);
   assert.match(releaseVerifier, /protocol === "https:"/);
 
   const flyToml = fs.readFileSync(path.join(process.cwd(), "fly.toml"), "utf-8");
