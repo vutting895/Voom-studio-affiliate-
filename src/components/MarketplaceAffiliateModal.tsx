@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect } from "react";
 import {
   X,
@@ -150,7 +151,7 @@ export const MarketplaceAffiliateModal: React.FC<
       if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
         const mp = event.data.marketplace as MarketplaceType;
         try {
-          const resp = await fetch("/api/marketplace/accounts");
+          const resp = await authenticatedFetch("/api/marketplace/accounts");
           const data = await resp.json();
           if (data.ok) {
             onUpdated(data.accounts, data.products);
@@ -177,7 +178,7 @@ export const MarketplaceAffiliateModal: React.FC<
     e.preventDefault();
     setSubmitting(true);
     try {
-      const resp = await fetch("/api/marketplace/login", {
+      const resp = await authenticatedFetch("/api/marketplace/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -205,7 +206,7 @@ export const MarketplaceAffiliateModal: React.FC<
 
   const handleOpenOAuthPopup = async (mp: MarketplaceType) => {
     try {
-      const resp = await fetch(`/api/marketplace/oauth/url?marketplace=${mp}`);
+      const resp = await authenticatedFetch(`/api/marketplace/oauth/url?marketplace=${mp}`);
       const data = await resp.json();
       const popup = window.open(
         data.url || `/auth/marketplace/callback?marketplace=${mp}`,
@@ -214,7 +215,7 @@ export const MarketplaceAffiliateModal: React.FC<
       );
       if (!popup) {
         // Fallback if popup blocked
-        const loginResp = await fetch("/api/marketplace/login", {
+        const loginResp = await authenticatedFetch("/api/marketplace/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -242,7 +243,7 @@ export const MarketplaceAffiliateModal: React.FC<
   const handleConnectBothAndPull = async () => {
     setSubmitting(true);
     try {
-      const resp = await fetch("/api/marketplace/login", {
+      const resp = await authenticatedFetch("/api/marketplace/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -268,7 +269,7 @@ export const MarketplaceAffiliateModal: React.FC<
   const handleLogoutMarketplace = async (mp: MarketplaceType) => {
     setSubmitting(true);
     try {
-      const resp = await fetch("/api/marketplace/logout", {
+      const resp = await authenticatedFetch("/api/marketplace/logout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ marketplace: mp }),
@@ -289,7 +290,7 @@ export const MarketplaceAffiliateModal: React.FC<
     e.preventDefault();
     setPulling(true);
     try {
-      const resp = await fetch("/api/marketplace/pull-products", {
+      const resp = await authenticatedFetch("/api/marketplace/pull-products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
