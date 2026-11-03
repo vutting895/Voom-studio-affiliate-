@@ -15,6 +15,7 @@ export interface SupabaseAuthOptions {
   supabaseUrl?: string;
   publicApiKey?: string;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -42,15 +43,23 @@ export async function verifySupabaseAccessToken(
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
-    method: "GET",
-    headers: {
-      apikey: publicApiKey,
-      Authorization: "Bearer " + accessToken,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 5_000);
+  let response: Response;
+  try {
+    response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
+      method: "GET",
+      headers: {
+        apikey: publicApiKey,
+        Authorization: "Bearer " + accessToken,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) {
