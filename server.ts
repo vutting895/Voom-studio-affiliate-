@@ -4731,6 +4731,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       auto_post: false,
       status: "ready",
       created_date: new Date().toISOString(),
+      updated_date: new Date().toISOString(),
     };
 
     videoProjects.unshift(newProj);
@@ -4742,17 +4743,16 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
     const newPost: ScheduledPost = {
       id: postId,
-      video_project_id: projId,
+      project_id: projId,
       product_name: newProj.product_name,
       platform: "tiktok",
       caption: newProj.caption_tiktok || ep.title,
-      hashtags: newProj.hashtags,
       video_url: ep.video_url,
-      affiliate_link: targetSeries.sponsored_product_link,
       scheduled_at: scheduledDate,
       status: "queued",
       published_url: undefined,
       created_date: new Date().toISOString(),
+      updated_date: new Date().toISOString(),
     };
 
     scheduledPosts.unshift(newPost);
@@ -4760,7 +4760,15 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     ep.status = "queued";
   });
 
-  await persistAffiliateCoreIfEnabled();
+  if (isAffiliatePersistenceConfigured()) {
+    await saveAffiliateCoreState({
+      videoProjects,
+      scheduledPosts,
+      users,
+      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
+      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
+    });
+  }
 
   res.json({
     ok: true,
