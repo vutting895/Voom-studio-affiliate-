@@ -167,12 +167,12 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
   let child: ReturnType<typeof spawn> | undefined;
   let output = "";
 
-  const startApp = async () => {
+  const startApp = async (nodeEnv: "test" | "production" = "test") => {
     child = spawn(process.execPath, commandArgs, {
       cwd: process.cwd(),
       env: {
         ...process.env,
-        NODE_ENV: "test",
+        NODE_ENV: nodeEnv,
         PORT: String(appPort),
         SUPABASE_URL: supabaseUrl,
         SUPABASE_PUBLISHABLE_KEY: publishableKey,
@@ -385,6 +385,106 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     failReads = true;
     const failedRead = await request("/api/ai/jobs", {}, "owner-test-token");
     assert.equal(failedRead.status, 503);
+
+    await stopApp();
+    await startApp("production");
+
+    const gitSync = await request("/api/git/sync", { method: "POST" }, "owner-test-token");
+    assert.equal(gitSync.status, 410);
+    const gitSyncPayload = await gitSync.json() as Record<string, any>;
+    assert.equal(gitSyncPayload.code, "RUNTIME_GIT_SYNC_DISABLED");
+
+    const ideationBatchAnonymous = await request("/api/functions/ideateContentBatch", { method: "POST", body: JSON.stringify({ batch_size: 2 }) });
+    assert.equal(ideationBatchAnonymous.status, 401);
+    const ideationBatchForeign = await request("/api/functions/ideateContentBatch", { method: "POST", body: JSON.stringify({ batch_size: 2 }) }, "foreign-test-token");
+    assert.equal(ideationBatchForeign.status, 403);
+    const ideationBatch = await request("/api/functions/ideateContentBatch", { method: "POST", body: JSON.stringify({ batch_size: 2 }) }, "owner-test-token");
+    assert.equal(ideationBatch.status, 503);
+    const ideationBatchPayload = await ideationBatch.json() as Record<string, any>;
+    assert.equal(ideationBatchPayload.code, "IDEATION_EXECUTION_UNAVAILABLE");
+    assert.equal(ideationBatchPayload.execution_implemented, false);
+    assert.equal(ideationBatchPayload.auto_publishing_enabled, false);
+
+    const schedulerBeforeResponse = await request("/api/functions/ideationScheduler", {}, "owner-test-token");
+    assert.equal(schedulerBeforeResponse.status, 200);
+    const schedulerBefore = await schedulerBeforeResponse.json() as Record<string, any>;
+    const runNow = await request(
+      "/api/functions/ideationScheduler",
+      { method: "POST", body: JSON.stringify({ enabled: true, run_now: true, batch_size_per_run: 5 }) },
+      "owner-test-token",
+    );
+    assert.equal(runNow.status, 503);
+    const runNowPayload = await runNow.json() as Record<string, any>;
+    assert.equal(runNowPayload.code, "IDEATION_EXECUTION_UNAVAILABLE");
+    const schedulerAfterResponse = await request("/api/functions/ideationScheduler", {}, "owner-test-token");
+    const schedulerAfter = await schedulerAfterResponse.json() as Record<string, any>;
+    assert.equal(schedulerAfter.enabled, schedulerBefore.enabled, "run_now must fail before mutating scheduler state");
+
+    const videoUnavailable = await request(
+      "/api/ai/generate-video",
+      { method: "POST", body: JSON.stringify({ prompt: "test" }) },
+      "owner-test-token",
+    );
+    assert.equal(videoUnavailable.status, 503);
+    assert.equal((await videoUnavailable.json() as Record<string, any>).code, "VIDEO_GENERATION_UNAVAILABLE");
+
+    const transcriptionUnavailable = await request(
+      "/api/ai/transcribe-audio",
+      { method: "POST", body: JSON.stringify({ language: "th-TH" }) },
+      "owner-test-token",
+    );
+    assert.equal(transcriptionUnavailable.status, 503);
+    assert.equal((await transcriptionUnavailable.json() as Record<string, any>).code, "TRANSCRIPTION_UNAVAILABLE");
+
+    const missingProductFacts = await request(
+      "/api/series/generate",
+      { method: "POST", body: JSON.stringify({ episode_count: 2 }) },
+      "owner-test-token",
+    );
+    assert.equal(missingProductFacts.status, 400);
+    assert.equal((await missingProductFacts.json() as Record<string, any>).code, "PRODUCT_DETAILS_REQUIRED");
+
+    const scriptOnlySeriesResponse = await request(
+      "/api/series/generate",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          episode_count: 2,
+          marketplace: "shopee",
+          sponsored_product_name: "Integration Test Product",
+          sponsored_product_link: "https://shopee.co.th/product/test",
+          sponsored_price: "฿199",
+        }),
+      },
+      "owner-test-token",
+    );
+    assert.equal(scriptOnlySeriesResponse.status, 200);
+    const scriptOnlySeriesPayload = await scriptOnlySeriesResponse.json() as Record<string, any>;
+    const scriptOnlySeries = scriptOnlySeriesPayload.series;
+    assert.equal(scriptOnlySeries.episodes.length, 2);
+    assert.ok(scriptOnlySeries.episodes.every((episode: Record<string, any>) =>
+      episode.status === "script_ready" &&
+      episode.video_url === "" &&
+      episode.keyframe_url === "" &&
+      episode.scheduled_time_slot === "Unscheduled" &&
+      episode.estimated_views === "Not estimated"
+    ));
+
+    const exportUnavailable = await request(
+      "/api/series/" + scriptOnlySeries.id + "/export-to-pipeline",
+      { method: "POST" },
+      "owner-test-token",
+    );
+    assert.equal(exportUnavailable.status, 503);
+    assert.equal((await exportUnavailable.json() as Record<string, any>).code, "MEDIA_RENDERING_UNAVAILABLE");
+
+    await stopApp();
+    await startApp("production");
+    const restoredSeriesResponse = await request("/api/series", {}, "owner-test-token");
+    assert.equal(restoredSeriesResponse.status, 200);
+    const restoredSeriesPayload = await restoredSeriesResponse.json() as Record<string, any>;
+    assert.ok(restoredSeriesPayload.series.some((series: Record<string, any>) => series.id === scriptOnlySeries.id),
+      "script-only series must survive a production restart through core snapshot persistence");
   } finally {
     failReads = false;
     failWrites = false;
