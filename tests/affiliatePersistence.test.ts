@@ -422,6 +422,9 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
   assert.match(flyToml, /NODE_OPTIONS = "--import tsx"/);
   assert.match(flyToml, /app = "node --import tsx server\.ts"/);
   assert.match(flyToml, /release_command = 'node --import tsx scripts\/verifyReleaseRuntime\.ts'/);
+  assert.match(flyToml, /\[build\.args\]/);
+  assert.match(flyToml, /VITE_SUPABASE_URL = ""/);
+  assert.match(flyToml, /VITE_SUPABASE_PUBLISHABLE_KEY = ""/);
   assert.equal(flyToml.includes("flyctl auth login"), false);
 
   const appTsx = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
