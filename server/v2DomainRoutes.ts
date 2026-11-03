@@ -10,6 +10,7 @@ import {
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
 import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
+import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import { socialConnectionDisabled } from "../functions/socialPublishingGuard.ts";
 
 export interface AiJobRecord {
@@ -196,11 +197,7 @@ export function buildSecretConnectionsMetadata(
 }
 
 export function resolveRequestOwnerId(req: Request): string {
-  const fromHeader = String(req.headers["x-owner-id"] || "").trim();
-  if (fromHeader) {
-    return fromHeader.replace(/[^a-zA-Z0-9_-]/g, "_");
-  }
-  return "usr_01";
+  return resolveAuthenticatedOwnerId(req as Request & { tenantId?: string });
 }
 
 export function resolveIdempotencyKey(
