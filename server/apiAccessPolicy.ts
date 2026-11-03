@@ -2,8 +2,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 export function isPublicApiRoute(method: string, path: string): boolean {
   return (
-    (method.toUpperCase() === "GET" && path === "/health/persistence") ||
-    (method.toUpperCase() === "GET" && path === "/mcp/fly/callback")
+    method.toUpperCase() === "GET" && path === "/health/persistence"
   );
 }
 
