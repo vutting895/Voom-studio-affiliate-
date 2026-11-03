@@ -158,3 +158,26 @@ test("returns 503 when Supabase Auth verification exceeds its deadline", async (
   assert.equal(responseBody.code, "AUTH_UNAVAILABLE");
   assert.equal(nextCalled, false);
 });
+
+
+test("keeps the Auth deadline active while reading the response body", async () => {
+  let receivedSignal: AbortSignal | undefined;
+  await assert.rejects(
+    () => verifySupabaseAccessToken("slow-body-token", {
+      supabaseUrl: "https://affiliate-test.supabase.co",
+      publicApiKey: "test-key",
+      timeoutMs: 5,
+      fetchImpl: (async (_input, init) => {
+        receivedSignal = init?.signal as AbortSignal;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            receivedSignal?.addEventListener("abort", () => controller.error(new Error("body aborted")), { once: true });
+          },
+        });
+        return new Response(body, { status: 200 });
+      }) as typeof fetch,
+    }),
+    /body aborted/
+  );
+  assert.equal(receivedSignal?.aborted, true);
+});
