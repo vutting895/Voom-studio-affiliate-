@@ -25,7 +25,6 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: "10mb" }));
 
 /**
  * Transitional single-owner boundary. The in-memory workspace is process-global,
@@ -63,6 +62,7 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
+app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Gemini SDK Initialization (Server-Side Only)
