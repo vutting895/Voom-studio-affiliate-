@@ -418,6 +418,14 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
 });
 
 test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45,920 revenue, and disabled Auto-Pilot defaults", () => {
+  const releaseVerifier = fs.readFileSync(
+    path.join(process.cwd(), "scripts", "verifyReleaseRuntime.ts"),
+    "utf-8"
+  );
+  assert.match(releaseVerifier, /VITE_SUPABASE_URL/);
+  assert.match(releaseVerifier, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /protocol === "https:"/);
+
   const flyToml = fs.readFileSync(path.join(process.cwd(), "fly.toml"), "utf-8");
   assert.match(flyToml, /NODE_OPTIONS = "--import tsx"/);
   assert.match(flyToml, /app = "node --import tsx server\.ts"/);
