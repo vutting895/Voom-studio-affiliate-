@@ -24,6 +24,7 @@ import {
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -31,6 +32,8 @@ afterEach(() => {
   else process.env.SUPABASE_URL = originalUrl;
   if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
   resetAffiliatePersistenceStateForTests();
 });
 
@@ -118,7 +121,8 @@ test("entity table authorization failures reject reads instead of pretending the
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("development-only unauthorized Supabase credentials (HTTP 401) downgrade gracefully without throwing", async () => {
+  process.env.NODE_ENV = "test";
   configurePersistence();
   let calls = 0;
   globalThis.fetch = (async () => {
@@ -143,6 +147,43 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     users: [],
   });
   assert.equal(calls, 1);
+});
+
+
+test("production core snapshot reads and writes fail closed when Supabase is not configured", async () => {
+  process.env.NODE_ENV = "production";
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  await assert.rejects(
+    () => loadAffiliateCoreState(),
+    /Durable Supabase core snapshot persistence is required/
+  );
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Durable Supabase core snapshot persistence is required/
+  );
+});
+
+test("production core snapshot reads fail closed on Supabase authorization errors", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Forbidden", { status: 403 })) as typeof fetch;
+
+  await assert.rejects(() => loadAffiliateCoreState(), /Supabase state read failed \(HTTP 403\)/);
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+test("production core snapshot writes fail closed when Supabase rejects server credentials", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Supabase state write failed \(HTTP 401\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
 test("load reads the persisted core snapshot", async () => {
@@ -267,6 +308,10 @@ test("Dockerfile and ignore files enforce tsx runtime loader, build verification
   assert.match(dockerfile, /NODE_OPTIONS="--import tsx"/);
   assert.match(dockerfile, /npm run lint && npm run build/);
   assert.match(dockerfile, /HEALTHCHECK/);
+  assert.match(dockerfile, /\/healthz/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_URL/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(dockerfile, /ARG SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(dockerfile, /CMD \["npm", "run", "start"\]/);
   assert.match(dockerignore, /server\/data\/\*\.json/);
   assert.match(gitignore, /server\/data\/\*\.json/);
@@ -373,10 +418,24 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
 });
 
 test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45,920 revenue, and disabled Auto-Pilot defaults", () => {
+  const releaseVerifier = fs.readFileSync(
+    path.join(process.cwd(), "scripts", "verifyReleaseRuntime.ts"),
+    "utf-8"
+  );
+  assert.match(releaseVerifier, /VITE_SUPABASE_URL/);
+  assert.match(releaseVerifier, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_OWNER_USER_ID/);
+  assert.match(releaseVerifier, /uuidPattern\.test\(workspaceOwnerId\)/);
+  assert.match(releaseVerifier, /protocol === "https:"/);
+
   const flyToml = fs.readFileSync(path.join(process.cwd(), "fly.toml"), "utf-8");
   assert.match(flyToml, /NODE_OPTIONS = "--import tsx"/);
   assert.match(flyToml, /app = "node --import tsx server\.ts"/);
   assert.match(flyToml, /release_command = 'node --import tsx scripts\/verifyReleaseRuntime\.ts'/);
+  assert.match(flyToml, /\[build\.args\]/);
+  assert.match(flyToml, /VITE_SUPABASE_URL = ""/);
+  assert.match(flyToml, /VITE_SUPABASE_PUBLISHABLE_KEY = ""/);
   assert.equal(flyToml.includes("flyctl auth login"), false);
 
   const appTsx = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");

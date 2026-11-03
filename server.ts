@@ -12,6 +12,7 @@ import {
   loadAffiliateCoreState,
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
+import { registerV2DomainRoutes } from "./server/v2DomainRoutes.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
@@ -410,9 +411,17 @@ app.use((req, res, next) => {
   const persistablePath =
     req.path.startsWith("/api/entities/") ||
     req.path.startsWith("/entities/") ||
+    req.path === "/api/series/generate" ||
     req.path === "/api/functions/analyzeProduct";
 
-  if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
+  if (!mutatingMethod || !persistablePath) return next();
+  if (!isAffiliatePersistenceConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({
+        error: "Durable persistence is required; this mutation was not accepted.",
+        code: "PERSISTENCE_NOT_CONFIGURED",
+      });
+    }
     return next();
   }
 
@@ -422,6 +431,7 @@ app.use((req, res, next) => {
       videoProjects,
       scheduledPosts,
       users,
+      verticalSeriesProjects,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
     })
@@ -447,23 +457,24 @@ app.use((req, res, next) => {
 
 app.get("/api/health/persistence", async (_req, res) => {
   if (!isAffiliatePersistenceConfigured()) {
-    return res.json({
+    const body = {
       provider: "supabase",
       configured: false,
       reachable: false,
       has_snapshot: false,
       storage: "affiliate_state_snapshots",
-      mode: "local-memory",
-    });
+      mode: process.env.NODE_ENV === "production" ? "unavailable" : "local-memory",
+    };
+    return res.status(process.env.NODE_ENV === "production" ? 503 : 200).json(body);
   }
 
   try {
     const health = await checkAffiliatePersistence();
-    return res.json({
+    return res.status(process.env.NODE_ENV === "production" && !health.reachable ? 503 : 200).json({
       provider: "supabase",
       ...health,
       storage: "affiliate_state_snapshots",
-      mode: "durable",
+      mode: health.reachable ? "durable" : "unavailable",
     });
   } catch (error) {
     console.error(
@@ -1129,41 +1140,13 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
 });
 
 // 2. POST /api/functions/renderProjectVideo
-app.post("/api/functions/renderProjectVideo", async (req, res) => {
-  const { project_id } = req.body;
-  const idx = videoProjects.findIndex((p) => p.id === project_id);
-  if (idx === -1) {
-    return res.status(404).json({ error: "VideoProject not found" });
-  }
-
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const chosenVideo = sampleVideos[idx % sampleVideos.length];
-  const now = new Date().toISOString();
-
-  videoProjects[idx] = {
-    ...videoProjects[idx],
-    status: "ready",
-    video_url: videoProjects[idx].video_url || chosenVideo,
-    updated_date: now,
-  };
-
-  // Rendering never triggers social publishing; the channel workflow remains queue-only.
-  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
-  const autoPublishedPosts: ScheduledPost[] = [];
-
-  res.json({
-    project: videoProjects[idx],
-    auto_published_posts: autoPublishedPosts,
-    pipeline_stages: {
-      composite_model: "nano-banana-pro",
-      video_engine: "veo-3.1",
-      voice_sync: "thai-native-lip-sync",
-      render_duration_ms: 1420,
-    },
+app.post("/api/functions/renderProjectVideo", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Video rendering is unavailable until a real rendering provider returns a verified media asset.",
+    code: "VIDEO_RENDERING_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
   });
 });
 
@@ -1856,25 +1839,29 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
-const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
-  try {
-    const result = await executeContentIdeationBatch(req.body || {});
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Failed to execute automated content ideation batch",
-    });
-  }
+const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Content ideation execution is unavailable until live product sourcing and durable output execution are implemented.",
+    code: "IDEATION_EXECUTION_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
+  });
 };
 
 app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
 app.post("/functions/ideateContentBatch", handleIdeateContentBatch);
 
 const handleGetIdeationScheduler = (_req: express.Request, res: express.Response) => {
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
-  res.json(ideationScheduleState);
+  ideationScheduleState.enabled = false;
+  ideationScheduleState.auto_publish_immediately = false;
+  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
+  res.json({
+    ...ideationScheduleState,
+    execution_implemented: false,
+    settings_persisted: false,
+    auto_publishing_enabled: false,
+  });
 };
 
 const handleUpdateIdeationScheduler = async (req: express.Request, res: express.Response) => {
@@ -1888,6 +1875,16 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     custom_niche_keyword,
     run_now,
   } = req.body || {};
+
+  if (run_now) {
+    return res.status(503).json({
+      ok: false,
+      error: "Manual ideation execution is disabled until live product sourcing and durable output execution are implemented.",
+      code: "IDEATION_EXECUTION_UNAVAILABLE",
+      execution_implemented: false,
+      auto_publishing_enabled: false,
+    });
+  }
 
   if (typeof enabled === "boolean") {
     ideationScheduleState.enabled = false;
@@ -1911,21 +1908,16 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     ideationScheduleState.custom_niche_keyword = custom_niche_keyword;
   }
 
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
+  ideationScheduleState.enabled = false;
+  ideationScheduleState.auto_publish_immediately = false;
+  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
 
-  if (run_now) {
-    await executeContentIdeationBatch({
-      batch_size: ideationScheduleState.batch_size_per_run,
-      sources: ideationScheduleState.sources_enabled,
-      custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
-      target_channels: ideationScheduleState.target_channels,
-      auto_publish_immediately: ideationScheduleState.auto_publish_immediately,
-    });
-  }
-
-  res.json(ideationScheduleState);
+  res.json({
+    ...ideationScheduleState,
+    execution_implemented: false,
+    settings_persisted: false,
+    auto_publishing_enabled: false,
+  });
 };
 
 app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
@@ -2002,23 +1994,21 @@ app.post("/api/ai/generate-video", async (req, res) => {
           mode: image_base64 ? "image-to-video" : "text-to-video",
         });
       }
-    } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+    } catch (error: any) {
+      console.error("Video generation provider failed:", error?.message || error);
+      return res.status(503).json({
+        ok: false,
+        error: "Video generation provider failed or is not configured. No sample clip is returned as generated output.",
+        code: "VIDEO_GENERATION_UNAVAILABLE",
       });
     }
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+  return res.status(503).json({
+    ok: false,
+    error: "Video generation provider is not configured. No sample clip is returned as generated output.",
+    code: "VIDEO_GENERATION_UNAVAILABLE",
     aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
   });
 });
 
@@ -2238,9 +2228,13 @@ app.post("/api/ai/generate-image", async (req, res) => {
     clearTimeout(timer);
 
     if (imgResp.ok) {
+      const contentType = imgResp.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().startsWith("image/")) {
+        throw new Error("Image provider returned a non-image response.");
+      }
       const arrayBuf = await imgResp.arrayBuffer();
+      if (arrayBuf.byteLength === 0) throw new Error("Image provider returned an empty response.");
       const base64 = Buffer.from(arrayBuf).toString("base64");
-      const contentType = imgResp.headers.get("content-type") || "image/jpeg";
       return res.json({
         image_url: `data:${contentType};base64,${base64}`,
         model: "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)",
@@ -2252,13 +2246,11 @@ app.post("/api/ai/generate-image", async (req, res) => {
     // Fall through to Instant Studio SVG synthesizer
   }
 
-  // 4. Instant Hermetic Fallback: Dynamic Studio Poster Data-URI (Always succeeds 100% Free)
-  const svgDataUri = buildFreeStudioSvgDataUri(prompt, style_preset, aspect_ratio, seed);
-  return res.json({
-    image_url: svgDataUri,
-    model: "voom-free-studio-ai (สร้างรูปฟรี)",
+  return res.status(503).json({
+    ok: false,
+    error: "No image provider returned a generated image. A local illustration is not presented as AI-generated output.",
+    code: "IMAGE_GENERATION_UNAVAILABLE",
     aspect_ratio,
-    is_free: true,
   });
 });
 
@@ -2560,7 +2552,9 @@ app.post("/api/ai/generate-music", async (req, res) => {
   return res.json({
     audio_url: wavDataUri,
     lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: `${selectedModel} (Studio Synth Engine)`,
+    model: "voom-local-synth-preview",
+    is_preview: true,
+    generated_by_provider: false,
   });
 });
 
@@ -3996,6 +3990,12 @@ app.get("/api/git/status", (_req, res) => {
 });
 
 app.post("/api/git/sync", async (_req, res) => {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(410).json({
+      error: "Runtime Git synchronization is disabled in production. Source changes must use reviewed GitHub pull requests.",
+      code: "RUNTIME_GIT_SYNC_DISABLED",
+    });
+  }
   const startedAt = Date.now();
   let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
 
@@ -4091,93 +4091,39 @@ app.post("/api/git/sync", async (_req, res) => {
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
 
-app.post("/api/ai/generate-image", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16" } = req.body || {};
-  const startedAt = Date.now();
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-image-preview",
-        contents: String(prompt),
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-        },
-      });
-      const parts = response.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          return res.json({
-            ok: true,
-            model_used: "gemini-3.1-flash-image-preview",
-            aspectRatio,
-            imageDataUrl: `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`,
-            latency_ms: Date.now() - startedAt,
-          });
-        }
-      }
-    } catch {
-      // Fallback to deterministic preview asset below
-    }
-  }
-
-  res.json({
-    ok: true,
-    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
-    aspectRatio,
-    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
-    latency_ms: Date.now() - startedAt,
+app.post("/api/ai/generate-image", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Image generation is unavailable because no configured provider returned a real image.",
+    code: "IMAGE_GENERATION_UNAVAILABLE",
   });
 });
 
-app.post("/api/ai/generate-video", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
-  const startedAt = Date.now();
-  res.json({
-    ok: true,
-    model_used: "gemini-omni-1.1-flash",
-    aspectRatio,
-    durationSeconds,
-    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
-    latency_ms: Date.now() - startedAt,
+app.post("/api/ai/generate-video", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Video generation is unavailable because no configured provider returned a video asset.",
+    code: "VIDEO_GENERATION_UNAVAILABLE",
   });
 });
 
-app.post("/api/ai/transcribe-audio", async (req, res) => {
-  const { language = "th-TH" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "gemini-3-flash-preview",
-    language,
-    transcript:
-      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
-    hooks_extracted: [
-      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
-      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
-    ],
-    captions_srt:
-      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
+app.post("/api/ai/transcribe-audio", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Audio transcription is unavailable because no configured transcription provider is connected.",
+    code: "TRANSCRIPTION_UNAVAILABLE",
   });
 });
 
-app.post("/api/ai/generate-music", async (req, res) => {
-  const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "lyria-3-pro-preview",
-    track: {
-      title: `Nova Affiliate Beat — ${genre}`,
-      bpm: Number(bpm) || 124,
-      duration_seconds: 30,
-      key_signature: "C Minor",
-      mood,
-      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
-      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
-    },
+
+app.post("/api/ai/generate-music", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Music generation is unavailable because no configured provider returned an audio asset.",
+    code: "MUSIC_GENERATION_UNAVAILABLE",
   });
 });
+
 
 // ============================================================================
 // Shopee & Lazada Affiliate Auto-Pull Store & Endpoints (/api/marketplace/*)
@@ -4537,6 +4483,10 @@ let verticalSeriesProjects: VerticalSeriesRecord[] = [
     created_date: new Date().toISOString(),
   },
 ];
+if (process.env.NODE_ENV === "production") {
+  // Seed series are demo fixtures, never customer content.
+  verticalSeriesProjects = [];
+}
 
 app.get("/api/series", (_req, res) => {
   res.json({
@@ -4551,29 +4501,38 @@ app.post("/api/series/generate", async (req, res) => {
     genre = "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
     episode_count = 3,
     marketplace = "shopee",
-    sponsored_product_name = "พัดลมพกพาไอเย็น High-Speed 100 ระดับ",
-    sponsored_product_link = "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series",
-    sponsored_price = "฿549",
+    sponsored_product_name,
+    sponsored_product_link,
+    sponsored_price,
   } = req.body || {};
 
   const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
   const mp: "shopee" | "lazada" =
     String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
+  if (typeof sponsored_product_name !== "string" || !sponsored_product_name.trim() ||
+      typeof sponsored_product_link !== "string" || !sponsored_product_link.trim() ||
+      typeof sponsored_price !== "string" || !sponsored_price.trim()) {
+    return res.status(400).json({
+      ok: false,
+      error: "Explicit product name, HTTPS marketplace URL, and current price are required. These details remain user-supplied and unverified.",
+      code: "PRODUCT_DETAILS_REQUIRED",
+    });
+  }
+  let productUrl: URL;
+  try {
+    productUrl = new URL(String(sponsored_product_link));
+  } catch {
+    return res.status(400).json({ ok: false, error: "A valid HTTPS product URL is required.", code: "PRODUCT_URL_INVALID" });
+  }
+  const allowedHosts = mp === "lazada"
+    ? ["lazada.co.th", "www.lazada.co.th"]
+    : ["shopee.co.th", "www.shopee.co.th", "s.shopee.co.th"];
+  if (productUrl.protocol !== "https:" || !allowedHosts.includes(productUrl.hostname.toLowerCase())) {
+    return res.status(400).json({ ok: false, error: "Use an HTTPS product URL from the selected marketplace.", code: "PRODUCT_URL_INVALID" });
+  }
   const seriesTitle =
     String(title_hint || "").trim() ||
     `ซีรีส์แนวตั้ง 9:16: ความลับของ ${sponsored_product_name.slice(0, 32)} (${epTotal} ตอนจบ)`;
-
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
-  ];
-  const sampleSlots = [
-    "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
-    "18:30 น. (รอบเลิกงาน Prime Time)",
-    "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
-    "22:30 น. (รอบคนนอนดึกไถฟีด)",
-  ];
 
   const generatedEpisodes: VerticalSeriesEpisode[] = Array.from(
     { length: epTotal },
@@ -4596,14 +4555,11 @@ app.post("/api/series/generate", async (req, res) => {
           : `เหตุการณ์ไม่คาดฝันเกิดขึ้นในวินาทีสุดท้าย! กดติดตามรอดูต่อ EP.${epNum + 1}`,
         product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
         video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
-        video_url: sampleVideos[i % sampleVideos.length],
-        keyframe_url:
-          i % 2 === 0
-            ? "/src/assets/hero_gadget_collage.png"
-            : "/src/assets/serum_Bottle_studio.png",
-        status: "rendered",
-        scheduled_time_slot: sampleSlots[i % sampleSlots.length],
-        estimated_views: `${120 + epNum * 45}K - ${240 + epNum * 70}K Views`,
+        video_url: "",
+        keyframe_url: "",
+        status: "script_ready",
+        scheduled_time_slot: "Unscheduled",
+        estimated_views: "Not estimated",
         scenes: [
           {
             scene_number: 1,
@@ -4683,105 +4639,15 @@ app.post("/api/series/generate", async (req, res) => {
   });
 });
 
-app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
-  const { seriesId } = req.params;
-  const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
-  if (!targetSeries) {
-    return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
-  }
-
-  const createdProjects: VideoProject[] = [];
-  const createdPosts: ScheduledPost[] = [];
-
-  targetSeries.episodes.forEach((ep, idx) => {
-    const projId = `vp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const newProj: VideoProject = {
-      id: projId,
-      product_link: targetSeries.sponsored_product_link,
-      marketplace: targetSeries.marketplace,
-      product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
-      brand: targetSeries.title,
-      price: targetSeries.sponsored_price,
-      key_benefits: [
-        ep.opening_hook_3s,
-        ep.product_placement_cue,
-        ep.cliffhanger_ending,
-      ],
-      target_audience: targetSeries.target_audience,
-      tone: targetSeries.genre,
-      hook: ep.opening_hook_3s,
-      voiceover_text: ep.scenes.map((sc) => sc.dialogue_or_vo).join(" "),
-      video_prompt: ep.video_prompt_9_16,
-      script_scenes: ep.scenes.map((sc) => ({
-        scene_number: sc.scene_number,
-        duration_seconds: 15,
-        visual_description: `${sc.camera_angle_9_16} — ${sc.visual_action}`,
-        voiceover_line: sc.dialogue_or_vo,
-        on_screen_text: sc.on_screen_caption,
-      })),
-      caption_tiktok: `${ep.title} 🔥 ${ep.opening_hook_3s} พิกัด ${targetSeries.sponsored_product_name} (${targetSeries.sponsored_price}) ที่ตะกร้าหน้าคลิป! #ซีรีส์แนวตั้ง #ละครสั้น #ป้ายยา`,
-      caption_youtube: `${ep.title} #Shorts #VerticalSeries`,
-      caption_instagram: `${ep.title} ✨ พิกัดในลิงก์หน้าโปรไฟล์`,
-      caption_facebook: `${ep.title} — กดดูพิกัดสินค้าในคอมเมนต์แรกได้เลย`,
-      hashtags: ["#ซีรีส์แนวตั้ง", "#ละครสั้น916", "#TikTokป้ายยา", "#AffiliateTH"],
-      video_url: ep.video_url,
-      channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_post: false,
-      status: "ready",
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    videoProjects.unshift(newProj);
-    createdProjects.push(newProj);
-
-    const postId = `sp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
-    const newPost: ScheduledPost = {
-      id: postId,
-      project_id: projId,
-      product_name: newProj.product_name,
-      platform: "tiktok",
-      caption: newProj.caption_tiktok || ep.title,
-      video_url: ep.video_url,
-      scheduled_at: scheduledDate,
-      status: "queued",
-      published_url: undefined,
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    scheduledPosts.unshift(newPost);
-    createdPosts.push(newPost);
-    ep.status = "queued";
-  });
-
-  if (isAffiliatePersistenceConfigured()) {
-    await saveAffiliateCoreState({
-      videoProjects,
-      scheduledPosts,
-      users,
-      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    });
-  }
-
-  res.json({
-    ok: true,
-    exported_episodes: createdProjects.length,
-    created_projects: createdProjects,
-    created_posts: createdPosts,
+app.post("/api/series/:seriesId/export-to-pipeline", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Pipeline export is unavailable until a real media renderer returns a verified video asset.",
+    code: "MEDIA_RENDERING_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
   });
 });
-
-// ============================================================================
-// System Setup & Configuration Center Endpoints (/api/system/*)
-// ============================================================================
-
 interface SystemRuntimeConfig {
   default_marketplace: "shopee" | "lazada";
   default_aspect_ratio: "9:16" | "16:9" | "1:1";
@@ -4810,7 +4676,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "fallback_preview",
+        status: geminiConfigured ? "ready" : "not_configured",
         models: [
           "gemini-3-flash-preview",
           "gemini-3.1-flash-image-preview",
@@ -4819,7 +4685,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
         ],
         note: geminiConfigured
           ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+          : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ฟังก์ชันที่ต้องใช้ provider จะตอบ unavailable จนกว่าจะตั้งค่าฝั่งเซิร์ฟเวอร์",
       },
       firebase_cloud: {
         configured: false,
@@ -4890,21 +4756,21 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
@@ -4927,9 +4793,10 @@ app.post("/api/system/setup-config", (req, res) => {
 
   res.json({
     ok: true,
-    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
+    message: "บันทึกค่าตั้งต้นและรหัส Affiliate Tracking แล้ว; บัญชี Marketplace ยังไม่เชื่อมต่อจนกว่าจะผ่าน OAuth",
     runtime_config: systemRuntimeConfig,
     marketplace_accounts: marketplaceAccounts,
+    marketplace_auth_enabled: false,
   });
 });
 
@@ -4941,28 +4808,47 @@ async function startServer() {
   if (isAffiliatePersistenceConfigured()) {
     const persistedState = await loadAffiliateCoreState();
     if (persistedState) {
+      const legacyDemoVideoProjectIds = new Set(["vp_8849201a", "vp_7721904b", "vp_5510398c"]);
+      const legacyDemoUserIds = new Set(["usr_01", "usr_02", "usr_03"]);
+      const legacyDemoSeriesIds = new Set(["series_916_ceo_01"]);
       videoProjects = Array.isArray(persistedState.videoProjects)
-        ? (persistedState.videoProjects as VideoProject[])
+        ? (persistedState.videoProjects as VideoProject[]).filter((project) =>
+            !legacyDemoVideoProjectIds.has(project.id)
+          )
         : [];
       scheduledPosts = Array.isArray(persistedState.scheduledPosts)
-        ? (persistedState.scheduledPosts as ScheduledPost[]).map(normalizeUnverifiedScheduledPost)
+        ? (persistedState.scheduledPosts as ScheduledPost[])
+            .filter((post) => !legacyDemoUserIds.has(String(post.created_by_id || "")))
+            .map(normalizeUnverifiedScheduledPost)
         : [];
       users = Array.isArray(persistedState.users)
-        ? (persistedState.users as UserRecord[])
+        ? (persistedState.users as UserRecord[]).filter((user) =>
+            !legacyDemoUserIds.has(user.id)
+          )
+        : [];
+      verticalSeriesProjects = Array.isArray(persistedState.verticalSeriesProjects)
+        ? (persistedState.verticalSeriesProjects as VerticalSeriesRecord[]).filter((series) =>
+            !legacyDemoSeriesIds.has(series.id)
+          )
         : [];
       deletedVideoProjects.clear();
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
-        deletedVideoProjects.set(id, record as VideoProject);
+        if (!legacyDemoVideoProjectIds.has(id)) {
+          deletedVideoProjects.set(id, record as VideoProject);
+        }
       }
       deletedScheduledPosts.clear();
       for (const [id, record] of persistedState.deletedScheduledPosts || []) {
-        deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
+        if (!legacyDemoUserIds.has(String((record as ScheduledPost).created_by_id || ""))) {
+          deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
+        }
       }
     } else {
       // First database-backed boot starts clean; demo seed records are not real customer data.
       videoProjects = [];
       scheduledPosts = [];
       users = [];
+      verticalSeriesProjects = [];
       deletedVideoProjects.clear();
       deletedScheduledPosts.clear();
     }
@@ -4974,6 +4860,37 @@ async function startServer() {
   } else {
     console.warn("Supabase persistence is not configured; local development uses in-memory demo data.");
   }
+
+  // Only expose persistence APIs reviewed for this runtime. Placeholder
+  // marketplace, session, scheduler, social, secrets, and automation routes stay unregistered.
+  const activeV2PersistenceRoutes = new Set([
+    "GET /api/ai/jobs",
+    "GET /api/ai/jobs/:jobId",
+    "POST /api/ai/jobs",
+    "POST /api/ai/jobs/:jobId/retry",
+    "GET /api/media",
+    "POST /api/media",
+    "GET /api/audit",
+  ]);
+  registerV2DomainRoutes(
+    app,
+    {
+      getVideoProjects: () => videoProjects,
+      getScheduledPosts: () => scheduledPosts,
+      getUsers: () => users,
+      getMarketplaceAccounts: () => marketplaceAccounts,
+      getPulledAffiliateProducts: () => pulledAffiliateProducts,
+      getAutoPilotState: () => autoPilotState,
+      getIdeationScheduleState: () => ideationScheduleState,
+      executeContentIdeationBatch: (options) => executeContentIdeationBatch(options),
+    },
+    {
+      routeFilter: (method, paths) => {
+        const candidates = Array.isArray(paths) ? paths : [paths];
+        return candidates.every((path) => activeV2PersistenceRoutes.has(method + " " + path));
+      },
+    },
+  );
 
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

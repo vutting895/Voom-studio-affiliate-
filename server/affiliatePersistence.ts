@@ -2,6 +2,7 @@ export interface AffiliateCoreState {
   videoProjects: unknown[];
   scheduledPosts: unknown[];
   users: unknown[];
+  verticalSeriesProjects?: unknown[];
   deletedVideoProjects?: Array<[string, unknown]>;
   deletedScheduledPosts?: Array<[string, unknown]>;
 }
@@ -212,6 +213,9 @@ async function readSnapshotRows(options?: {
 }): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
   if (!config.endpoint || !config.serviceRoleKey) {
+    if (options?.throwOnRemoteFailure || process.env.NODE_ENV === "production") {
+      throw new Error("Durable Supabase core snapshot persistence is required.");
+    }
     return [];
   }
 
@@ -228,9 +232,12 @@ async function readSnapshotRows(options?: {
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
+        if (options?.throwOnRemoteFailure || process.env.NODE_ENV === "production") {
+          throw new Error("Supabase state read failed (HTTP " + response.status + ").");
+        }
         return [];
       }
-      if (options?.throwOnRemoteFailure) {
+      if (options?.throwOnRemoteFailure || process.env.NODE_ENV === "production") {
         throw new Error(
           "Supabase state read failed (HTTP " + response.status + ")"
         );
@@ -263,15 +270,21 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
       hasSnapshot: rows.length > 0,
     };
   } catch {
-    return { configured: true, reachable: false, hasSnapshot: false };
+    return {
+      configured: isAffiliatePersistenceConfigured(),
+      reachable: false,
+      hasSnapshot: false,
+    };
   }
 }
 
 export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+  const production = process.env.NODE_ENV === "production";
   try {
-    const rows = await readSnapshotRows();
+    const rows = await readSnapshotRows({ throwOnRemoteFailure: production });
     return rows[0]?.payload ?? null;
-  } catch {
+  } catch (error) {
+    if (production) throw error;
     return null;
   }
 }
@@ -390,6 +403,9 @@ export async function saveAffiliateCoreState(
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Durable Supabase core snapshot persistence is required.");
+      }
       return;
     }
 
@@ -410,6 +426,9 @@ export async function saveAffiliateCoreState(
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
+        if (process.env.NODE_ENV === "production") {
+          throw new Error("Supabase state write failed (HTTP " + response.status + ")");
+        }
         return;
       }
       throw new Error(

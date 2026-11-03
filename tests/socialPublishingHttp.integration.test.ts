@@ -130,13 +130,11 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
       method: "POST",
       body: JSON.stringify({ project_id: "http-integration-render-project" }),
     });
-    assert.equal(renderResponse.status, 200);
-    const renderResult = await renderResponse.json() as {
-      project: { auto_post?: boolean };
-      auto_published_posts: unknown[];
-    };
-    assert.equal(renderResult.project.auto_post, false);
-    assert.deepEqual(renderResult.auto_published_posts, []);
+    assert.equal(renderResponse.status, 503);
+    const renderResult = await renderResponse.json() as Record<string, any>;
+    assert.equal(renderResult.code, "VIDEO_RENDERING_UNAVAILABLE");
+    assert.equal(renderResult.execution_implemented, false);
+    assert.equal(renderResult.auto_publishing_enabled, false);
 
     const afterRenderPostsResponse = await request("/api/entities/ScheduledPost");
     const afterRenderPosts = await afterRenderPostsResponse.json() as unknown[];
