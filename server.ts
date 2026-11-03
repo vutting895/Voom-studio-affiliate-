@@ -4666,6 +4666,22 @@ app.post("/api/series/:seriesId/export-to-pipeline", (_req, res) => {
     auto_publishing_enabled: false,
   });
 });
+interface SystemRuntimeConfig {
+  default_marketplace: "shopee" | "lazada";
+  default_aspect_ratio: "9:16" | "16:9" | "1:1";
+  default_voice_tone: string;
+  auto_append_sub_id: boolean;
+  admin_email: string;
+}
+
+let systemRuntimeConfig: SystemRuntimeConfig = {
+  default_marketplace: "shopee",
+  default_aspect_ratio: "9:16",
+  default_voice_tone: "ป้ายยาสนุก กระชับ น่าเชื่อถือ (Viral Affiliate TH)",
+  auto_append_sub_id: true,
+  admin_email: process.env.ADMIN_EMAIL || "",
+};
+
 app.get("/api/system/setup-status", async (_req, res) => {
   const geminiKey = process.env.GEMINI_API_KEY;
   const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
