@@ -2,7 +2,7 @@ name: Affiliate CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, fix/durable-domain-persistence-20261104]
   push:
     branches: [main]
 
@@ -27,4 +27,3 @@ jobs:
         run: bun run build
       - name: Verify Docker image build
         run: docker build -t voom-studio-affiliate:ci .
-
