@@ -99,7 +99,8 @@ export const supabaseAuth = {
       } catch (error) {
         // Clear only when Supabase explicitly confirms the refresh session is invalid.
         // Network/5xx errors preserve the still-usable session for a later retry.
-        if (authEpoch === epochAtStart && isInvalidRefreshSession(error)) clear();
+        const current = read();
+        if (authEpoch === epochAtStart && current?.refresh_token === session.refresh_token && isInvalidRefreshSession(error)) clear();
         throw error;
       } finally {
         if (refreshInFlight === pending) refreshInFlight = null;
