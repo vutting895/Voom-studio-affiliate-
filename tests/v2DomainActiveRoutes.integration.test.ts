@@ -481,6 +481,38 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     assert.equal(exportUnavailable.status, 503);
     assert.equal((await exportUnavailable.json() as Record<string, any>).code, "MEDIA_RENDERING_UNAVAILABLE");
 
+    const renderUnavailable = await request(
+      "/api/functions/renderProjectVideo",
+      { method: "POST", body: JSON.stringify({ project_id: "vp_8849201a" }) },
+      "owner-test-token",
+    );
+    assert.equal(renderUnavailable.status, 503);
+    assert.equal((await renderUnavailable.json() as Record<string, any>).code, "VIDEO_RENDERING_UNAVAILABLE");
+
+    const previousRows = tables.get("affiliate_state_snapshots") || [];
+    const previousSnapshot = previousRows[0] || { state_key: "core_entities" };
+    const previousPayload = (previousSnapshot.payload || {}) as Record<string, unknown>;
+    tables.set("affiliate_state_snapshots", [{
+      ...previousSnapshot,
+      state_key: "core_entities",
+      payload: {
+        ...previousPayload,
+        videoProjects: [
+          { id: "vp_8849201a", product_name: "legacy demo", video_url: "https://sample.invalid/demo.mp4" },
+          { id: "vp_7721904b", product_name: "legacy demo", video_url: "https://sample.invalid/demo.mp4" },
+          { id: "vp_customer_keep", product_name: "Customer Project", video_url: "" },
+        ],
+        scheduledPosts: [{ id: "sp_legacy_demo", created_by_id: "usr_01", status: "queued" }],
+        users: [{ id: "usr_01" }, { id: ownerId }],
+        verticalSeriesProjects: [
+          { id: "series_916_ceo_01" },
+          scriptOnlySeries,
+        ],
+        deletedVideoProjects: [["vp_5510398c", { id: "vp_5510398c" }]],
+        deletedScheduledPosts: [["sp_deleted_demo", { id: "sp_deleted_demo", created_by_id: "usr_01" }]],
+      },
+    }]);
+
     await stopApp();
     await startApp("production");
     const restoredSeriesResponse = await request("/api/series", {}, "owner-test-token");
@@ -488,6 +520,17 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     const restoredSeriesPayload = await restoredSeriesResponse.json() as Record<string, any>;
     assert.ok(restoredSeriesPayload.series.some((series: Record<string, any>) => series.id === scriptOnlySeries.id),
       "script-only series must survive a production restart through core snapshot persistence");
+    assert.equal(restoredSeriesPayload.series.some((series: Record<string, any>) => series.id === "series_916_ceo_01"), false);
+
+    const restoredProjectsResponse = await request("/api/entities/VideoProject", {}, "owner-test-token");
+    assert.equal(restoredProjectsResponse.status, 200);
+    const restoredProjects = await restoredProjectsResponse.json() as Array<Record<string, any>>;
+    assert.deepEqual(restoredProjects.map((project) => project.id), ["vp_customer_keep"]);
+
+    const restoredUsersResponse = await request("/api/entities/User", {}, "owner-test-token");
+    assert.equal(restoredUsersResponse.status, 200);
+    const restoredUsers = await restoredUsersResponse.json() as Array<Record<string, any>>;
+    assert.deepEqual(restoredUsers.map((user) => user.id), [ownerId]);
   } finally {
     failReads = false;
     failWrites = false;
