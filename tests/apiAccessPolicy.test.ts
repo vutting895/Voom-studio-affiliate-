@@ -5,9 +5,9 @@ import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "../server/apiAcces
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 
-test("only explicitly designed health and OAuth callback endpoints bypass API bearer auth", () => {
+test("only the minimal persistence health endpoint bypasses API bearer auth", () => {
   assert.equal(isPublicApiRoute("GET", "/health/persistence"), true);
-  assert.equal(isPublicApiRoute("GET", "/mcp/fly/callback"), true);
+  assert.equal(isPublicApiRoute("GET", "/mcp/fly/callback"), false);
   assert.equal(isPublicApiRoute("POST", "/health/persistence"), false);
   assert.equal(isPublicApiRoute("GET", "/entities/VideoProject"), false);
   assert.equal(isPublicApiRoute("GET", "/functions/ideationScheduler"), false);
