@@ -411,7 +411,7 @@ app.use((req, res, next) => {
   const persistablePath =
     req.path.startsWith("/api/entities/") ||
     req.path.startsWith("/entities/") ||
-    req.path.startsWith("/api/series/") ||
+    req.path === "/api/series/generate" ||
     req.path === "/api/functions/analyzeProduct";
 
   if (!mutatingMethod || !persistablePath) return next();
