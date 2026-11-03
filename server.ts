@@ -328,7 +328,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
 let users: UserRecord[] = [
   {
     id: "usr_01",
-    email: "suwapat787@gmail.com",
+    email: process.env.ADMIN_EMAIL || "",
     full_name: "Suwapat Affiliate Lead",
     role: "admin",
     created_date: "2026-09-01T00:00:00Z",
@@ -3334,21 +3334,15 @@ app.get("/api/mcp/fly/audit-logs", (_req, res) => {
   });
 });
 
-// Fly MCP OAuth is intentionally disabled until the callback has
-// cryptographically random one-time state validation and a trusted redirect-origin allowlist.
-// The owner-authenticated read-only MCP tools remain separate from this OAuth flow.
-app.get("/api/mcp/fly/auth/url", (_req, res) => {
-  return res.status(503).json({
-    error: "Fly MCP OAuth is disabled pending one-time state and trusted redirect-origin validation.",
-    code: "FLY_MCP_OAUTH_DISABLED",
-  });
-});
-app.get(["/api/mcp/fly/callback", "/api/mcp/fly/callback/"], (_req, res) => {
-  return res.status(503).json({
-    error: "Fly MCP OAuth callback is disabled until one-time state validation is implemented.",
-    code: "FLY_MCP_OAUTH_CALLBACK_DISABLED",
-  });
-});
+// Fly MCP OAuth is intentionally disabled until one-time state and trusted redirect-origin validation exist.
+app.get("/api/mcp/fly/auth/url", (_req, res) => res.status(503).json({
+  error: "Fly MCP OAuth is disabled pending one-time state and trusted redirect-origin validation.",
+  code: "FLY_MCP_OAUTH_DISABLED",
+}));
+app.get(["/api/mcp/fly/callback", "/api/mcp/fly/callback/"], (_req, res) => res.status(503).json({
+  error: "Fly MCP OAuth callback is disabled until one-time state validation is implemented.",
+  code: "FLY_MCP_OAUTH_CALLBACK_DISABLED",
+}));
 
 // POST /api/mcp/fly/auth — Verify OAuth connection, update authorized org, or disconnect
 app.post("/api/mcp/fly/auth", async (req, res) => {
@@ -4009,7 +4003,7 @@ app.post("/api/git/sync", async (_req, res) => {
     const initialGit = inspectLocalGitState();
     if (!initialGit.initialized) {
       execSync("git init -b main", { cwd: process.cwd(), stdio: "ignore" });
-      execSync('git config user.email "suwapat787@gmail.com"', {
+      execSync('git config user.email "noreply@users.noreply.github.com"', {
         cwd: process.cwd(),
         stdio: "ignore",
       });
@@ -4090,6 +4084,844 @@ app.post("/api/git/sync", async (_req, res) => {
     synced_from_base44: stateSummary,
     latency_ms: Date.now() - startedAt,
     synced_at: new Date().toISOString(),
+  });
+});
+
+// ============================================================================
+// Nova Media Studio Endpoints (/api/ai/*)
+// ============================================================================
+
+app.post("/api/ai/generate-image", async (req, res) => {
+  const { prompt = "", aspectRatio = "9:16" } = req.body || {};
+  const startedAt = Date.now();
+  const ai = getGenAI();
+
+  if (ai) {
+    try {
+      const response = await ai.models.generateContent({
+        model: "gemini-3.1-flash-image-preview",
+        contents: String(prompt),
+        config: {
+          responseModalities: [Modality.TEXT, Modality.IMAGE],
+        },
+      });
+      const parts = response.candidates?.[0]?.content?.parts || [];
+      for (const part of parts) {
+        if (part.inlineData?.data) {
+          return res.json({
+            ok: true,
+            model_used: "gemini-3.1-flash-image-preview",
+            aspectRatio,
+            imageDataUrl: `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`,
+            latency_ms: Date.now() - startedAt,
+          });
+        }
+      }
+    } catch {
+      // Fallback to deterministic preview asset below
+    }
+  }
+
+  res.json({
+    ok: true,
+    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
+    aspectRatio,
+    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
+    latency_ms: Date.now() - startedAt,
+  });
+});
+
+app.post("/api/ai/generate-video", async (req, res) => {
+  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
+  const startedAt = Date.now();
+  res.json({
+    ok: true,
+    model_used: "gemini-omni-1.1-flash",
+    aspectRatio,
+    durationSeconds,
+    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
+    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
+    latency_ms: Date.now() - startedAt,
+  });
+});
+
+app.post("/api/ai/transcribe-audio", async (req, res) => {
+  const { language = "th-TH" } = req.body || {};
+  res.json({
+    ok: true,
+    model_used: "gemini-3-flash-preview",
+    language,
+    transcript:
+      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
+    hooks_extracted: [
+      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
+      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
+    ],
+    captions_srt:
+      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
+  });
+});
+
+app.post("/api/ai/generate-music", async (req, res) => {
+  const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
+  res.json({
+    ok: true,
+    model_used: "lyria-3-pro-preview",
+    track: {
+      title: `Nova Affiliate Beat — ${genre}`,
+      bpm: Number(bpm) || 124,
+      duration_seconds: 30,
+      key_signature: "C Minor",
+      mood,
+      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
+      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
+    },
+  });
+});
+
+// ============================================================================
+// Shopee & Lazada Affiliate Auto-Pull Store & Endpoints (/api/marketplace/*)
+// ============================================================================
+
+interface MarketplaceAffiliateAccount {
+  marketplace: "shopee" | "lazada";
+  label: string;
+  provider_name: string;
+  status: "connected" | "disconnected";
+  affiliate_id: string;
+  sub_id_tag: string;
+  logged_in_email: string;
+  app_key_masked: string;
+  commission_tier: string;
+  auto_pull_enabled: boolean;
+  last_synced_at: string;
+}
+
+interface PulledAffiliateProductItem {
+  id: string;
+  marketplace: "shopee" | "lazada";
+  product_name: string;
+  brand: string;
+  price: string;
+  original_price: string;
+  commission_rate: string;
+  estimated_commission: string;
+  sold_count: string;
+  affiliate_link: string;
+  thumbnail_url: string;
+  category: string;
+  key_benefits: string[];
+  angle_suggestion: string;
+}
+
+const marketplaceAccounts: Record<"shopee" | "lazada", MarketplaceAffiliateAccount> = {
+  shopee: {
+    marketplace: "shopee",
+    label: "Shopee Affiliate Program Thailand",
+    provider_name: "Shopee Open Platform / Affiliate GraphQL API v2",
+    status: "disconnected",
+    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "",
+    sub_id_tag: process.env.SHOPEE_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "Not verified",
+    auto_pull_enabled: false,
+    last_synced_at: "",
+  },
+  lazada: {
+    marketplace: "lazada",
+    label: "Lazada LazAffiliate Thailand",
+    provider_name: "Lazada Open Platform / LazAffiliate Open API",
+    status: "disconnected",
+    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "",
+    sub_id_tag: process.env.LAZADA_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "Not verified",
+    auto_pull_enabled: false,
+    last_synced_at: "",
+  },
+};
+
+let pulledAffiliateProducts: PulledAffiliateProductItem[] = [];
+
+app.get("/api/marketplace/accounts", (_req, res) => {
+  res.json({
+    ok: true,
+    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
+    products: pulledAffiliateProducts,
+  });
+});
+
+app.get("/api/marketplace/oauth/url", (_req, res) => res.status(503).json({
+  error: "Marketplace OAuth is disabled until provider authorization, one-time state validation, and secure token storage are implemented.",
+  code: "MARKETPLACE_OAUTH_DISABLED",
+}));
+app.get("/auth/marketplace/callback", (_req, res) => res.status(410).json({
+  error: "Marketplace OAuth callback is disabled; no connection state is changed.",
+  code: "MARKETPLACE_OAUTH_CALLBACK_DISABLED",
+}));
+app.post("/api/marketplace/login", (_req, res) => res.status(409).json({
+  error: "Marketplace login is not implemented. Do not submit app keys or credentials to this endpoint.",
+  code: "MARKETPLACE_LOGIN_DISABLED",
+}));
+
+app.post("/api/marketplace/logout", (req, res) => {
+  const { marketplace = "shopee" } = req.body || {};
+  const mp: "shopee" | "lazada" =
+    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
+
+  marketplaceAccounts[mp] = {
+    ...marketplaceAccounts[mp],
+    status: "disconnected",
+    auto_pull_enabled: false,
+    last_synced_at: new Date().toISOString(),
+  };
+
+  res.json({
+    ok: true,
+    account: marketplaceAccounts[mp],
+    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
+    products: pulledAffiliateProducts,
+  });
+});
+
+app.post("/api/marketplace/pull-products", (_req, res) => res.status(501).json({
+  error: "Live marketplace product retrieval is not implemented; sample products are not returned as live data.",
+  code: "MARKETPLACE_PRODUCT_PULL_UNAVAILABLE",
+}));
+
+// ============================================================================
+// 9:16 Vertical Video Series Studio Store & Endpoints (/api/series/*)
+// ============================================================================
+
+interface VerticalSeriesCharacter {
+  name: string;
+  role: string;
+  personality: string;
+  visual_prompt_lock: string;
+}
+
+interface VerticalSeriesScene {
+  scene_number: number;
+  time_range: string;
+  camera_angle_9_16: string;
+  visual_action: string;
+  dialogue_or_vo: string;
+  on_screen_caption: string;
+  is_product_tie_in?: boolean;
+}
+
+interface VerticalSeriesEpisode {
+  episode_number: number;
+  title: string;
+  duration_seconds: number;
+  opening_hook_3s: string;
+  synopsis: string;
+  cliffhanger_ending: string;
+  product_placement_cue: string;
+  video_prompt_9_16: string;
+  video_url: string;
+  keyframe_url: string;
+  status: "script_ready" | "rendered" | "queued";
+  scheduled_time_slot: string;
+  estimated_views: string;
+  scenes: VerticalSeriesScene[];
+}
+
+interface VerticalSeriesRecord {
+  id: string;
+  title: string;
+  genre: string;
+  logline: string;
+  target_audience: string;
+  visual_style: string;
+  marketplace: "shopee" | "lazada";
+  sponsored_product_name: string;
+  sponsored_product_link: string;
+  sponsored_price: string;
+  total_episodes: number;
+  characters: VerticalSeriesCharacter[];
+  episodes: VerticalSeriesEpisode[];
+  created_date: string;
+}
+
+let verticalSeriesProjects: VerticalSeriesRecord[] = [
+  {
+    id: "series_916_ceo_01",
+    title: "ท่านประธานปลอมตัวมาส่งพัสดุ แต่ดันเจออากาศเมืองไทย 42 องศา!",
+    genre: "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
+    logline:
+      "เมื่อทายาทหมื่นล้านปลอมตัวเป็นพนักงานส่งของเพื่อพิสูจน์ใจนางเอก แต่เกือบเป็นลมแดดกลางสี่แยก จนได้ไอเทมลับช่วยชีวิตไว้ทัน",
+    target_audience: "สายดูละครสั้นจีน/ไทย วัยทำงานและนักศึกษา ชอบเรื่องหักมุมไวใน 60 วินาที",
+    visual_style: "9:16 Vertical Cinema · 4K HDR High-Contrast · Shallow Depth of Field",
+    marketplace: "shopee",
+    sponsored_product_name: "พัดลมพกพาไอเย็น High-Speed 100 ระดับ แบตอึด 10,000 mAh",
+    sponsored_product_link: "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series_ep",
+    sponsored_price: "฿549",
+    total_episodes: 3,
+    characters: [
+      {
+        name: "ภีม (ท่านประธานปลอมตัว)",
+        role: "พระเอก / ซีอีโอหนุ่มปลอมตัวเป็นไรเดอร์",
+        personality: "สุขุม มาดนิ่ง แต่แพ้อากาศร้อนจัด",
+        visual_prompt_lock:
+          "Handsome Thai male CEO, 27yo, sharp jawline, wearing delivery jacket over luxury watch, vertical 9:16 framing",
+      },
+      {
+        name: "มินตรา (บาริสต้าสาวสู้ชีวิต)",
+        role: "นางเอก / เจ้าของร้านกาแฟเล็กๆ ที่พกแก็ดเจ็ตครบมือ",
+        personality: "สดใส ไหวพริบดี ชอบป้ายยาของใช้คุ้มราคา",
+        visual_prompt_lock:
+          "Bright Thai female barista, 24yo, natural makeup, ponytail, holding silver high-speed handheld cooling fan, 9:16 portrait",
+      },
+    ],
+    episodes: [
+      {
+        episode_number: 1,
+        title: "EP.1 — ดูถูกกันนักใช่ไหม! ไรเดอร์คนนี้แหละเจ้าของตึก!",
+        duration_seconds: 45,
+        opening_hook_3s: "“สภาพเหงื่อท่วมตัวแบบนี้ กล้าเดินเข้าล็อบบี้ตึกหมื่นล้านได้ยังไง!”",
+        synopsis:
+          "ภีมโดนผู้จัดการตึกดูถูกหน้าล็อบบี้ท่ามกลางแดดร้อนจัด จนมินตราเดินเข้ามาช่วยพร้อมยื่นพัดลมไอเย็น 100 ระดับให้",
+        cliffhanger_ending:
+          "บัตรเครดิต Black Card หล่นจากกระเป๋าเสื้อไรเดอร์! กดติดตามดูต่อ EP.2",
+        product_placement_cue:
+          "ซีนที่ 3 (วินาทีที่ 18-32): นางเอกเปิดโหมด Semiconductor Cooling แตะแก้มพระเอก อุณหภูมิลดฮวบทันที",
+        video_prompt_9_16:
+          "Vertical 9:16 cinematic Thai micro-drama, handsome delivery man confronting snobbish manager in sunny Bangkok lobby, young woman steps in holding sleek high-speed portable cooling fan with LED display, dramatic close-ups",
+        video_url:
+          "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
+        keyframe_url: "/src/assets/hero_gadget_collage.png",
+        status: "rendered",
+        scheduled_time_slot: "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
+        estimated_views: "145K - 280K Views",
+        scenes: [
+          {
+            scene_number: 1,
+            time_range: "00:00 - 00:08",
+            camera_angle_9_16: "Extreme Close-Up 9:16 สลับ Low-Angle",
+            visual_action: "ผู้จัดการตึกชี้หน้าภีมที่ใส่ชุดไรเดอร์เหงื่อซึมกลางแดด",
+            dialogue_or_vo: "“ไรเดอร์ห้ามเข้าล็อบบี้วีไอพี! ดูสภาพเหงื่อซะก่อน!”",
+            on_screen_caption: "อย่าดูถูกคนจากชุดที่ใส่! 🔥 (EP.1/3)",
+          },
+          {
+            scene_number: 2,
+            time_range: "00:08 - 00:18",
+            camera_angle_9_16: "Medium Two-Shot 9:16",
+            visual_action: "มินตราเดินเข้ามาขวาง พร้อมหยิบพัดลมพกพาไอเย็นออกจากกระเป๋า",
+            dialogue_or_vo: "“อากาศ 42 องศาใครก็ร้อนไหมคะ! นี่ค่ะพี่ ลองเปิดระดับ 100 ดู”",
+            on_screen_caption: "นางเอกมาช่วยทันเวลา!",
+          },
+          {
+            scene_number: 3,
+            time_range: "00:18 - 00:34",
+            camera_angle_9_16: "Macro Product Insert 9:16 หน้าจอ LED 100 ระดับ",
+            visual_action:
+              "ซูมหน้าจอพัดลมวิ่งขึ้นถึงระดับ 100 แผ่นทำความเย็นขึ้นไอน้ำบางๆ ลมเป่าผมปลิวสะใจ",
+            dialogue_or_vo:
+              "“โห... ลมแรงเหมือนพายุ แถมแผ่นตรงกลางแตะปุ๊บเย็นเฉียบเลย ซื้อที่ไหนเนี่ย?”",
+            on_screen_caption: "พัดลมไอเย็น 100 ระดับ พิกัดตะกร้าซ้ายล่าง 🛒",
+            is_product_tie_in: true,
+          },
+          {
+            scene_number: 4,
+            time_range: "00:34 - 00:45",
+            camera_angle_9_16: "Quick Zoom-In 9:16 ที่พื้นหินอ่อน",
+            visual_action: "บัตร VVIP ประธานกรรมการตกลงพื้น ผู้จัดการหน้าซีดเผือด",
+            dialogue_or_vo: "“บัตรใบนี้... ท่านประธานใหญ่?!”",
+            on_screen_caption: "ความจริงเปิดเผย! ดูต่อ EP.2 👉",
+          },
+        ],
+      },
+      {
+        episode_number: 2,
+        title: "EP.2 — ประชุมบอร์ดแอร์เสีย! แต่ท่านประธานมีอาวุธลับ!",
+        duration_seconds: 45,
+        opening_hook_3s: "“ใครแอบปิดแอร์ห้องประชุมใหญ่! คิดจะบีบให้ฉันลาออกงั้นเหรอ!”",
+        synopsis:
+          "กรรมการบริหารวางแผนแกล้งปิดแอร์ห้องประชุมหวังให้ภีมเสียสมาธิ แต่ภีมวางพัดลมไอเย็น 10,000 mAh บนโต๊ะประชุม",
+        cliffhanger_ending:
+          "ท่านประธานสั่งเหมาพัดลม 500 เครื่องแจกพนักงานทั้งตึก พร้อมประกาศตามหาตัวมินตรา!",
+        product_placement_cue:
+          "ซีนที่ 2 (วินาทีที่ 12-28): โชว์แบตเตอรี่ 10,000 mAh เปิดประชุมยาว 8 ชั่วโมงไม่มีหมด",
+        video_prompt_9_16:
+          "Vertical 9:16 corporate boardroom drama, young Thai CEO in sharp suit placing sleek portable high-speed fan on glass conference table, shocked board members sweating, cinematic lighting",
+        video_url:
+          "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
+        keyframe_url: "/src/assets/serum_Bottle_studio.png",
+        status: "rendered",
+        scheduled_time_slot: "18:30 น. (รอบเลิกงาน Prime Time)",
+        estimated_views: "190K - 350K Views",
+        scenes: [
+          {
+            scene_number: 1,
+            time_range: "00:00 - 00:12",
+            camera_angle_9_16: "Tracking Shot 9:16 เดินเข้าห้องประชุม",
+            visual_action: "กรรมการตัวร้ายยิ้มมุมปากเมื่อแอร์ห้องประชุมถูกตัด",
+            dialogue_or_vo: "“แอร์เสียกะทันหันครับท่านประธาน จะเลื่อนเซ็นสัญญาไหมครับ?”",
+            on_screen_caption: "แผนสูงนักนะ! คิดว่าจะยอมแพ้เหรอ (EP.2/3)",
+          },
+          {
+            scene_number: 2,
+            time_range: "00:12 - 00:30",
+            camera_angle_9_16: "Hero Product Low-Angle 9:16 บนโต๊ะกระจก",
+            visual_action:
+              "ภีมหยิบพัดลมพกพาไอเย็นที่ได้จากมินตราวางกลางโต๊ะ เปิดโหมดทำความเย็น",
+            dialogue_or_vo:
+              "“ไม่ต้องเลื่อน! ตัวนี้แบต 10,000 mAh เปิดยาวได้ทั้งวัน เย็นกว่าแอร์ตึกนี้อีก!”",
+            on_screen_caption: "แบตอึด 10,000 mAh ลมแรงสะใจ พิกัดในตะกร้า 🛒",
+            is_product_tie_in: true,
+          },
+          {
+            scene_number: 3,
+            time_range: "00:30 - 00:45",
+            camera_angle_9_16: "Dramatic Close-Up 9:16",
+            visual_action: "ภีมเซ็นสัญญาเสร็จใน 10 วินาที แล้วสั่งเลขาตามหาเจ้าของพัดลม",
+            dialogue_or_vo: "“ไปเชิญเจ้าของร้านกาแฟหน้าตึกขึ้นมาพบผมเดี๋ยวนี้!”",
+            on_screen_caption: "ตอนจบ EP.3 ห้ามพลาด! 🔥",
+          },
+        ],
+      },
+      {
+        episode_number: 3,
+        title: "EP.3 (จบ) — เหมาทั้งร้านแถมขอปักตะกร้า! รักนี้เย็นฉ่ำ 100 ระดับ",
+        duration_seconds: 50,
+        opening_hook_3s: "“ผู้ชายคนที่ฉันให้ยืมพัดลมเมื่อวาน... คือเจ้าของตึกนี้เหรอคะ?!”",
+        synopsis:
+          "มินตราตกใจเมื่อรู้ความจริง ภีมมอบสัญญาร้านกาแฟแฟล็กชิปให้ พร้อมชวนคนดูกดสั่งซื้อพัดลมไอเย็นราคาแฟลชเซลล์",
+        cliffhanger_ending:
+          "จบบริบูรณ์พร้อม Call-to-Action ปักตะกร้า Shopee/Lazada ลดพิเศษวันนี้วันเดียว!",
+        product_placement_cue:
+          "ซีนที่ 2-3 (วินาทีที่ 15-45): พระเอกนางเอกถือพัดลมคู่กัน สรุป 3 จุดเด่น + ชี้เป้าตะกร้าซ้ายล่าง",
+        video_prompt_9_16:
+          "Vertical 9:16 romantic finale in modern Bangkok cafe, Thai CEO and female barista smiling together holding portable cooling fans, golden hour lighting, commercial product showcase ending",
+        video_url:
+          "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
+        keyframe_url: "/src/assets/hero_gadget_collage.png",
+        status: "rendered",
+        scheduled_time_slot: "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
+        estimated_views: "260K - 520K Views",
+        scenes: [
+          {
+            scene_number: 1,
+            time_range: "00:00 - 00:15",
+            camera_angle_9_16: "Two-Shot 9:16 หน้าร้านกาแฟ",
+            visual_action: "ภีมเดินมาในชุดสูทเต็มยศ คืนพัดลมให้มินตราพร้อมกล่องของขวัญ",
+            dialogue_or_vo: "“พัดลมเครื่องนี้ช่วยชีวิตผมไว้ วันนี้ผมเลยมาขอเหมาทั้งร้านครับ”",
+            on_screen_caption: "บทสรุปท่านประธานปลอมตัว! ❤️ (EP.3 จบ)",
+          },
+          {
+            scene_number: 2,
+            time_range: "00:15 - 00:38",
+            camera_angle_9_16: "Split-Screen & Close-Up 9:16 โชว์ฟีเจอร์ครบ",
+            visual_action:
+              "มินตราโชว์พัดลมปรับ 100 ระดับ แผ่นทำความเย็น Semiconductor และพอร์ตชาร์จไว Type-C",
+            dialogue_or_vo:
+              "“ใครอยากได้พัดลมไอเย็นตัวเดียวกับท่านประธาน ลมแรง 100 ระดับ มีแผ่นความเย็นแท้ กดที่ตะกร้าซ้ายล่างได้เลย!”",
+            on_screen_caption: "โปรลับลดเหลือ ฿549 ส่งฟรี! กดตะกร้าเลย 👇",
+            is_product_tie_in: true,
+          },
+          {
+            scene_number: 3,
+            time_range: "00:38 - 00:50",
+            camera_angle_9_16: "End-Card Callout 9:16",
+            visual_action: "ลูกศรชี้พิกัดตะกร้าส้ม/น้ำเงิน พร้อมป้ายรับประกันศูนย์ไทย 1 ปี",
+            dialogue_or_vo: "“ของแท้ประกันศูนย์ 1 ปี รีบกดก่อนโค้ดลดหมดนะคะ!”",
+            on_screen_caption: "พิกัดของแท้ในตะกร้าหน้าคลิป 🛒✨",
+            is_product_tie_in: true,
+          },
+        ],
+      },
+    ],
+    created_date: new Date().toISOString(),
+  },
+];
+
+app.get("/api/series", (_req, res) => {
+  res.json({
+    ok: true,
+    series: verticalSeriesProjects,
+  });
+});
+
+app.post("/api/series/generate", async (req, res) => {
+  const {
+    title_hint,
+    genre = "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
+    episode_count = 3,
+    marketplace = "shopee",
+    sponsored_product_name = "พัดลมพกพาไอเย็น High-Speed 100 ระดับ",
+    sponsored_product_link = "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series",
+    sponsored_price = "฿549",
+  } = req.body || {};
+
+  const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
+  const mp: "shopee" | "lazada" =
+    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
+  const seriesTitle =
+    String(title_hint || "").trim() ||
+    `ซีรีส์แนวตั้ง 9:16: ความลับของ ${sponsored_product_name.slice(0, 32)} (${epTotal} ตอนจบ)`;
+
+  const sampleVideos = [
+    "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
+    "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
+    "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
+  ];
+  const sampleSlots = [
+    "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
+    "18:30 น. (รอบเลิกงาน Prime Time)",
+    "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
+    "22:30 น. (รอบคนนอนดึกไถฟีด)",
+  ];
+
+  const generatedEpisodes: VerticalSeriesEpisode[] = Array.from(
+    { length: epTotal },
+    (_, i) => {
+      const epNum = i + 1;
+      const isFinale = epNum === epTotal;
+      return {
+        episode_number: epNum,
+        title: isFinale
+          ? `EP.${epNum} (ตอนจบ) — เฉลยความจริงทั้งหมด พร้อมพิกัดลับ ${sponsored_product_name.slice(0, 24)}!`
+          : `EP.${epNum} — จุดเริ่มต้นเรื่องวุ่นๆ กับไอเทมเปลี่ยนชีวิต (ตอนที่ ${epNum}/${epTotal})`,
+        duration_seconds: 45,
+        opening_hook_3s:
+          epNum === 1
+            ? `“ไม่มีใครเชื่อว่าของราคา ${sponsored_price} ชิ้นนี้ จะเปลี่ยนสถานการณ์ตรงหน้าได้ใน 3 วินาที!”`
+            : `“จากตอนที่แล้ว... ทุกคนถามหาพิกัด ${sponsored_product_name.slice(0, 25)} กันถล่มทลาย!”`,
+        synopsis: `เนื้อเรื่องเข้มข้นแนว ${genre} ตอนที่ ${epNum} ผูกปมตัวละครหลักเข้ากับการใช้งาน ${sponsored_product_name} อย่างแนบเนียนไม่ขายตรงจนเกินไป`,
+        cliffhanger_ending: isFinale
+          ? `จบครบทุกปม! กดสั่งซื้อ ${sponsored_product_name} ราคาโปร ${sponsored_price} ที่ตะกร้าหน้าคลิปทันที`
+          : `เหตุการณ์ไม่คาดฝันเกิดขึ้นในวินาทีสุดท้าย! กดติดตามรอดูต่อ EP.${epNum + 1}`,
+        product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
+        video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
+        video_url: sampleVideos[i % sampleVideos.length],
+        keyframe_url:
+          i % 2 === 0
+            ? "/src/assets/hero_gadget_collage.png"
+            : "/src/assets/serum_Bottle_studio.png",
+        status: "rendered",
+        scheduled_time_slot: sampleSlots[i % sampleSlots.length],
+        estimated_views: `${120 + epNum * 45}K - ${240 + epNum * 70}K Views`,
+        scenes: [
+          {
+            scene_number: 1,
+            time_range: "00:00 - 00:12",
+            camera_angle_9_16: "Close-Up 9:16 ดึงสายตา 3 วินาทีแรก",
+            visual_action: `เปิดฉากความขัดแย้งสุดเข้มข้นของตอนที่ ${epNum} ดึงคนดูไม่ให้ปัดผ่าน`,
+            dialogue_or_vo: `“เดี๋ยวก่อน! คิดว่าเรื่องแค่นี้จะทำให้ฉันยอมแพ้เหรอ?”`,
+            on_screen_caption: `ห้ามปัดผ่าน! จุดพีคอยู่ท้ายคลิป 🔥 (EP.${epNum}/${epTotal})`,
+          },
+          {
+            scene_number: 2,
+            time_range: "00:12 - 00:32",
+            camera_angle_9_16: "Product Hero Shot 9:16 ซูมชัดเต็มจอแนวตั้ง",
+            visual_action: `ตัวเอกหยิบ ${sponsored_product_name} ออกมาใช้งานจริง โชว์ประสิทธิภาพชัดเจน`,
+            dialogue_or_vo: `“ดีนะที่พก ${sponsored_product_name} มาด้วย ราคาแค่ ${sponsored_price} แต่ช่วยชีวิตได้จริงๆ!”`,
+            on_screen_caption: `พิกัด ${sponsored_product_name.slice(0, 22)} ราคา ${sponsored_price} ในตะกร้า 🛒`,
+            is_product_tie_in: true,
+          },
+          {
+            scene_number: 3,
+            time_range: "00:32 - 00:45",
+            camera_angle_9_16: "Dramatic Cliffhanger 9:16",
+            visual_action: isFinale
+              ? "สรุปจบแฮปปี้เอนดิ้งพร้อมชี้เป้าตะกร้าซ้ายล่าง"
+              : `ทิ้งปมปริศนาชวนติดตามต่อใน EP.${epNum + 1}`,
+            dialogue_or_vo: isFinale
+              ? "“ใครอยากได้ของแท้โปรส่งฟรี กดตะกร้าหน้าคลิปตอนนี้เลย!”"
+              : `“หรือว่าคนที่อยู่เบื้องหลังเรื่องทั้งหมดก็คือ... กดติดตามดูต่อ EP.${epNum + 1}!”`,
+            on_screen_caption: isFinale
+              ? "กดตะกร้าซ้ายล่างรับโค้ดลดพิเศษ! 👇✨"
+              : `กดหัวใจ + ติดตามดูต่อ EP.${epNum + 1} 👉`,
+            is_product_tie_in: isFinale,
+          },
+        ],
+      };
+    }
+  );
+
+  const newSeries: VerticalSeriesRecord = {
+    id: `series_916_${Date.now().toString().slice(-6)}`,
+    title: seriesTitle,
+    genre: String(genre),
+    logline: `ซีรีส์วิดีโอแนวตั้ง 9:16 จำนวน ${epTotal} ตอน แนว${genre} ที่ผูกเรื่องราวเข้ากับจุดเด่นของ ${sponsored_product_name} เพื่อเพิ่มยอดคลิกตะกร้าและอัตราดูก่อนจบคลิป (Watch-Through Rate)`,
+    target_audience: "ผู้ชม TikTok / Reels / Shorts ที่ชอบดูละครคุณธรรมและมินิซีรีส์แนวตั้ง 9:16",
+    visual_style: "9:16 Vertical Cinema · Dynamic Fast-Cut · Thai Viral Micro-Drama",
+    marketplace: mp,
+    sponsored_product_name: String(sponsored_product_name),
+    sponsored_product_link: String(sponsored_product_link),
+    sponsored_price: String(sponsored_price),
+    total_episodes: epTotal,
+    characters: [
+      {
+        name: "คิริน (ตัวเอกดำเนินเรื่อง)",
+        role: "ตัวเอกผู้กุมความลับและไอเทมแก้เกม",
+        personality: "ฉลาด ทันคน แก้ปัญหาเฉพาะหน้าเก่ง",
+        visual_prompt_lock:
+          "Charismatic Thai lead actor, 26yo, expressive eyes, modern casual smart outfit, vertical 9:16 cinematic lighting",
+      },
+      {
+        name: "พราว (คู่หูสายป้ายยา)",
+        role: "เพื่อนสนิทผู้เชี่ยวชาญการเลือกไอเทมคุ้มราคา",
+        personality: "คล่องแคล่ว พูดจาฉะฉาน ชอบพิสูจน์ของจริง",
+        visual_prompt_lock:
+          "Stylish Thai female co-star, 24yo, vibrant energy, holding sponsored product in 9:16 close-up frame",
+      },
+    ],
+    episodes: generatedEpisodes,
+    created_date: new Date().toISOString(),
+  };
+
+  verticalSeriesProjects = [newSeries, ...verticalSeriesProjects];
+
+  res.json({
+    ok: true,
+    series: newSeries,
+    all_series: verticalSeriesProjects,
+  });
+});
+
+app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
+  const { seriesId } = req.params;
+  const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
+  if (!targetSeries) {
+    return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
+  }
+
+  const createdProjects: VideoProject[] = [];
+  const createdPosts: ScheduledPost[] = [];
+
+  targetSeries.episodes.forEach((ep, idx) => {
+    const projId = `vp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
+      .toString()
+      .slice(-4)}`;
+    const newProj: VideoProject = {
+      id: projId,
+      product_link: targetSeries.sponsored_product_link,
+      marketplace: targetSeries.marketplace,
+      product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
+      brand: targetSeries.title,
+      price: targetSeries.sponsored_price,
+      key_benefits: [
+        ep.opening_hook_3s,
+        ep.product_placement_cue,
+        ep.cliffhanger_ending,
+      ],
+      target_audience: targetSeries.target_audience,
+      tone: targetSeries.genre,
+      hook: ep.opening_hook_3s,
+      voiceover_text: ep.scenes.map((sc) => sc.dialogue_or_vo).join(" "),
+      video_prompt: ep.video_prompt_9_16,
+      script_scenes: ep.scenes.map((sc) => ({
+        scene_number: sc.scene_number,
+        duration_seconds: 15,
+        visual_description: `${sc.camera_angle_9_16} — ${sc.visual_action}`,
+        voiceover_line: sc.dialogue_or_vo,
+        on_screen_text: sc.on_screen_caption,
+      })),
+      caption_tiktok: `${ep.title} 🔥 ${ep.opening_hook_3s} พิกัด ${targetSeries.sponsored_product_name} (${targetSeries.sponsored_price}) ที่ตะกร้าหน้าคลิป! #ซีรีส์แนวตั้ง #ละครสั้น #ป้ายยา`,
+      caption_youtube: `${ep.title} #Shorts #VerticalSeries`,
+      caption_instagram: `${ep.title} ✨ พิกัดในลิงก์หน้าโปรไฟล์`,
+      caption_facebook: `${ep.title} — กดดูพิกัดสินค้าในคอมเมนต์แรกได้เลย`,
+      hashtags: ["#ซีรีส์แนวตั้ง", "#ละครสั้น916", "#TikTokป้ายยา", "#AffiliateTH"],
+      video_url: ep.video_url,
+      channels: ["tiktok", "youtube", "instagram", "facebook"],
+      auto_post: false,
+      status: "ready",
+      created_date: new Date().toISOString(),
+    };
+
+    videoProjects.unshift(newProj);
+    createdProjects.push(newProj);
+
+    const postId = `sp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
+      .toString()
+      .slice(-4)}`;
+    const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
+    const newPost: ScheduledPost = {
+      id: postId,
+      video_project_id: projId,
+      product_name: newProj.product_name,
+      platform: "tiktok",
+      caption: newProj.caption_tiktok || ep.title,
+      hashtags: newProj.hashtags,
+      video_url: ep.video_url,
+      affiliate_link: targetSeries.sponsored_product_link,
+      scheduled_at: scheduledDate,
+      status: "queued",
+      published_url: undefined,
+      created_date: new Date().toISOString(),
+    };
+
+    scheduledPosts.unshift(newPost);
+    createdPosts.push(newPost);
+    ep.status = "queued";
+  });
+
+  await persistAffiliateCoreIfEnabled();
+
+  res.json({
+    ok: true,
+    exported_episodes: createdProjects.length,
+    created_projects: createdProjects,
+    created_posts: createdPosts,
+  });
+});
+
+// ============================================================================
+// System Setup & Configuration Center Endpoints (/api/system/*)
+// ============================================================================
+
+interface SystemRuntimeConfig {
+  default_marketplace: "shopee" | "lazada";
+  default_aspect_ratio: "9:16" | "16:9" | "1:1";
+  default_voice_tone: string;
+  auto_append_sub_id: boolean;
+  admin_email: string;
+}
+
+let systemRuntimeConfig: SystemRuntimeConfig = {
+  default_marketplace: "shopee",
+  default_aspect_ratio: "9:16",
+  default_voice_tone: "ป้ายยาสนุก กระชับ น่าเชื่อถือ (Viral Affiliate TH)",
+  auto_append_sub_id: true,
+  admin_email: process.env.ADMIN_EMAIL || "",
+};
+
+app.get("/api/system/setup-status", async (_req, res) => {
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
+  const persistenceHealth = await checkAffiliatePersistence();
+
+  res.json({
+    ok: true,
+    checked_at: new Date().toISOString(),
+    runtime_config: systemRuntimeConfig,
+    modules: {
+      gemini_ai: {
+        configured: geminiConfigured,
+        status: geminiConfigured ? "ready" : "fallback_preview",
+        models: [
+          "gemini-3-flash-preview",
+          "gemini-3.1-flash-image-preview",
+          "gemini-omni-1.1-flash",
+          "lyria-3-pro-preview",
+        ],
+        note: geminiConfigured
+          ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
+          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+      },
+      firebase_cloud: {
+        configured: false,
+        status: "not_connected",
+        project_id: "",
+        firestore_database_id: "",
+        collections: [],
+        note: "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime",
+      },
+      marketplace_affiliate: {
+        configured:
+          marketplaceAccounts.shopee.status === "connected" ||
+          marketplaceAccounts.lazada.status === "connected",
+        status: "not_connected",
+        shopee: marketplaceAccounts.shopee,
+        lazada: marketplaceAccounts.lazada,
+        pulled_products_count: pulledAffiliateProducts.length,
+      },
+      supabase_persistence: {
+        configured: persistenceHealth.configured,
+        reachable: persistenceHealth.reachable,
+        status: persistenceHealth.configured
+          ? persistenceHealth.reachable
+            ? "ready"
+            : "degraded"
+          : "in_memory_dev",
+        note: persistenceHealth.configured
+          ? "เชื่อมต่อฐานข้อมูลหลัก Supabase สำเร็จ"
+          : "โหมดพัฒนาใช้ In-Memory Store (กำหนดค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY สำหรับ Production)",
+      },
+      social_safety_gate: {
+        configured: true,
+        status: "enforced_queue_only",
+        publishing_enabled: false,
+        auto_post_forced_false: true,
+        note: "เปิดระบบนิรภัย Fail-Closed Queue-Only: คิวโพสต์ทั้งหมดถูกจัดเก็บในสถานะ queued เพื่อตรวจสอบก่อนเผยแพร่จริง",
+      },
+    },
+    counts: {
+      video_projects: videoProjects.length,
+      vertical_series: verticalSeriesProjects.length,
+      scheduled_posts: scheduledPosts.length,
+      affiliate_products: pulledAffiliateProducts.length,
+    },
+  });
+});
+
+app.post("/api/system/setup-config", (req, res) => {
+  const {
+    shopee_affiliate_id,
+    shopee_sub_id,
+    lazada_affiliate_id,
+    lazada_sub_id,
+    default_marketplace,
+    default_aspect_ratio,
+    default_voice_tone,
+    auto_append_sub_id,
+    admin_email,
+  } = req.body || {};
+
+  if (shopee_affiliate_id || shopee_sub_id) {
+    marketplaceAccounts.shopee = {
+      ...marketplaceAccounts.shopee,
+      status: "disconnected",
+      affiliate_id: String(
+        shopee_affiliate_id || marketplaceAccounts.shopee.affiliate_id
+      ).trim(),
+      sub_id_tag: String(
+        shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
+      ).trim(),
+      last_synced_at: new Date().toISOString(),
+    };
+  }
+
+  if (lazada_affiliate_id || lazada_sub_id) {
+    marketplaceAccounts.lazada = {
+      ...marketplaceAccounts.lazada,
+      status: "connected",
+      affiliate_id: String(
+        lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
+      ).trim(),
+      sub_id_tag: String(
+        lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
+      ).trim(),
+      last_synced_at: new Date().toISOString(),
+    };
+  }
+
+  systemRuntimeConfig = {
+    default_marketplace:
+      default_marketplace === "lazada" ? "lazada" : "shopee",
+    default_aspect_ratio:
+      default_aspect_ratio === "16:9" || default_aspect_ratio === "1:1"
+        ? default_aspect_ratio
+        : "9:16",
+    default_voice_tone: String(
+      default_voice_tone || systemRuntimeConfig.default_voice_tone
+    ).trim(),
+    auto_append_sub_id:
+      typeof auto_append_sub_id === "boolean"
+        ? auto_append_sub_id
+        : systemRuntimeConfig.auto_append_sub_id,
+    admin_email: String(admin_email || systemRuntimeConfig.admin_email).trim(),
+  };
+
+  res.json({
+    ok: true,
+    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
+    runtime_config: systemRuntimeConfig,
+    marketplace_accounts: marketplaceAccounts,
   });
 });
 

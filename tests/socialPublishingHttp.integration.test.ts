@@ -93,6 +93,22 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     assert.equal(flyCallbackAsOwner.status, 503);
     const flyAuthUrl = await request("/api/mcp/fly/auth/url");
     assert.equal(flyAuthUrl.status, 503);
+    const marketplaceCallback = await request("/auth/marketplace/callback", undefined, null);
+    assert.equal(marketplaceCallback.status, 410);
+    const marketplaceOauth = await request("/api/marketplace/oauth/url", undefined, "integration-test-token");
+    assert.equal(marketplaceOauth.status, 503);
+    const marketplaceLogin = await request("/api/marketplace/login", {
+      method: "POST",
+      body: JSON.stringify({ marketplace: "shopee", app_key: "must-not-be-accepted" }),
+    });
+    assert.equal(marketplaceLogin.status, 409);
+    const marketplacePull = await request("/api/marketplace/pull-products", {
+      method: "POST",
+      body: JSON.stringify({ affiliate_link: "https://example.invalid/product" }),
+    });
+    assert.equal(marketplacePull.status, 501);
+    const setupStatusUnauthenticated = await request("/api/system/setup-status", undefined, null);
+    assert.equal(setupStatusUnauthenticated.status, 401);
 
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
