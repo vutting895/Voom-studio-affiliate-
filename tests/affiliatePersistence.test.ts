@@ -10,6 +10,7 @@ import {
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -17,6 +18,8 @@ afterEach(() => {
   else process.env.SUPABASE_URL = originalUrl;
   if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
 });
 
 function configurePersistence() {
@@ -68,6 +71,24 @@ test("load reads the persisted core snapshot", async () => {
     new Response(JSON.stringify([{ payload: expected }]), { status: 200 })) as typeof fetch;
 
   assert.deepEqual(await loadAffiliateCoreState(), expected);
+});
+
+test("production reads and writes fail closed without durable configuration", async () => {
+  process.env.NODE_ENV = "production";
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  let calls = 0;
+  globalThis.fetch = (async () => { calls += 1; return new Response("[]", { status: 200 }); }) as typeof fetch;
+  await assert.rejects(loadAffiliateCoreState(), /Durable Supabase persistence is required in production/);
+  await assert.rejects(saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }), /Durable Supabase persistence is required in production/);
+  assert.equal(calls, 0);
+});
+
+test("production database read failures are fatal instead of treated as an empty first boot", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("unavailable", { status: 503 })) as typeof fetch;
+  await assert.rejects(loadAffiliateCoreState(), /Supabase state read failed \(HTTP 503\)/);
 });
 
 test("snapshot writes are serialized and preserve invocation-time snapshots", async () => {

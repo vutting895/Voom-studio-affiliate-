@@ -36,6 +36,14 @@ Never put a Supabase secret/service_role key in any `VITE_*` variable or browser
 
 This is a single-owner secure transition, not multi-tenant activation. Existing data remains in the legacy global store and is only accessible to the configured owner. Do not onboard additional customers until every request handler uses tenant-scoped persistence and cross-tenant integration tests pass.
 
+## Production runtime requirements
+
+- Build the frontend with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as Docker build arguments. These are public values; never use a service-role key here.
+- Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_OWNER_USER_ID` as server-only Fly secrets. Never put secrets in `fly.toml`, GitHub source, build args, or client variables.
+- Production startup requires reachable durable Supabase persistence. It does not fall back to local files or in-memory writes.
+- The Fly health check is liveness only; it does not prove Auth, database, tenant isolation, or provider integration.
+- Use a reviewed GitHub PR for every source change. Runtime Git sync is disabled in production.
+
 ## Supabase project configuration still required
 
 - Enable Email/Password provider and configure email confirmation policy.
