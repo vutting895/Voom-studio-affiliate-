@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   X,
@@ -106,10 +107,10 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
   const [copiedEnv, setCopiedEnv] = useState(false);
 
   // Editable form fields
-  const [shopeeAffiliateId, setShopeeAffiliateId] = useState("SHP_TH_9948201");
-  const [shopeeSubId, setShopeeSubId] = useState("voom_nova_suwapat");
-  const [lazadaAffiliateId, setLazadaAffiliateId] = useState("LAZ_TH_5581920");
-  const [lazadaSubId, setLazadaSubId] = useState("laz_nova_suwapat");
+  const [shopeeAffiliateId, setShopeeAffiliateId] = useState("");
+  const [shopeeSubId, setShopeeSubId] = useState("");
+  const [lazadaAffiliateId, setLazadaAffiliateId] = useState("");
+  const [lazadaSubId, setLazadaSubId] = useState("");
   const [defaultMarketplace, setDefaultMarketplace] = useState<
     "shopee" | "lazada"
   >("shopee");
@@ -120,12 +121,12 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
     "ป้ายยาสนุก กระชับ น่าเชื่อถือ (Viral Affiliate TH)"
   );
   const [autoAppendSubId, setAutoAppendSubId] = useState(true);
-  const [adminEmail, setAdminEmail] = useState("suwapat787@gmail.com");
+  const [adminEmail, setAdminEmail] = useState("");
 
   const fetchSetupStatus = useCallback(async () => {
     setLoading(true);
     try {
-      const resp = await fetch("/api/system/setup-status");
+      const resp = await authenticatedFetch("/api/system/setup-status");
       const data: SystemSetupStatusResponse = await resp.json();
       if (data?.ok) {
         setStatusData(data);
@@ -162,7 +163,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
     e.preventDefault();
     setSaving(true);
     try {
-      const resp = await fetch("/api/system/setup-config", {
+      const resp = await authenticatedFetch("/api/system/setup-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -254,7 +255,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                 </span>
                 <span className="text-xs text-emerald-400 font-mono-tabular flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  พร้อมใช้งานครบทุกโมดูล
+                  สถานะตามผลตรวจสอบจริง
                 </span>
               </div>
               <h2 className="text-lg font-extrabold text-white mt-0.5">
@@ -301,12 +302,12 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                     Shopee & Lazada Affiliate
                   </span>
                   <span className="text-[10px] font-mono-tabular px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">
-                    CONNECTED
+                    {statusData?.modules.marketplace_affiliate.configured ? "CONFIGURED · NOT VERIFIED" : "NOT CONNECTED"}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  ผูกบัญชีดึงสินค้าผ่านลิงก์อัตโนมัติแล้ว (
-                  {statusData?.counts.affiliate_products ?? 4} รายการในคลัง)
+                  ข้อมูลตัวอย่างที่ยังไม่ยืนยันจากผู้ให้บริการ (
+                  {statusData?.counts.affiliate_products ?? 0} รายการในคลัง)
                 </p>
                 <div className="text-[10px] font-mono-tabular text-zinc-300 bg-zinc-900/90 p-2 rounded border border-zinc-800">
                   Shopee: {shopeeAffiliateId} ({shopeeSubId})
@@ -323,12 +324,12 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                     Firebase Cloud Firestore
                   </span>
                   <span className="text-[10px] font-mono-tabular px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold">
-                    PROVISIONED
+                    {statusData?.modules.firebase_cloud.configured ? "CONFIGURED" : "NOT CONNECTED"}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400">
                   {statusData?.modules.firebase_cloud.note ||
-                    "เชื่อมต่อฐานข้อมูลคลาวด์สำหรับเก็บคลังผลงาน AI เรียบร้อย"}
+                    "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime"}
                 </p>
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[10px] font-mono-tabular text-zinc-500 truncate max-w-[150px]">
@@ -442,7 +443,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                   value={shopeeAffiliateId}
                   onChange={(e) => setShopeeAffiliateId(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-700 text-xs text-white focus:border-[#06B6D4] focus:outline-none font-mono"
-                  placeholder="SHP_TH_9948201"
+                  placeholder="กรอก Affiliate ID หลังยืนยันบัญชี"
                 />
               </div>
 
@@ -456,7 +457,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                   value={shopeeSubId}
                   onChange={(e) => setShopeeSubId(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-700 text-xs text-white focus:border-[#06B6D4] focus:outline-none font-mono"
-                  placeholder="voom_nova_suwapat"
+                  placeholder="Sub-ID ที่กำหนดในบัญชีของคุณ"
                 />
               </div>
 
@@ -470,7 +471,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                   value={lazadaAffiliateId}
                   onChange={(e) => setLazadaAffiliateId(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-700 text-xs text-white focus:border-[#06B6D4] focus:outline-none font-mono"
-                  placeholder="LAZ_TH_5581920"
+                  placeholder="กรอก Affiliate ID หลังยืนยันบัญชี"
                 />
               </div>
 
@@ -484,7 +485,7 @@ export const SystemSetupModal: React.FC<SystemSetupModalProps> = ({
                   value={lazadaSubId}
                   onChange={(e) => setLazadaSubId(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-700 text-xs text-white focus:border-[#06B6D4] focus:outline-none font-mono"
-                  placeholder="laz_nova_suwapat"
+                  placeholder="Sub-ID ที่กำหนดในบัญชีของคุณ"
                 />
               </div>
 

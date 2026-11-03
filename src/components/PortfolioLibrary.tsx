@@ -28,7 +28,7 @@ import {
   PlatformType,
   ProjectStatus,
 } from "../types";
-import { apiClient } from "../services/apiClient";
+import { apiClient, authenticatedFetch } from "../services/apiClient";
 import { ResponsiveContainer, AreaChart, Area, XAxis, Tooltip } from "recharts";
 import {
   auth,
@@ -206,7 +206,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
   const handleGenerateFreeImage = async (project: VideoProject) => {
     setGeneratingImageId(project.id);
     try {
-      const res = await fetch("/api/ai/generate-image", {
+      const res = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

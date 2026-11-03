@@ -4,6 +4,8 @@ import path from "path";
 import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
+import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
+import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -22,6 +24,43 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+
+
+/**
+ * Transitional single-owner boundary. The in-memory workspace is process-global,
+ * so authenticated users other than the configured owner must be denied until
+ * tenant-owned persistence is integrated into every handler.
+ */
+app.get("/healthz", (_req, res) => res.status(200).json({ ok: true }));
+app.use(["/entities", "/functions"], (_req, res) => {
+  res.status(410).json({
+    error: "Legacy endpoints are retired. Use authenticated /api routes.",
+    code: "LEGACY_ENDPOINT_RETIRED",
+  });
+});
+const verifySupabaseUser = requireSupabaseAuth();
+const ownerApiGate: express.RequestHandler = (req, res, next) => {
+  if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
+  const ownerId = process.env.SUPABASE_OWNER_USER_ID;
+  if (!ownerId) {
+    return res.status(503).json({
+      error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
+      code: "AUTH_OWNER_NOT_CONFIGURED",
+    });
+  }
+  return verifySupabaseUser(req as any, res, () => {
+    const tenantId = (req as any).tenantId as string | undefined;
+    if (!isConfiguredWorkspaceOwner(tenantId, ownerId)) {
+      return res.status(403).json({
+        error: "This workspace is restricted to its configured owner.",
+        code: "WORKSPACE_OWNER_REQUIRED",
+      });
+    }
+    return next();
+  });
+};
+app.use("/api", ownerApiGate);
+app.use("/oauth/login", ownerApiGate);
 
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
@@ -289,7 +328,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
 let users: UserRecord[] = [
   {
     id: "usr_01",
-    email: "suwapat787@gmail.com",
+    email: process.env.ADMIN_EMAIL || "",
     full_name: "Suwapat Affiliate Lead",
     role: "admin",
     created_date: "2026-09-01T00:00:00Z",
@@ -3295,214 +3334,15 @@ app.get("/api/mcp/fly/audit-logs", (_req, res) => {
   });
 });
 
-// Construct OAuth 2.1 PKCE Authorization URL for Fly MCP (Server-side state & PKCE verifier)
-app.get("/api/mcp/fly/auth/url", async (req, res) => {
-  const origin =
-    (typeof req.query.origin === "string" && req.query.origin.trim()) ||
-    process.env.APP_URL ||
-    "https://ais-dev-pbjpta2lpjosorvx4ohyeh-508550282864.asia-east1.run.app";
-  const redirectUri = `${origin.replace(/\/$/, "")}/api/mcp/fly/callback`;
-
-  const metadata = await discoverFlyMcpOAuthMetadata();
-  flyMcpServerVault.redirectUri = redirectUri;
-
-  let clientId = flyMcpServerVault.clientId;
-  const readOnlyScopeString = FLY_MCP_READ_ONLY_SCOPES.join(" ");
-
-  if (!clientId && metadata.registration_endpoint) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
-      const regResp = await fetch(metadata.registration_endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          client_name: "voom-studio-affiliate (Fly.io Read-Only MCP Connector)",
-          redirect_uris: [redirectUri],
-          grant_types: ["authorization_code", "refresh_token"],
-          response_types: ["code"],
-          scope: readOnlyScopeString,
-          token_endpoint_auth_method: "none",
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (regResp.ok) {
-        const regData: any = await regResp.json();
-        if (regData?.client_id) {
-          clientId = String(regData.client_id);
-          flyMcpServerVault.clientId = clientId;
-        }
-      }
-    } catch {
-      // Fallback client ID if dynamic registration is unavailable
-    }
-  }
-
-  if (!clientId) {
-    clientId = "voom-studio-affiliate-mcp-readonly";
-    flyMcpServerVault.clientId = clientId;
-  }
-
-  const { codeVerifier, codeChallenge } = generatePkcePair();
-  flyMcpServerVault.pkceVerifier = codeVerifier;
-
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope: readOnlyScopeString,
-    code_challenge: codeChallenge,
-    code_challenge_method: "S256",
-    state: `fly_mcp_ro_${Date.now()}`,
-  });
-
-  const authUrl = `${metadata.authorization_endpoint}?${params.toString()}`;
-  recordFlyMcpAuditLog({
-    tool_name: "oauth_authorize_init",
-    target_app: ALLOWED_FLY_APP_ID,
-    target_org: flyMcpServerVault.authorizedOrgSlug,
-    status: getPublicFlyMcpAuthState().connection_status,
-    http_status: 200,
-    latency_ms: 1,
-    detail: "สร้างลิงก์ OAuth 2.1 PKCE สำหรับขอสิทธิ์ Read-Only กับ https://mcp.fly.io",
-  });
-
-  res.json({
-    url: authUrl,
-    redirect_uri: redirectUri,
-    permission_mode: "read_only",
-    allowed_app_id: ALLOWED_FLY_APP_ID,
-    authorized_org_slug: flyMcpServerVault.authorizedOrgSlug,
-    requested_scopes: FLY_MCP_READ_ONLY_SCOPES,
-    approved_permissions: FLY_MCP_APPROVED_PERMISSIONS,
-    denied_capabilities: FLY_MCP_DENIED_CAPABILITIES,
-    discovery: metadata,
-  });
-});
-
-// OAuth 2.1 Callback Handler — Exchanges authorization code & stores token ONLY in server vault
-const handleFlyMcpOAuthCallback = async (req: express.Request, res: express.Response) => {
-  const code = typeof req.query.code === "string" ? req.query.code : "";
-  const error = typeof req.query.error === "string" ? req.query.error : "";
-  const startedAt = Date.now();
-
-  if (code) {
-    try {
-      const metadata =
-        flyMcpServerVault.oauthDiscovery || (await discoverFlyMcpOAuthMetadata());
-      const tokenResp = await fetch(metadata.token_endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-        },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code,
-          client_id:
-            flyMcpServerVault.clientId ||
-            process.env.FLY_MCP_CLIENT_ID ||
-            "voom-studio-affiliate-mcp-readonly",
-          redirect_uri:
-            flyMcpServerVault.redirectUri ||
-            `${(process.env.APP_URL || "").replace(/\/$/, "")}/api/mcp/fly/callback`,
-          code_verifier: flyMcpServerVault.pkceVerifier || "",
-        }).toString(),
-      });
-
-      const tokenData: any = await tokenResp.json().catch(() => ({}));
-      if (tokenResp.ok && typeof tokenData?.access_token === "string" && tokenData.access_token) {
-        flyMcpServerVault.accessToken = tokenData.access_token;
-        flyMcpServerVault.refreshToken =
-          typeof tokenData.refresh_token === "string" ? tokenData.refresh_token : "";
-        flyMcpServerVault.expiresAt =
-          typeof tokenData.expires_in === "number"
-            ? Date.now() + tokenData.expires_in * 1000
-            : null;
-        flyMcpServerVault.authMethod = "oauth2_pkce";
-        flyMcpServerVault.authenticatedAt = new Date().toISOString();
-
-        // Verify live MCP initialize handshake before marking Connected
-        const initCheck = await callRemoteFlyMcpJsonRpc("initialize", {
-          protocolVersion: "2024-11-05",
-          capabilities: {},
-          clientInfo: {
-            name: "voom-studio-affiliate-mcp-readonly",
-            version: "1.0.0",
-          },
-        });
-
-        recordFlyMcpAuditLog({
-          tool_name: "oauth_callback_exchange",
-          target_app: ALLOWED_FLY_APP_ID,
-          target_org: flyMcpServerVault.authorizedOrgSlug,
-          status: initCheck.status,
-          http_status: initCheck.httpStatus,
-          latency_ms: Date.now() - startedAt,
-          detail: initCheck.ok
-            ? "แลกเปลี่ยน OAuth Token สำเร็จและยืนยัน Handshake กับ https://mcp.fly.io เรียบร้อย"
-            : initCheck.error || "OAuth handshake failed",
-        });
-      } else {
-        flyMcpServerVault.lastVerifiedConnected = false;
-        recordFlyMcpAuditLog({
-          tool_name: "oauth_callback_exchange",
-          target_app: ALLOWED_FLY_APP_ID,
-          target_org: flyMcpServerVault.authorizedOrgSlug,
-          status: "Not Connected",
-          http_status: tokenResp.status || 401,
-          latency_ms: Date.now() - startedAt,
-          detail: "ไม่สามารถแลกเปลี่ยน OAuth authorization code เป็น access token ได้",
-        });
-      }
-    } catch {
-      flyMcpServerVault.lastVerifiedConnected = false;
-      recordFlyMcpAuditLog({
-        tool_name: "oauth_callback_exchange",
-        target_app: ALLOWED_FLY_APP_ID,
-        target_org: flyMcpServerVault.authorizedOrgSlug,
-        status: "Not Connected",
-        http_status: 502,
-        latency_ms: Date.now() - startedAt,
-        detail: "เกิดข้อผิดพลาดระหว่างติดต่อ OAuth Token Endpoint ของ https://mcp.fly.io",
-      });
-    }
-  }
-
-  const finalStatus = getPublicFlyMcpAuthState().connection_status;
-
-  res.send(`
-    <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>Fly.io MCP Read-Only OAuth Callback</title>
-      </head>
-      <body style="background:#0E0E11;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-        <script>
-          if (window.opener) {
-            window.opener.postMessage({
-              type: 'OAUTH_AUTH_SUCCESS',
-              provider: 'fly-mcp',
-              permission_mode: 'read_only',
-              connection_status: ${JSON.stringify(finalStatus)},
-              error: ${JSON.stringify(error || null)}
-            }, '*');
-            window.close();
-          } else {
-            window.location.href = '/';
-          }
-        </script>
-        <div style="text-align:center;padding:24px;border:1px solid #27272a;border-radius:16px;background:#141419;">
-          <h3 style="color:#C6F24E;margin:0 0 8px 0;">Fly.io MCP Read-Only OAuth (${finalStatus})</h3>
-          <p style="color:#a1a1aa;font-size:13px;margin:0;">ระบบบันทึกสถานะฝั่ง Server เรียบร้อยแล้วโดยไม่เปิดเผย OAuth Token หน้าต่างนี้จะปิดอัตโนมัติ</p>
-        </div>
-      </body>
-    </html>
-  `);
-};
-
-app.get(["/api/mcp/fly/callback", "/api/mcp/fly/callback/"], handleFlyMcpOAuthCallback);
+// Fly MCP OAuth is intentionally disabled until one-time state and trusted redirect-origin validation exist.
+app.get("/api/mcp/fly/auth/url", (_req, res) => res.status(503).json({
+  error: "Fly MCP OAuth is disabled pending one-time state and trusted redirect-origin validation.",
+  code: "FLY_MCP_OAUTH_DISABLED",
+}));
+app.get(["/api/mcp/fly/callback", "/api/mcp/fly/callback/"], (_req, res) => res.status(503).json({
+  error: "Fly MCP OAuth callback is disabled until one-time state validation is implemented.",
+  code: "FLY_MCP_OAUTH_CALLBACK_DISABLED",
+}));
 
 // POST /api/mcp/fly/auth — Verify OAuth connection, update authorized org, or disconnect
 app.post("/api/mcp/fly/auth", async (req, res) => {
@@ -4163,7 +4003,7 @@ app.post("/api/git/sync", async (_req, res) => {
     const initialGit = inspectLocalGitState();
     if (!initialGit.initialized) {
       execSync("git init -b main", { cwd: process.cwd(), stdio: "ignore" });
-      execSync('git config user.email "suwapat787@gmail.com"', {
+      execSync('git config user.email "noreply@users.noreply.github.com"', {
         cwd: process.cwd(),
         stdio: "ignore",
       });
@@ -4379,112 +4219,31 @@ const marketplaceAccounts: Record<"shopee" | "lazada", MarketplaceAffiliateAccou
     marketplace: "shopee",
     label: "Shopee Affiliate Program Thailand",
     provider_name: "Shopee Open Platform / Affiliate GraphQL API v2",
-    status: "connected",
-    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "SHP_TH_9948201",
-    sub_id_tag: process.env.SHOPEE_SUB_ID || "voom_nova_suwapat",
-    logged_in_email: "suwapat787@gmail.com",
-    app_key_masked: "shp_live_9948••••••••a71c",
-    commission_tier: "KOL Platinum (Extra +18%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
+    status: "disconnected",
+    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "",
+    sub_id_tag: process.env.SHOPEE_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "Not verified",
+    auto_pull_enabled: false,
+    last_synced_at: "",
   },
   lazada: {
     marketplace: "lazada",
     label: "Lazada LazAffiliate Thailand",
     provider_name: "Lazada Open Platform / LazAffiliate Open API",
-    status: "connected",
-    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "LAZ_TH_5581920",
-    sub_id_tag: process.env.LAZADA_SUB_ID || "laz_nova_suwapat",
-    logged_in_email: "suwapat787@gmail.com",
-    app_key_masked: "laz_open_5581••••••••e09b",
-    commission_tier: "LazAffiliate Super Partner (+16%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
+    status: "disconnected",
+    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "",
+    sub_id_tag: process.env.LAZADA_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "Not verified",
+    auto_pull_enabled: false,
+    last_synced_at: "",
   },
 };
 
-let pulledAffiliateProducts: PulledAffiliateProductItem[] = [
-  {
-    id: "aff_shp_01",
-    marketplace: "shopee",
-    product_name: "พัดลมพกพาไอเย็น High-Speed 100 ระดับ แบตอึด 10,000 mAh",
-    brand: "JISULIFE Official TH",
-    price: "฿549",
-    original_price: "฿990",
-    commission_rate: "16.5%",
-    estimated_commission: "฿90.50 / ชิ้น",
-    sold_count: "48.2K ชิ้น",
-    affiliate_link: "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_nova_suwapat",
-    thumbnail_url: "/src/assets/hero_gadget_collage.png",
-    category: "Gadget & เครื่องใช้ไฟฟ้าพกพา",
-    key_benefits: [
-      "ลมแรงระดับพายุ ปรับได้ 100 ระดับ มีหน้าจอ LED บอกแบตเตอรี่",
-      "แผ่นทำความเย็น Semiconductor แตะปุ๊บเย็นปั๊บ ลดอุณหภูมิผิวทันที",
-      "ชาร์จไว Type-C พกขึ้นเครื่องบินได้ มีประกันศูนย์ไทย 1 ปี",
-    ],
-    angle_suggestion: "เปิดคลิปเทียบเหงื่อออกกลางแดดเมืองไทย vs เปิดโหมดไอเย็น 100 ระดับ",
-  },
-  {
-    id: "aff_shp_02",
-    marketplace: "shopee",
-    product_name: "เซรั่มวิตซีบริสุทธิ์ 15% + Cica ลดรอยสิว ผิวกระจกใน 7 วัน",
-    brand: "LUMI SKIN LAB",
-    price: "฿389",
-    original_price: "฿690",
-    commission_rate: "20.0%",
-    estimated_commission: "฿77.80 / ชิ้น",
-    sold_count: "92.5K ชิ้น",
-    affiliate_link: "https://s.shopee.co.th/4kL9xQp88?sub_id=voom_nova_suwapat",
-    thumbnail_url: "/src/assets/serum_Bottle_studio.png",
-    category: "สกินแคร์ & ความงาม",
-    key_benefits: [
-      "วิตามินซีเข้มข้นเสถียรสูง ไม่กัดผิว ไม่ไวต่อแดด",
-      "ผสานสารสกัดใบบัวบก Cica ช่วยลดรอยดำรอยแดงจากสิวไวขึ้น 2 เท่า",
-      "เนื้อเซรั่มบางเบา ซึมไวใน 5 วินาที แต่งหน้าต่อไม่เป็นขุย",
-    ],
-    angle_suggestion: "ซูมเนื้อเซรั่มหยดลงผิวหน้ากล้อง 9:16 พร้อมโชว์ผลลัพธ์ผิวฉ่ำโกลว์",
-  },
-  {
-    id: "aff_laz_01",
-    marketplace: "lazada",
-    product_name: "หูฟังไร้สาย ANC ตัดเสียงรบกวน -48dB เบสแน่น ไมค์ชัด 6 ตัว",
-    brand: "Soundcore LazMall Flagship",
-    price: "฿1,190",
-    original_price: "฿2,190",
-    commission_rate: "14.0%",
-    estimated_commission: "฿166.60 / ชิ้น",
-    sold_count: "31.4K ชิ้น",
-    affiliate_link: "https://s.lazada.co.th/s.LazAff901?sub_id=laz_nova_suwapat",
-    thumbnail_url: "/src/assets/hero_gadget_collage.png",
-    category: "Audio & หูฟังไร้สาย",
-    key_benefits: [
-      "ระบบตัดเสียงรบกวน Adaptive ANC เงียบกริบแม้ยืนบนรถไฟฟ้า",
-      "แบตเตอรี่ใช้งานต่อเนื่องสูงสุด 50 ชั่วโมง พร้อมโหมดชาร์จเร็ว 10 นาทีฟังได้ 4 ชม.",
-      "ไมโครโฟน AI 6 ตัว คุยสายประชุมชัดใส ไม่ติดเสียงลม",
-    ],
-    angle_suggestion: "ทำ ASMR สลับโหมดเสียงดังริมถนน vs เปิดโหมด ANC เงียบสนิททันที",
-  },
-  {
-    id: "aff_laz_02",
-    marketplace: "lazada",
-    product_name: "เครื่องชงกาแฟแคปซูลและกาแฟสดแรงดัน 20 บาร์ ตีฟองนมในตัว",
-    brand: "Hafele Home Appliances LazMall",
-    price: "฿2,490",
-    original_price: "฿4,590",
-    commission_rate: "12.5%",
-    estimated_commission: "฿311.25 / ชิ้น",
-    sold_count: "14.8K ชิ้น",
-    affiliate_link: "https://s.lazada.co.th/s.LazAff772?sub_id=laz_nova_suwapat",
-    thumbnail_url: "/src/assets/serum_Bottle_studio.png",
-    category: "Home Cafe & เครื่องใช้ไฟฟ้าในครัว",
-    key_benefits: [
-      "แรงดันสกัด 20 บาร์แท้ ได้ครีม่ากาแฟหนาหอมเหมือนบาริสต้าชงให้",
-      "ใช้ได้ทั้งผงกาแฟบดและแคปซูล Nespresso/Dolce Gusto ในเครื่องเดียว",
-      "ก้านสตีมนมสแตนเลส ตีฟองนมลาเต้อาร์ตเนียนนุ่ม ทำความสะอาดง่าย",
-    ],
-    angle_suggestion: "ถ่ายมุม Top-down ช็อตเอสเพรสโซ่ครีม่าไหลเยิ้ม คำนวณความคุ้มค่าคืนทุนใน 1 เดือน",
-  },
-];
+let pulledAffiliateProducts: PulledAffiliateProductItem[] = [];
 
 app.get("/api/marketplace/accounts", (_req, res) => {
   res.json({
@@ -4494,78 +4253,18 @@ app.get("/api/marketplace/accounts", (_req, res) => {
   });
 });
 
-app.get("/api/marketplace/oauth/url", (req, res) => {
-  const mpRaw = String(req.query.marketplace || "shopee").toLowerCase();
-  const mp: "shopee" | "lazada" = mpRaw === "lazada" ? "lazada" : "shopee";
-  const host = req.get("host") || `localhost:${PORT}`;
-  const proto = req.headers["x-forwarded-proto"] || req.protocol || "http";
-  const url = `${proto}://${host}/auth/marketplace/callback?marketplace=${mp}&code=mp_oauth_${Date.now()}`;
-  res.json({
-    ok: true,
-    marketplace: mp,
-    url,
-  });
-});
-
-app.get("/auth/marketplace/callback", (req, res) => {
-  const mpRaw = String(req.query.marketplace || "shopee").toLowerCase();
-  const mp: "shopee" | "lazada" = mpRaw === "lazada" ? "lazada" : "shopee";
-  marketplaceAccounts[mp] = {
-    ...marketplaceAccounts[mp],
-    status: "connected",
-    last_synced_at: new Date().toISOString(),
-  };
-
-  res.send(`<!DOCTYPE html>
-<html lang="th">
-<head><meta charset="utf-8" /><title>Marketplace OAuth Connected</title></head>
-<body style="background:#0E0E11;color:#F7F6F2;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-  <div style="text-align:center;padding:24px;border:1px solid #27272A;border-radius:16px;background:#141419;">
-    <h3 style="color:#06B6D4;margin:0 0 8px;">เชื่อมต่อ ${mp.toUpperCase()} Affiliate สำเร็จ</h3>
-    <p style="font-size:13px;color:#A1A1AA;margin:0;">หน้าต่างนี้จะปิดอัตโนมัติ...</p>
-  </div>
-  <script>
-    if (window.opener) {
-      window.opener.postMessage({ type: "OAUTH_AUTH_SUCCESS", marketplace: "${mp}" }, "*");
-      setTimeout(() => window.close(), 350);
-    }
-  </script>
-</body>
-</html>`);
-});
-
-app.post("/api/marketplace/login", (req, res) => {
-  const {
-    marketplace = "shopee",
-    affiliate_id,
-    sub_id_tag,
-    email,
-    app_key,
-  } = req.body || {};
-  const mp: "shopee" | "lazada" =
-    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
-
-  const current = marketplaceAccounts[mp];
-  marketplaceAccounts[mp] = {
-    ...current,
-    status: "connected",
-    affiliate_id: String(affiliate_id || current.affiliate_id).trim(),
-    sub_id_tag: String(sub_id_tag || current.sub_id_tag).trim(),
-    logged_in_email: String(email || current.logged_in_email).trim(),
-    app_key_masked: app_key
-      ? `${String(app_key).slice(0, 6)}••••••••${String(app_key).slice(-3)}`
-      : current.app_key_masked,
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  res.json({
-    ok: true,
-    account: marketplaceAccounts[mp],
-    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
-    products: pulledAffiliateProducts,
-  });
-});
+app.get("/api/marketplace/oauth/url", (_req, res) => res.status(503).json({
+  error: "Marketplace OAuth is disabled until provider authorization, one-time state validation, and secure token storage are implemented.",
+  code: "MARKETPLACE_OAUTH_DISABLED",
+}));
+app.get("/auth/marketplace/callback", (_req, res) => res.status(410).json({
+  error: "Marketplace OAuth callback is disabled; no connection state is changed.",
+  code: "MARKETPLACE_OAUTH_CALLBACK_DISABLED",
+}));
+app.post("/api/marketplace/login", (_req, res) => res.status(409).json({
+  error: "Marketplace login is not implemented. Do not submit app keys or credentials to this endpoint.",
+  code: "MARKETPLACE_LOGIN_DISABLED",
+}));
 
 app.post("/api/marketplace/logout", (req, res) => {
   const { marketplace = "shopee" } = req.body || {};
@@ -4587,67 +4286,10 @@ app.post("/api/marketplace/logout", (req, res) => {
   });
 });
 
-app.post("/api/marketplace/pull-products", (req, res) => {
-  const {
-    marketplace = "all",
-    affiliate_link = "",
-    custom_title = "",
-  } = req.body || {};
-
-  const trimmedLink = String(affiliate_link || "").trim();
-  let newlyPulled: PulledAffiliateProductItem | null = null;
-
-  if (trimmedLink) {
-    const inferredMp: "shopee" | "lazada" =
-      trimmedLink.toLowerCase().includes("lazada") ||
-      trimmedLink.toLowerCase().includes("laz") ||
-      marketplace === "lazada"
-        ? "lazada"
-        : "shopee";
-    const subTag = marketplaceAccounts[inferredMp].sub_id_tag || "voom_auto";
-    const separator = trimmedLink.includes("?") ? "&" : "?";
-    const taggedUrl = trimmedLink.includes("sub_id=")
-      ? trimmedLink
-      : `${trimmedLink}${separator}sub_id=${encodeURIComponent(subTag)}`;
-
-    newlyPulled = {
-      id: `aff_${inferredMp}_${Date.now().toString().slice(-5)}`,
-      marketplace: inferredMp,
-      product_name:
-        String(custom_title || "").trim() ||
-        (inferredMp === "shopee"
-          ? "สินค้าขายดี Shopee Affiliate (ดึงข้อมูลอัตโนมัติจากลิงก์)"
-          : "สินค้าขายดี Lazada LazMall (ดึงข้อมูลอัตโนมัติจากลิงก์)"),
-      brand: inferredMp === "shopee" ? "Shopee Mall Official" : "LazMall Official Store",
-      price: inferredMp === "shopee" ? "฿459" : "฿690",
-      original_price: inferredMp === "shopee" ? "฿890" : "฿1,290",
-      commission_rate: inferredMp === "shopee" ? "18.0%" : "15.5%",
-      estimated_commission: inferredMp === "shopee" ? "฿82.60 / ชิ้น" : "฿106.95 / ชิ้น",
-      sold_count: "19.4K ชิ้น",
-      affiliate_link: taggedUrl,
-      thumbnail_url: "/src/assets/hero_gadget_collage.png",
-      category: "Hot Affiliate Deal",
-      key_benefits: [
-        "ดึงข้อมูลสินค้าและผูก Sub-ID Tracking อัตโนมัติพร้อมปักตะกร้า",
-        "สินค้าร้านทางการคะแนนรีวิว 4.9 ดาว การันตีของแท้ 100%",
-        "รองรับการสร้างสคริปต์วิดีโอ 9:16 และซีรีส์แนวตั้งทันที",
-      ],
-      angle_suggestion: "เปิดคลิปด้วยปัญหาที่คนเจอบ่อย แล้วเฉลยด้วยฟีเจอร์เด่นพร้อมชี้พิกัดตะกร้า",
-    };
-
-    pulledAffiliateProducts = [newlyPulled, ...pulledAffiliateProducts];
-  }
-
-  marketplaceAccounts.shopee.last_synced_at = new Date().toISOString();
-  marketplaceAccounts.lazada.last_synced_at = new Date().toISOString();
-
-  res.json({
-    ok: true,
-    pulled_product: newlyPulled,
-    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
-    products: pulledAffiliateProducts,
-  });
-});
+app.post("/api/marketplace/pull-products", (_req, res) => res.status(501).json({
+  error: "Live marketplace product retrieval is not implemented; sample products are not returned as live data.",
+  code: "MARKETPLACE_PRODUCT_PULL_UNAVAILABLE",
+}));
 
 // ============================================================================
 // 9:16 Vertical Video Series Studio Store & Endpoints (/api/series/*)
@@ -5089,6 +4731,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       auto_post: false,
       status: "ready",
       created_date: new Date().toISOString(),
+      updated_date: new Date().toISOString(),
     };
 
     videoProjects.unshift(newProj);
@@ -5100,17 +4743,16 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
     const newPost: ScheduledPost = {
       id: postId,
-      video_project_id: projId,
+      project_id: projId,
       product_name: newProj.product_name,
       platform: "tiktok",
       caption: newProj.caption_tiktok || ep.title,
-      hashtags: newProj.hashtags,
       video_url: ep.video_url,
-      affiliate_link: targetSeries.sponsored_product_link,
       scheduled_at: scheduledDate,
       status: "queued",
       published_url: undefined,
       created_date: new Date().toISOString(),
+      updated_date: new Date().toISOString(),
     };
 
     scheduledPosts.unshift(newPost);
@@ -5118,7 +4760,15 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     ep.status = "queued";
   });
 
-  await persistAffiliateCoreIfEnabled();
+  if (isAffiliatePersistenceConfigured()) {
+    await saveAffiliateCoreState({
+      videoProjects,
+      scheduledPosts,
+      users,
+      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
+      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
+    });
+  }
 
   res.json({
     ok: true,
@@ -5145,7 +4795,7 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
   default_aspect_ratio: "9:16",
   default_voice_tone: "ป้ายยาสนุก กระชับ น่าเชื่อถือ (Viral Affiliate TH)",
   auto_append_sub_id: true,
-  admin_email: "suwapat787@gmail.com",
+  admin_email: process.env.ADMIN_EMAIL || "",
 };
 
 app.get("/api/system/setup-status", async (_req, res) => {
@@ -5172,19 +4822,18 @@ app.get("/api/system/setup-status", async (_req, res) => {
           : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
       },
       firebase_cloud: {
-        configured: true,
-        status: "ready",
-        project_id: "gen-lang-client-0252160257",
-        firestore_database_id:
-          "ai-studio-voomautomarketin-f85ba1f8-eb64-4a18-8c88-b4b9c209355b",
-        collections: ["users", "nova_creations"],
-        note: "Provisioned & Deployed Firestore Rules เรียบร้อยแล้ว",
+        configured: false,
+        status: "not_connected",
+        project_id: "",
+        firestore_database_id: "",
+        collections: [],
+        note: "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime",
       },
       marketplace_affiliate: {
         configured:
           marketplaceAccounts.shopee.status === "connected" ||
           marketplaceAccounts.lazada.status === "connected",
-        status: "ready",
+        status: "not_connected",
         shopee: marketplaceAccounts.shopee,
         lazada: marketplaceAccounts.lazada,
         pulled_products_count: pulledAffiliateProducts.length,
@@ -5234,7 +4883,7 @@ app.post("/api/system/setup-config", (req, res) => {
   if (shopee_affiliate_id || shopee_sub_id) {
     marketplaceAccounts.shopee = {
       ...marketplaceAccounts.shopee,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         shopee_affiliate_id || marketplaceAccounts.shopee.affiliate_id
       ).trim(),

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Play, Code2, Copy, Check, Shield, Database, Layers, KeyRound, ExternalLink, CheckCircle2 } from "lucide-react";
-import { apiClient } from "../services/apiClient";
+import { apiClient, authenticatedFetch } from "../services/apiClient";
 
 interface EndpointSpec {
   id: string;
@@ -97,7 +97,7 @@ export const ApiPlayground: React.FC = () => {
 
   const loadFlyMcpStatus = async () => {
     try {
-      const res = await fetch("/api/mcp/fly");
+      const res = await authenticatedFetch("/api/mcp/fly");
       if (res.ok) {
         const data = await res.json();
         setFlyMcpStatus(data);
@@ -126,7 +126,7 @@ export const ApiPlayground: React.FC = () => {
     setFlyAuthLoading(true);
     try {
       const origin = window.location.origin;
-      const resp = await fetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
+      const resp = await authenticatedFetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
       if (!resp.ok) throw new Error("Failed to construct fly-mcp OAuth URL");
       const { url } = await resp.json();
       window.open(url, "fly_mcp_oauth_popup", "width=600,height=720");
@@ -140,7 +140,7 @@ export const ApiPlayground: React.FC = () => {
   const handleFlyMcpVerifyStatus = async () => {
     setFlyAuthLoading(true);
     try {
-      const resp = await fetch("/api/mcp/fly/diagnostics", {
+      const resp = await authenticatedFetch("/api/mcp/fly/diagnostics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -222,7 +222,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/bulk",
       description: "Bulk update VideoProject records (REST API)",
-      clientCode: `// bulk-update is use the REST API directly\nconst res = await fetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated bulk-update is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
       run: async () => {
         const list = await apiClient.entities.VideoProject.list({ limit: 1 });
         const targetId = list[0]?.id || "vp_01";
@@ -237,7 +237,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/VideoProject/update-many",
       description: "Update many VideoProject records by query (REST API)",
-      clientCode: `// update-many is use the REST API directly\nconst res = await fetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated update-many is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
       run: () =>
         apiClient.entities.VideoProject.updateMany(
           { marketplace: "shopee" },
@@ -364,7 +364,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/ScheduledPost/bulk",
       description: "Bulk update ScheduledPost records (REST API)",
-      clientCode: `// bulk-update is use the REST API directly\nconst res = await fetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated bulk-update is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/ScheduledPost/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "sp_01", scheduled_at: "21:00" }])\n});`,
       run: async () => {
         const list = await apiClient.entities.ScheduledPost.list({ limit: 1 });
         const targetId = list[0]?.id || "sp_01";
@@ -379,7 +379,7 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/ScheduledPost/update-many",
       description: "Update many ScheduledPost records by query (REST API)",
-      clientCode: `// update-many is use the REST API directly\nconst res = await fetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated update-many is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/ScheduledPost/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { platform: "tiktok" }, data: { scheduled_at: "20:30" } })\n});`,
       run: () =>
         apiClient.entities.ScheduledPost.updateMany(
           { platform: "tiktok" },
@@ -567,11 +567,11 @@ export const ApiPlayground: React.FC = () => {
       method: "GET",
       path: "/api/mcp/fly",
       description: "Inspect Fly.io Read-Only MCP Connector status for app voom-studio-affiliate",
-      clientCode: `const mcpConfig = await fetch("/api/mcp/fly").then((r) => r.json());`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\nconst mcpConfig = await authenticatedFetch("/api/mcp/fly").then((r) => r.json());`,
       run: async () => {
         const [config, overview] = await Promise.all([
-          fetch("/api/mcp/fly").then((r) => r.json()),
-          fetch("/api/mcp/fly/overview").then((r) => r.json()),
+          authenticatedFetch("/api/mcp/fly").then((r) => r.json()),
+          authenticatedFetch("/api/mcp/fly/overview").then((r) => r.json()),
         ]);
         return { mcp_config: config, infrastructure_overview: overview };
       },
@@ -582,9 +582,9 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/api/mcp/fly/diagnostics",
       description: "Run Fly.io Read-Only MCP Diagnostics (Connected vs Not Connected vs Permission Denied)",
-      clientCode: `const report = await fetch("/api/mcp/fly/diagnostics", {\n  method: "POST"\n}).then((r) => r.json());`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\nconst report = await authenticatedFetch("/api/mcp/fly/diagnostics", {\n  method: "POST"\n}).then((r) => r.json());`,
       run: async () => {
-        const res = await fetch("/api/mcp/fly/diagnostics", {
+        const res = await authenticatedFetch("/api/mcp/fly/diagnostics", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
         }).then((r) => r.json());
@@ -598,10 +598,10 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/api/mcp/fly/tools/call",
       description: "Test Read-Only MCP Policy Guard (get_app on voom-studio-affiliate vs blocked get_machine_configuration & deploy_app)",
-      clientCode: `const res = await fetch("/api/mcp/fly/tools/call", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ tool_name: "get_app", arguments: { app_name: "voom-studio-affiliate" } })\n}).then((r) => r.json());`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\nconst res = await authenticatedFetch("/api/mcp/fly/tools/call", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ tool_name: "get_app", arguments: { app_name: "voom-studio-affiliate" } })\n}).then((r) => r.json());`,
       run: async () => {
         const [allowedToolCheck, blockedSensitiveConfig, blockedDeploy] = await Promise.all([
-          fetch("/api/mcp/fly/tools/call", {
+          authenticatedFetch("/api/mcp/fly/tools/call", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -609,7 +609,7 @@ export const ApiPlayground: React.FC = () => {
               arguments: { app_name: "voom-studio-affiliate" },
             }),
           }).then((r) => r.json()),
-          fetch("/api/mcp/fly/tools/call", {
+          authenticatedFetch("/api/mcp/fly/tools/call", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -617,7 +617,7 @@ export const ApiPlayground: React.FC = () => {
               arguments: { app_name: "voom-studio-affiliate" },
             }),
           }).then((r) => r.json()),
-          fetch("/api/mcp/fly/tools/call", {
+          authenticatedFetch("/api/mcp/fly/tools/call", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

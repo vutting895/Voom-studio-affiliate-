@@ -669,7 +669,7 @@ export default function App() {
 
                   <div className="px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono-tabular text-zinc-300 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#06B6D4]" />
-                    <span>ADMIN: {users[0]?.email || "suwapat787@gmail.com"}</span>
+                    <span>ADMIN: {users[0]?.email || "Admin"}</span>
                   </div>
                 </div>
 

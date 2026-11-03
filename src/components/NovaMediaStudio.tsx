@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Wand2,
@@ -164,7 +165,7 @@ export const NovaMediaStudio: React.FC<NovaMediaStudioProps> = ({
     if (!imagePrompt.trim()) return;
     setGeneratingImage(true);
     try {
-      const resp = await fetch("/api/ai/generate-image", {
+      const resp = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -245,7 +246,7 @@ export const NovaMediaStudio: React.FC<NovaMediaStudioProps> = ({
       },
     ]);
     try {
-      const resp = await fetch("/api/ai/generate-video", {
+      const resp = await authenticatedFetch("/api/ai/generate-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -339,7 +340,7 @@ export const NovaMediaStudio: React.FC<NovaMediaStudioProps> = ({
         reader.readAsDataURL(blob);
       });
 
-      const resp = await fetch("/api/ai/transcribe-audio", {
+      const resp = await authenticatedFetch("/api/ai/transcribe-audio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -383,7 +384,7 @@ export const NovaMediaStudio: React.FC<NovaMediaStudioProps> = ({
     if (!musicPrompt.trim()) return;
     setGeneratingMusic(true);
     try {
-      const resp = await fetch("/api/ai/generate-music", {
+      const resp = await authenticatedFetch("/api/ai/generate-music", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -32,7 +32,7 @@ import {
   PlatformType,
   ProjectStatus,
 } from "../types";
-import { apiClient } from "../services/apiClient";
+import { apiClient, authenticatedFetch } from "../services/apiClient";
 import { ResponsiveContainer, AreaChart, Area, XAxis, Tooltip } from "recharts";
 import {
   MarketplaceAffiliateModal,
@@ -151,7 +151,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const [showAffiliateDrawer, setShowAffiliateDrawer] = useState(true);
 
   useEffect(() => {
-    fetch("/api/marketplace/accounts")
+    authenticatedFetch("/api/marketplace/accounts")
       .then((r) => r.json())
       .then((data) => {
         if (data?.ok) {
@@ -173,7 +173,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   ) => {
     setIsPullingMp(true);
     try {
-      const resp = await fetch("/api/marketplace/pull-products", {
+      const resp = await authenticatedFetch("/api/marketplace/pull-products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -355,7 +355,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const handleGenerateFreeImage = async (project: VideoProject) => {
     setGeneratingImageId(project.id);
     try {
-      const res = await fetch("/api/ai/generate-image", {
+      const res = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

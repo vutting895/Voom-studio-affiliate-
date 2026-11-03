@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Activity,
@@ -55,13 +56,13 @@ export const SystemHealthMonitor: React.FC<SystemHealthMonitorProps> = ({
       try {
         // 1. Measure API & Git Sync Endpoint Latency
         const t0 = performance.now();
-        const gitResp = await fetch("/api/git/status");
+        const gitResp = await authenticatedFetch("/api/git/status");
         const gitLatency = Math.round(performance.now() - t0);
         const gitData = await gitResp.json().catch(() => null);
 
         // 2. Measure MCP Infrastructure Endpoint Latency
         const t1 = performance.now();
-        const mcpResp = await fetch("/api/mcp/fly");
+        const mcpResp = await authenticatedFetch("/api/mcp/fly");
         const mcpLatency = Math.round(performance.now() - t1);
 
         const computedLatency = stressMode
