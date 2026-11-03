@@ -44,6 +44,7 @@ function headers(serviceRoleKey: string, extra?: Record<string, string>): Header
 async function readSnapshotRows(): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
   if (!config.endpoint || !config.serviceRoleKey) {
+    if (process.env.NODE_ENV === "production") throw new Error("Durable Supabase persistence is required in production.");
     // Fall back to local git-tracked core_state.json
     try {
       if (fs.existsSync(LOCAL_STATE_PATH)) {
@@ -64,6 +65,7 @@ async function readSnapshotRows(): Promise<Array<{ payload?: AffiliateCoreState 
     );
 
     if (!response.ok) {
+      if (process.env.NODE_ENV === "production") throw new Error("Supabase state read failed (HTTP " + response.status + ").");
       console.warn(`Supabase state read failed (HTTP ${response.status}). Falling back to local state.`);
       if (fs.existsSync(LOCAL_STATE_PATH)) {
         const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf-8");
@@ -74,6 +76,7 @@ async function readSnapshotRows(): Promise<Array<{ payload?: AffiliateCoreState 
 
     return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
   } catch (err) {
+    if (process.env.NODE_ENV === "production") throw err;
     console.warn("Supabase connection error during read:", err instanceof Error ? err.message : err);
     if (fs.existsSync(LOCAL_STATE_PATH)) {
       try {
@@ -112,22 +115,24 @@ let writeQueue: Promise<void> = Promise.resolve();
 
 export async function saveAffiliateCoreState(state: AffiliateCoreState): Promise<void> {
   const snapshot = JSON.parse(JSON.stringify(state)) as AffiliateCoreState;
-  
-  // Always save locally to server/data/core_state.json for git tracking / local sync
-  try {
-    const dir = path.dirname(LOCAL_STATE_PATH);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+  const config = getPersistenceConfig();
+  const production = process.env.NODE_ENV === "production";
+  if (production && (!config.endpoint || !config.serviceRoleKey)) throw new Error("Durable Supabase persistence is required in production.");
+
+  // Local snapshots are permitted only for development; customer state is never written to a deployed filesystem or Git workspace.
+  if (!production) {
+    try {
+      const dir = path.dirname(LOCAL_STATE_PATH);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(LOCAL_STATE_PATH, JSON.stringify(snapshot, null, 2), "utf-8");
+    } catch (e) {
+      console.warn("Failed to write local development snapshot:", e);
     }
-    fs.writeFileSync(LOCAL_STATE_PATH, JSON.stringify(snapshot, null, 2), "utf-8");
-  } catch (e) {
-    console.warn("Failed to write local core_state.json:", e);
   }
 
   const write = writeQueue.then(async () => {
-    const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
-      // Local-only mode (git-tracked) is fully satisfied by local write above
+      if (production) throw new Error("Durable Supabase persistence is required in production.");
       return;
     }
 
