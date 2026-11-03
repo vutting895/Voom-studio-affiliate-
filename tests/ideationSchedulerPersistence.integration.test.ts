@@ -183,6 +183,28 @@ test("ideation scheduler settings survive restart and remain disabled", async ()
     assert.equal(row.auto_publish_immediately, false);
     assert.equal(row.custom_niche_keyword, "desk setup");
 
+    const writesBeforeExecutionAttempts = savedRules.size;
+    const rejectedRunNow = await request("/api/functions/ideationScheduler", {
+      method: "POST",
+      body: JSON.stringify({ run_now: true, batch_size_per_run: 5 }),
+    });
+    assert.equal(rejectedRunNow.status, 503);
+    const rejectedRunNowPayload = await rejectedRunNow.json() as Record<string, unknown>;
+    assert.equal(rejectedRunNowPayload.code, "IDEATION_EXECUTION_UNAVAILABLE");
+    assert.equal(rejectedRunNowPayload.execution_implemented, false);
+    assert.equal(savedRules.size, writesBeforeExecutionAttempts, "run_now must not mutate scheduler persistence");
+
+    const rejectedBatch = await request("/api/functions/ideateContentBatch", {
+      method: "POST",
+      body: JSON.stringify({ batch_size: 5, auto_publish_immediately: true }),
+    });
+    assert.equal(rejectedBatch.status, 503);
+    const rejectedBatchPayload = await rejectedBatch.json() as Record<string, unknown>;
+    assert.equal(rejectedBatchPayload.code, "IDEATION_EXECUTION_UNAVAILABLE");
+    assert.equal(rejectedBatchPayload.execution_implemented, false);
+    assert.equal(rejectedBatchPayload.auto_publishing_enabled, false);
+    assert.equal(savedRules.size, writesBeforeExecutionAttempts, "batch endpoint must not mutate scheduler persistence");
+
     const invalid = await request("/api/functions/ideationScheduler", {
       method: "POST",
       body: JSON.stringify({ daily_run_times: ["25:90"] }),

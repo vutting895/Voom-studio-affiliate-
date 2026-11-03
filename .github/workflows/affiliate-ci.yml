@@ -2,7 +2,7 @@ name: Affiliate CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/persist-disabled-ideation-scheduler-20261104]
   push:
     branches: [main]
 

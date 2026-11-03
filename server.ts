@@ -2028,16 +2028,18 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
-const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
-  try {
-    const result = await executeContentIdeationBatch(req.body || {});
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Failed to execute automated content ideation batch",
-    });
-  }
-};
+function ideationExecutionUnavailable(res: express.Response) {
+  return res.status(503).json({
+    ok: false,
+    code: "IDEATION_EXECUTION_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
+    error: "Ideation execution is disabled until verified source ingestion, durable tenant-scoped outputs, a real AI worker, and real media upload are implemented.",
+  });
+}
+
+const handleIdeateContentBatch = (_req: express.Request, res: express.Response) =>
+  ideationExecutionUnavailable(res);
 
 app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
 app.post("/functions/ideateContentBatch", handleIdeateContentBatch);
@@ -2088,6 +2090,10 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     custom_niche_keyword,
     run_now,
   } = req.body || {};
+
+  // Saving schedule preferences is supported; executing a synthetic batch is not.
+  // Reject before database reads/writes or in-memory state mutation.
+  if (run_now) return ideationExecutionUnavailable(res);
 
   let existingRule: PersistedIdeationSchedulerRule | null;
   let nextState: ContentIdeationSchedule;
@@ -2160,29 +2166,6 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     return schedulerPersistenceUnavailable(res);
   }
   ideationScheduleState = nextState;
-
-  if (run_now) {
-    try {
-      await executeContentIdeationBatch({
-        batch_size: ideationScheduleState.batch_size_per_run,
-        sources: ideationScheduleState.sources_enabled,
-        custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
-        target_channels: ideationScheduleState.target_channels,
-        auto_publish_immediately: false,
-      });
-      try {
-        await persistIdeationSchedulerRule(ownerId, ideationScheduleState, existingRule);
-      } catch {
-        return schedulerPersistenceUnavailable(res);
-      }
-    } catch {
-      return res.status(503).json({
-        ok: false,
-        code: "IDEATION_RUN_UNAVAILABLE",
-        error: "Manual ideation could not be completed; scheduled execution remains disabled.",
-      });
-    }
-  }
 
   return res.json(ideationScheduleState);
 };
