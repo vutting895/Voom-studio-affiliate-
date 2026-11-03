@@ -3,6 +3,10 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { test } from "node:test";
+import {
+  registerV2DomainRoutes,
+  type V2DomainRouteContext,
+} from "../server/v2DomainRoutes.ts";
 
 const ownerId = "11111111-1111-4111-8111-111111111111";
 const foreignId = "22222222-2222-4222-8222-222222222222";
@@ -19,6 +23,53 @@ async function reservePort(): Promise<number> {
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   return port;
 }
+
+const approvedV2Routes = [
+  "GET /api/ai/jobs",
+  "GET /api/ai/jobs/:jobId",
+  "POST /api/ai/jobs",
+  "POST /api/ai/jobs/:jobId/retry",
+  "GET /api/media",
+  "POST /api/media",
+  "GET /api/audit",
+];
+
+test("V2 route filter registers only the approved persistence endpoints", () => {
+  const registered: string[] = [];
+  const fakeApp: any = {};
+  fakeApp.get = (paths: string | string[]) => {
+    for (const path of Array.isArray(paths) ? paths : [paths]) {
+      registered.push("GET " + path);
+    }
+    return fakeApp;
+  };
+  fakeApp.post = (paths: string | string[]) => {
+    for (const path of Array.isArray(paths) ? paths : [paths]) {
+      registered.push("POST " + path);
+    }
+    return fakeApp;
+  };
+
+  const context: V2DomainRouteContext = {
+    getVideoProjects: () => [],
+    getScheduledPosts: () => [],
+    getUsers: () => [],
+    getMarketplaceAccounts: () => ({}),
+    getPulledAffiliateProducts: () => [],
+    getAutoPilotState: () => ({ enabled: false }),
+    getIdeationScheduleState: () => ({ enabled: false }),
+    executeContentIdeationBatch: async () => ({ created_projects: [], created_posts: [] }),
+  };
+  const approved = new Set(approvedV2Routes);
+  registerV2DomainRoutes(fakeApp, context, {
+    routeFilter: (method, paths) => {
+      const candidates = Array.isArray(paths) ? paths : [paths];
+      return candidates.every((path) => approved.has(method + " " + path));
+    },
+  });
+
+  assert.deepEqual(registered.sort(), [...approvedV2Routes].sort());
+});
 
 test("active server exposes owner-gated durable V2 persistence routes only", async () => {
   const appPort = await reservePort();
