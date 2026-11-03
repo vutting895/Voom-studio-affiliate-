@@ -308,6 +308,10 @@ test("Dockerfile and ignore files enforce tsx runtime loader, build verification
   assert.match(dockerfile, /NODE_OPTIONS="--import tsx"/);
   assert.match(dockerfile, /npm run lint && npm run build/);
   assert.match(dockerfile, /HEALTHCHECK/);
+  assert.match(dockerfile, /\/healthz/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_URL/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(dockerfile, /ARG SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(dockerfile, /CMD \["npm", "run", "start"\]/);
   assert.match(dockerignore, /server\/data\/\*\.json/);
   assert.match(gitignore, /server\/data\/\*\.json/);
