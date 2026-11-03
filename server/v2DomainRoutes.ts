@@ -769,7 +769,7 @@ export function registerV2DomainRoutes(
       metadata: { attempts: job.attempts },
     }))) return auditPersistenceUnavailable(res);
 
-    return res.json({ ok: true, job });
+    return res.json({ ok: true, execution_implemented: false, job });
   });
 
   // --------------------------------------------------------------------------

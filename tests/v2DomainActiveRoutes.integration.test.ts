@@ -202,6 +202,17 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     assert.equal(createdJobPayload.job.owner_id, ownerId);
     assert.equal(createdJobPayload.job.output_payload, undefined);
 
+    const retryResponse = await request(
+      "/api/ai/jobs/" + createdJobPayload.job.id + "/retry",
+      { method: "POST" },
+      "owner-test-token",
+    );
+    assert.equal(retryResponse.status, 200);
+    const retryPayload = await retryResponse.json() as Record<string, any>;
+    assert.equal(retryPayload.execution_implemented, false);
+    assert.equal(retryPayload.job.status, "queued");
+    assert.equal(retryPayload.job.output_payload, undefined);
+
     const createdMediaResponse = await request(
       "/api/media",
       {
@@ -221,7 +232,7 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     const auditResponse = await request("/api/audit", {}, "owner-test-token");
     assert.equal(auditResponse.status, 200);
     const auditPayload = await auditResponse.json() as Record<string, any>;
-    assert.equal(auditPayload.total, 2);
+    assert.equal(auditPayload.total, 3);
     assert.ok(auditPayload.logs.every((row: Record<string, unknown>) => row.owner_id === ownerId));
 
     await stopApp();
