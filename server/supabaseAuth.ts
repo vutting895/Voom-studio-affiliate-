@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, Response as ExpressResponse } from "express";
 
 export interface VerifiedSupabaseUser {
   id: string;
@@ -88,7 +88,7 @@ export async function verifySupabaseAccessToken(
  * returned by Supabase Auth, never from request params, body, or metadata.
  */
 export function requireSupabaseAuth(options: SupabaseAuthOptions = {}) {
-  return async (req: AuthenticatedAffiliateRequest, res: Response, next: NextFunction) => {
+  return async (req: AuthenticatedAffiliateRequest, res: ExpressResponse, next: NextFunction) => {
     const authorization = req.header("authorization") || "";
     const match = /^Bearer ([^\s]+)$/i.exec(authorization);
     if (!match) {
