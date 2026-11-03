@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "../services/apiClient";
 import React, { useState, useEffect } from "react";
 import {
   Clapperboard,
@@ -113,7 +114,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
   const [renderingEpKey, setRenderingEpKey] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/series")
+    authenticatedFetch("/api/series")
       .then((r) => r.json())
       .then((data) => {
         if (data?.ok && Array.isArray(data.series)) {
@@ -125,7 +126,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
       })
       .catch(() => {});
 
-    fetch("/api/marketplace/accounts")
+    authenticatedFetch("/api/marketplace/accounts")
       .then((r) => r.json())
       .then((data) => {
         if (data?.ok && Array.isArray(data.products)) {
@@ -157,7 +158,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
     e.preventDefault();
     setGeneratingSeries(true);
     try {
-      const resp = await fetch("/api/series/generate", {
+      const resp = await authenticatedFetch("/api/series/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -206,7 +207,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
   ) => {
     setExportingSeriesId(series.id);
     try {
-      const resp = await fetch(`/api/series/${series.id}/export-to-pipeline`, {
+      const resp = await authenticatedFetch(`/api/series/${series.id}/export-to-pipeline`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -235,7 +236,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
     const key = `${series.id}_ep${ep.episode_number}`;
     setRenderingEpKey(key);
     try {
-      const resp = await fetch("/api/ai/generate-image", {
+      const resp = await authenticatedFetch("/api/ai/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
