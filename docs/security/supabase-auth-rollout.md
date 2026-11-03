@@ -7,7 +7,15 @@ The frontend requires these public values at build time:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-For Docker builds, pass only these public configuration values as build arguments. They are embedded in the browser bundle and are not secrets. Never pass `SUPABASE_SERVICE_ROLE_KEY`, OAuth client secrets, access tokens, or any other secret as a build argument or `VITE_*` variable.
+For Docker builds, pass only these public configuration values as build arguments. They are embedded in the browser bundle and are not secrets. The Fly config declares empty `[build.args]` placeholders; supply the actual public values at deploy time:
+
+```sh
+fly deploy \
+  --build-arg VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+  --build-arg VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_SUPABASE_PUBLISHABLE_KEY"
+```
+
+The values must be available in the shell performing the build. Fly runtime `[env]` values and `fly secrets` are not supplied to the image build. Never pass `SUPABASE_SERVICE_ROLE_KEY`, OAuth client secrets, access tokens, or any other secret as a build argument or `VITE_*` variable.
 
 ## Server-only runtime configuration
 
