@@ -12,6 +12,7 @@ import {
   loadAffiliateCoreState,
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
+import { registerV2DomainRoutes } from "./server/v2DomainRoutes.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
@@ -4974,6 +4975,37 @@ async function startServer() {
   } else {
     console.warn("Supabase persistence is not configured; local development uses in-memory demo data.");
   }
+
+  // Only expose persistence APIs reviewed for this runtime. Placeholder
+  // marketplace, session, scheduler, social, secrets, and automation routes stay unregistered.
+  const activeV2PersistenceRoutes = new Set([
+    "GET /api/ai/jobs",
+    "GET /api/ai/jobs/:jobId",
+    "POST /api/ai/jobs",
+    "POST /api/ai/jobs/:jobId/retry",
+    "GET /api/media",
+    "POST /api/media",
+    "GET /api/audit",
+  ]);
+  registerV2DomainRoutes(
+    app,
+    {
+      getVideoProjects: () => videoProjects,
+      getScheduledPosts: () => scheduledPosts,
+      getUsers: () => users,
+      getMarketplaceAccounts: () => marketplaceAccounts,
+      getPulledAffiliateProducts: () => pulledAffiliateProducts,
+      getAutoPilotState: () => autoPilotState,
+      getIdeationScheduleState: () => ideationScheduleState,
+      executeContentIdeationBatch: (options) => executeContentIdeationBatch(options),
+    },
+    {
+      routeFilter: (method, paths) => {
+        const candidates = Array.isArray(paths) ? paths : [paths];
+        return candidates.every((path) => activeV2PersistenceRoutes.has(method + " " + path));
+      },
+    },
+  );
 
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

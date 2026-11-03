@@ -227,8 +227,23 @@ export interface V2DomainRouteContext {
 
 export function registerV2DomainRoutes(
   app: Express,
-  ctx: V2DomainRouteContext
+  ctx: V2DomainRouteContext,
+  options: {
+    routeFilter?: (method: "GET" | "POST", path: string | string[]) => boolean;
+  } = {}
 ): void {
+  const routeRegistrar = {
+    get: (...args: any[]) => {
+      const [path, ...handlers] = args;
+      if (options.routeFilter && !options.routeFilter("GET", path)) return app;
+      return (app.get as any)(path, ...handlers);
+    },
+    post: (...args: any[]) => {
+      const [path, ...handlers] = args;
+      if (options.routeFilter && !options.routeFilter("POST", path)) return app;
+      return (app.post as any)(path, ...handlers);
+    },
+  } as Pick<Express, "get" | "post">;
   const aiJobsById = new Map<string, AiJobRecord>();
   const aiJobsByIdempotencyKey = new Map<string, AiJobRecord>();
   const mediaAssetsById = new Map<string, MediaAssetRecord>();
@@ -396,12 +411,12 @@ export function registerV2DomainRoutes(
     });
   };
 
-  app.get(["/api/healthz", "/api/health/readiness"], handleHealthz);
+  routeRegistrar.get(["/api/healthz", "/api/health/readiness"], handleHealthz);
 
   // --------------------------------------------------------------------------
   // 2. GET & POST /api/auth/session — ตรวจสอบ Session & Owner Gate
   // --------------------------------------------------------------------------
-  app.get("/api/auth/session", (req, res) => {
+  routeRegistrar.get("/api/auth/session", (req, res) => {
     const ownerGate = getOwnerGateConfig();
     const verification = verifyOwnerRequest(req);
     const ownerId = resolveRequestOwnerId(req);
@@ -421,7 +436,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/auth/session", async (req, res) => {
+  routeRegistrar.post("/api/auth/session", async (req, res) => {
     const verification = verifyOwnerRequest(req);
     const ownerId = resolveRequestOwnerId(req);
     if (!verification.authorized) {
@@ -464,7 +479,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 3. /api/marketplace — จัดการบัญชี Affiliate (marketplace_accounts)
   // --------------------------------------------------------------------------
-  app.get("/api/marketplace", (req, res) => {
+  routeRegistrar.get("/api/marketplace", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const accountsObj = ctx.getMarketplaceAccounts();
     const accounts = Object.values(accountsObj).map((acc: any) =>
@@ -489,7 +504,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 4. /api/ai/jobs — durable tenant-scoped jobs (Supabase is source of truth)
   // --------------------------------------------------------------------------
-  app.get("/api/ai/jobs", async (req, res) => {
+  routeRegistrar.get("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -512,6 +527,7 @@ export function registerV2DomainRoutes(
         owner_id: ownerId,
         table: "ai_jobs",
         persistence: configured ? "supabase" : "development_memory",
+        execution_implemented: false,
         jobs,
       });
     } catch (error) {
@@ -519,7 +535,7 @@ export function registerV2DomainRoutes(
     }
   });
 
-  app.get("/api/ai/jobs/:jobId", async (req, res) => {
+  routeRegistrar.get("/api/ai/jobs/:jobId", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -538,13 +554,13 @@ export function registerV2DomainRoutes(
       if (!job || job.owner_id !== ownerId) {
         return res.status(404).json({ ok: false, error: "AI job not found" });
       }
-      return res.json({ ok: true, job });
+      return res.json({ ok: true, execution_implemented: false, job });
     } catch (error) {
       return persistenceFailed(res, "AI job lookup", error);
     }
   });
 
-  app.post("/api/ai/jobs", async (req, res) => {
+  routeRegistrar.post("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "aijob");
     const configured = isAffiliatePersistenceConfigured();
@@ -568,6 +584,7 @@ export function registerV2DomainRoutes(
     if (existing) {
       return res.status(200).json({
         ok: true,
+        execution_implemented: false,
         idempotent_replay: true,
         job: existing,
       });
@@ -600,7 +617,7 @@ export function registerV2DomainRoutes(
       owner_id: ownerId,
       idempotency_key: idempotencyKey,
       job_type: jobType,
-      status: simulateFailureOnce ? "retrying" : "succeeded",
+      status: simulateFailureOnce ? "retrying" : "queued",
       attempts: 1,
       max_attempts: maxAttempts,
       next_retry_at: simulateFailureOnce
@@ -612,15 +629,9 @@ export function registerV2DomainRoutes(
         req.body?.input_payload || req.body || {},
         ownerId
       ),
-      output_payload: simulateFailureOnce
-        ? undefined
-        : {
-            completed_at: now,
-            auto_post: false,
-            queue_mode: "durable_worker",
-          },
+      output_payload: undefined,
       error: simulateFailureOnce
-        ? "Transient upstream timeout; scheduled automatic retry with backoff."
+        ? "Retryable test state only; no AI worker has executed this job."
         : undefined,
       created_date: now,
       updated_date: now,
@@ -643,6 +654,7 @@ export function registerV2DomainRoutes(
         if (canonical.id !== job.id) {
           return res.status(200).json({
             ok: true,
+            execution_implemented: false,
             idempotent_replay: true,
             job: canonical,
           });
@@ -668,12 +680,13 @@ export function registerV2DomainRoutes(
 
     return res.status(201).json({
       ok: true,
+      execution_implemented: false,
       idempotent_replay: false,
       job,
     });
   });
 
-  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
+  routeRegistrar.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -724,14 +737,10 @@ export function registerV2DomainRoutes(
 
     const now = new Date().toISOString();
     job.attempts += 1;
-    job.status = "succeeded";
+    job.status = "queued";
     job.next_retry_at = undefined;
     job.error = undefined;
-    job.output_payload = {
-      completed_at: now,
-      retried_attempt: job.attempts,
-      auto_post: false,
-    };
+    job.output_payload = undefined;
     job.updated_date = now;
 
     if (configured) {
@@ -752,7 +761,7 @@ export function registerV2DomainRoutes(
     if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
-      action: "ai_job.retry.succeeded",
+      action: "ai_job.retry.queued",
       resource_type: "ai_jobs",
       resource_id: job.id,
       status: "succeeded",
@@ -766,7 +775,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 5. /api/media — durable metadata registry; binary upload remains unimplemented
   // --------------------------------------------------------------------------
-  app.get("/api/media", async (req, res) => {
+  routeRegistrar.get("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -798,7 +807,7 @@ export function registerV2DomainRoutes(
     }
   });
 
-  app.post("/api/media", async (req, res) => {
+  routeRegistrar.post("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "media");
     const configured = isAffiliatePersistenceConfigured();
@@ -917,7 +926,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 6. /api/scheduler — ตั้งเวลาทำงาน (scheduled_posts & automation_rules)
   // --------------------------------------------------------------------------
-  app.get("/api/scheduler", (req, res) => {
+  routeRegistrar.get("/api/scheduler", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const posts = ctx.getScheduledPosts().map((p: any) => ({
       ...p,
@@ -939,7 +948,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 7. /api/social/accounts — เชื่อมต่อ Social (social_accounts Metadata Only)
   // --------------------------------------------------------------------------
-  app.get("/api/social/accounts", (req, res) => {
+  routeRegistrar.get("/api/social/accounts", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     res.json({
       ok: true,
@@ -954,7 +963,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/social/accounts/connect", async (req, res) => {
+  routeRegistrar.post("/api/social/accounts/connect", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     if (!(await appendAuditLog({
       owner_id: ownerId,
@@ -974,7 +983,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 8. /api/automation — ควบคุม Auto-Pilot (automation_rules, fail-closed)
   // --------------------------------------------------------------------------
-  app.get(["/api/automation", "/api/automation/status"], (req, res) => {
+  routeRegistrar.get(["/api/automation", "/api/automation/status"], (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     res.json({
@@ -986,7 +995,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/toggle", async (req, res) => {
+  routeRegistrar.post("/api/automation/toggle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
@@ -1006,7 +1015,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/cycle", async (req, res) => {
+  routeRegistrar.post("/api/automation/cycle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
@@ -1027,7 +1036,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/ideate", async (req, res) => {
+  routeRegistrar.post("/api/automation/ideate", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "ideate");
     const result = await ctx.executeContentIdeationBatch({
@@ -1052,7 +1061,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 9. /api/secrets/connections — จัดการการเชื่อมต่อ Secret (Metadata Only)
   // --------------------------------------------------------------------------
-  app.get("/api/secrets/connections", (req, res) => {
+  routeRegistrar.get("/api/secrets/connections", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const connections = buildSecretConnectionsMetadata(ownerId);
     res.json({
@@ -1065,7 +1074,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/secrets/connections", async (req, res) => {
+  routeRegistrar.post("/api/secrets/connections", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     // Reject any attempt to store raw secrets via client API; secrets must stay in Server Env
     if (
@@ -1106,7 +1115,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 10. /api/audit — ตรวจสอบประวัติการทำงาน (audit_logs)
   // --------------------------------------------------------------------------
-  app.get("/api/audit", async (req, res) => {
+  routeRegistrar.get("/api/audit", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     let logs: AuditLogRecord[];
     if (isAffiliatePersistenceConfigured()) {
