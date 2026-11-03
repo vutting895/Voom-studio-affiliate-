@@ -113,3 +113,48 @@ test("middleware rejects requests without a bearer token", async () => {
   assert.equal(responseBody.code, "AUTH_REQUIRED");
   assert.equal(nextCalled, false);
 });
+
+
+test("aborts stalled Supabase Auth verification at the configured deadline", async () => {
+  let receivedSignal: AbortSignal | undefined;
+  await assert.rejects(
+    () => verifySupabaseAccessToken("slow-token", {
+      supabaseUrl: "https://affiliate-test.supabase.co",
+      publicApiKey: "test-key",
+      timeoutMs: 5,
+      fetchImpl: ((_input, init) => new Promise<Response>((_resolve, reject) => {
+        receivedSignal = init?.signal as AbortSignal;
+        receivedSignal.addEventListener("abort", () => reject(new Error("request aborted")), { once: true });
+      })) as typeof fetch,
+    }),
+    /request aborted/
+  );
+  assert.equal(receivedSignal?.aborted, true);
+});
+
+test("returns 503 when Supabase Auth verification exceeds its deadline", async () => {
+  const req: any = {
+    header: (name: string) => name.toLowerCase() === "authorization" ? "Bearer slow-token" : undefined,
+  };
+  let statusCode = 0;
+  let responseBody: any;
+  const res: any = {
+    status(code: number) { statusCode = code; return this; },
+    json(body: unknown) { responseBody = body; return this; },
+  };
+  let nextCalled = false;
+  const middleware = requireSupabaseAuth({
+    supabaseUrl: "https://affiliate-test.supabase.co",
+    publicApiKey: "test-key",
+    timeoutMs: 5,
+    fetchImpl: ((_input, init) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal as AbortSignal;
+      signal.addEventListener("abort", () => reject(new Error("request aborted")), { once: true });
+    })) as typeof fetch,
+  });
+
+  await middleware(req, res, (() => { nextCalled = true; }) as any);
+  assert.equal(statusCode, 503);
+  assert.equal(responseBody.code, "AUTH_UNAVAILABLE");
+  assert.equal(nextCalled, false);
+});
