@@ -4831,8 +4831,6 @@ async function startServer() {
           )
         : [];
       deletedVideoProjects.clear();
-      const legacyDemoUserIds = new Set(["usr_01", "usr_02", "usr_03"]);
-      const legacyDemoVideoProjectIds = new Set(["vp_8849201a", "vp_7721904b", "vp_5510398c"]);
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
         if (!legacyDemoVideoProjectIds.has(id)) {
           deletedVideoProjects.set(id, record as VideoProject);
