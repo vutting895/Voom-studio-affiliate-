@@ -4125,20 +4125,6 @@ app.post("/api/ai/generate-image", async (req, res) => {
   return res.status(503).json({ ok: false, error: "Image generation is unavailable because no configured AI provider returned an image. No sample image is presented as generated output.", code: "IMAGE_GENERATION_UNAVAILABLE", aspectRatio, latency_ms: Date.now() - startedAt });
 });
 
-app.post("/api/ai/generate-video", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
-  const startedAt = Date.now();
-  res.json({
-    ok: true,
-    model_used: "gemini-omni-1.1-flash",
-    aspectRatio,
-    durationSeconds,
-    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
-    latency_ms: Date.now() - startedAt,
-  });
-});
-
 app.post("/api/ai/transcribe-audio", async (req, res) => {
   const { language = "th-TH" } = req.body || {};
   return res.status(503).json({ ok: false, error: "Audio transcription provider is not configured. No sample transcript is returned as real transcription.", code: "TRANSCRIPTION_UNAVAILABLE", language });
@@ -4569,10 +4555,7 @@ app.post("/api/series/generate", async (req, res) => {
         product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
         video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
         video_url: "",
-        keyframe_url:
-          i % 2 === 0
-            ? "/src/assets/hero_gadget_collage.png"
-            : "/src/assets/serum_Bottle_studio.png",
+        keyframe_url: "",
         status: "script_ready",
         scheduled_time_slot: sampleSlots[i % sampleSlots.length],
         estimated_views: "ยังไม่มีข้อมูลยอดวิวจริง",
@@ -4869,7 +4852,7 @@ app.post("/api/system/setup-config", (req, res) => {
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
