@@ -205,6 +205,20 @@ test("ideation scheduler settings survive restart and remain disabled", async ()
     assert.equal(rejectedBatchPayload.auto_publishing_enabled, false);
     assert.equal(savedRules.size, writesBeforeExecutionAttempts, "batch endpoint must not mutate scheduler persistence");
 
+    const anonymousBatch = await request(
+      "/api/functions/ideateContentBatch",
+      { method: "POST", body: JSON.stringify({ batch_size: 1 }) },
+      "",
+    );
+    assert.equal(anonymousBatch.status, 401, "batch endpoint must reject unauthenticated callers");
+
+    const foreignBatch = await request(
+      "/api/functions/ideateContentBatch",
+      { method: "POST", body: JSON.stringify({ batch_size: 1 }) },
+      "foreign-test-token",
+    );
+    assert.equal(foreignBatch.status, 403, "batch endpoint must reject foreign tenants");
+
     const invalid = await request("/api/functions/ideationScheduler", {
       method: "POST",
       body: JSON.stringify({ daily_run_times: ["25:90"] }),
