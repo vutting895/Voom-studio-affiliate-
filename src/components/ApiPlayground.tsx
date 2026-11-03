@@ -675,7 +675,7 @@ ${activeSpec.clientCode}`;
   const methodBadgeColor = (m: EndpointSpec["method"]) => {
     switch (m) {
       case "GET":
-        return "text-[#C6F24E]";
+        return "text-[#06B6D4]";
       case "POST":
         return "text-amber-400";
       case "PUT":
@@ -692,7 +692,7 @@ ${activeSpec.clientCode}`;
       <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] uppercase mb-1">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase mb-1">
               <Shield className="w-3.5 h-3.5" />
               <span>ADMIN DEVELOPER CONSOLE · VOOM REST API</span>
             </div>
@@ -707,7 +707,7 @@ ${activeSpec.clientCode}`;
           <button
             onClick={handleRun}
             disabled={isLoading}
-            className="px-4 py-2.5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-[#0E0E11]" />
             <span>{isLoading ? "กำลังเรียก API..." : "Run Endpoint สด"}</span>
@@ -719,14 +719,14 @@ ${activeSpec.clientCode}`;
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-xs font-mono-tabular">
-                <KeyRound className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <KeyRound className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span className="text-white font-bold">
                   FLY.IO READ-ONLY MCP CONNECTOR (https://mcp.fly.io · App: voom-studio-affiliate)
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                     flyMcpStatus?.connection_status === "Connected"
-                      ? "bg-[#C6F24E]/15 text-[#C6F24E] border border-[#C6F24E]/40"
+                      ? "bg-[#06B6D4]/15 text-[#06B6D4] border border-[#06B6D4]/40"
                       : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
                   }`}
                 >
@@ -746,14 +746,14 @@ ${activeSpec.clientCode}`;
                 disabled={flyAuthLoading}
                 className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer border border-zinc-700"
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span>Run Diagnostics</span>
               </button>
               <button
                 type="button"
                 onClick={handleFlyMcpOAuthPopup}
                 disabled={flyAuthLoading}
-                className="px-3 py-1.5 rounded-lg bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>OAuth 2.1 Login (Read-Only)</span>
@@ -764,15 +764,15 @@ ${activeSpec.clientCode}`;
           {/* Read-Only Permission Policy Matrix */}
           <div className="mt-3 pt-3 border-t border-zinc-800/80 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono-tabular">
             <div className="bg-[#141419] border border-zinc-800/80 rounded-lg p-2.5">
-              <div className="text-[#C6F24E] font-bold mb-1.5">
+              <div className="text-[#06B6D4] font-bold mb-1.5">
                 อนุมัติเฉพาะสิทธิ์อ่านข้อมูล (Approved Read-Only Scopes):
               </div>
               <ul className="space-y-1 text-zinc-300">
-                <li>• Apps / Machines: <span className="text-[#C6F24E]">Read</span> (<code>apps:read, machines:read</code>)</li>
-                <li>• Volumes: <span className="text-[#C6F24E]">Read</span> (<code>volumes:read</code>)</li>
-                <li>• Secrets: <span className="text-[#C6F24E]">Read metadata</span> (<code>secrets:read_metadata</code>)</li>
-                <li>• Network / Certificates: <span className="text-[#C6F24E]">Read</span> (<code>network:read, certificates:read</code>)</li>
-                <li>• Organization: <span className="text-[#C6F24E]">อ่านข้อมูลระบุตัวตน</span> (<code>org:read</code>)</li>
+                <li>• Apps / Machines: <span className="text-[#06B6D4]">Read</span> (<code>apps:read, machines:read</code>)</li>
+                <li>• Volumes: <span className="text-[#06B6D4]">Read</span> (<code>volumes:read</code>)</li>
+                <li>• Secrets: <span className="text-[#06B6D4]">Read metadata</span> (<code>secrets:read_metadata</code>)</li>
+                <li>• Network / Certificates: <span className="text-[#06B6D4]">Read</span> (<code>network:read, certificates:read</code>)</li>
+                <li>• Organization: <span className="text-[#06B6D4]">อ่านข้อมูลระบุตัวตน</span> (<code>org:read</code>)</li>
               </ul>
             </div>
             <div className="bg-[#141419] border border-rose-500/20 rounded-lg p-2.5">
@@ -802,7 +802,7 @@ ${activeSpec.clientCode}`;
                 onClick={() => handleSelectGroup(grp)}
                 className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                   activeGroup === grp
-                    ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                    ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
                     : "bg-[#0E0E11] text-zinc-300 border-zinc-800 hover:border-zinc-700"
                 }`}
               >
@@ -824,7 +824,7 @@ ${activeSpec.clientCode}`;
               onClick={() => setSelectedEndpoint(ep.id)}
               className={`px-3 py-2 rounded-xl text-xs font-mono-tabular transition-colors cursor-pointer border ${
                 activeSpec.id === ep.id
-                  ? "bg-zinc-800 text-white border-[#C6F24E]/60"
+                  ? "bg-zinc-800 text-white border-[#06B6D4]/60"
                   : "bg-[#0E0E11] text-zinc-400 border-zinc-800 hover:text-zinc-200"
               }`}
             >
@@ -841,7 +841,7 @@ ${activeSpec.clientCode}`;
           <div className="lg:col-span-5 bg-[#0E0E11] border border-zinc-800 rounded-xl p-4">
             <div className="flex items-center justify-between text-xs text-zinc-400 mb-3">
               <span className="flex items-center gap-1.5 font-mono-tabular">
-                <Code2 className="w-4 h-4 text-[#C6F24E]" />
+                <Code2 className="w-4 h-4 text-[#06B6D4]" />
                 <span>VOOM API Client Example</span>
               </span>
               <button
@@ -849,7 +849,7 @@ ${activeSpec.clientCode}`;
                 className="text-zinc-400 hover:text-white flex items-center gap-1 cursor-pointer"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-[#C6F24E]" />
+                  <Check className="w-3.5 h-3.5 text-[#06B6D4]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -864,11 +864,11 @@ ${activeSpec.clientCode}`;
           <div className="lg:col-span-7 bg-[#0E0E11] border border-zinc-800 rounded-xl p-4">
             <div className="flex items-center justify-between text-xs text-zinc-400 font-mono-tabular mb-3">
               <span>Live Response Payload (JSON)</span>
-              <span className="text-[#C6F24E]">
+              <span className="text-[#06B6D4]">
                 {activeSpec.method} {activeSpec.path}
               </span>
             </div>
-            <pre className="text-xs font-mono-tabular text-[#C6F24E] overflow-x-auto max-h-80 leading-relaxed">
+            <pre className="text-xs font-mono-tabular text-[#06B6D4] overflow-x-auto max-h-80 leading-relaxed">
               {responseJson}
             </pre>
           </div>
@@ -878,7 +878,7 @@ ${activeSpec.clientCode}`;
         {activeGroup !== "Functions" && (
           <div className="bg-[#0E0E11] border border-zinc-800 rounded-xl p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-white mb-3">
-              <Layers className="w-4 h-4 text-[#C6F24E]" />
+              <Layers className="w-4 h-4 text-[#06B6D4]" />
               <span>{activeGroup} Schema Specification</span>
             </div>
             <div className="overflow-x-auto">
@@ -894,7 +894,7 @@ ${activeSpec.clientCode}`;
                 <tbody className="divide-y divide-zinc-800/60 font-mono-tabular">
                   {ENTITY_SCHEMAS[activeGroup].map((row) => (
                     <tr key={row.field} className="hover:bg-zinc-900/40">
-                      <td className="py-2 px-3 text-[#C6F24E] font-semibold">
+                      <td className="py-2 px-3 text-[#06B6D4] font-semibold">
                         {row.field}
                       </td>
                       <td className="py-2 px-3 text-zinc-300">{row.type}</td>

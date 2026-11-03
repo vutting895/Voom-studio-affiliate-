@@ -177,13 +177,13 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
       <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] mb-1">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] mb-1">
               <span>ADMIN LAB · BIOSCIENCE INGREDIENT & LITERATURE VERIFIER</span>
               <span aria-hidden="true">·</span>
               <span>PUBCHEM PUG REST + EUROPE PMC</span>
             </div>
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <FlaskConical className="w-5 h-5 text-[#C6F24E]" />
+              <FlaskConical className="w-5 h-5 text-[#06B6D4]" />
               <span>ตรวจสอบสารสำคัญสกินแคร์/อาหารเสริม & งานวิจัยอ้างอิงสำหรับทำคลิปรีวิว</span>
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
@@ -206,7 +206,7 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
                 searchQuery.toLowerCase() === item.query
-                  ? "bg-[#C6F24E]/15 text-[#C6F24E] border-[#C6F24E]/50"
+                  ? "bg-[#06B6D4]/15 text-[#06B6D4] border-[#06B6D4]/50"
                   : "bg-[#0E0E11] text-zinc-300 border-zinc-800 hover:border-zinc-700"
               }`}
             >
@@ -230,13 +230,13 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="พิมพ์ชื่อสารสำคัญภาษาอังกฤษ เช่น niacinamide, salicylic acid, glutathione..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
           <button
             type="submit"
             disabled={isLoading}
-            className="px-5 py-2.5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-xs cursor-pointer shrink-0"
+            className="px-5 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs cursor-pointer shrink-0"
           >
             {isLoading ? "กำลังค้นหา..." : "ค้นหาข้อมูลโมเลกุล"}
           </button>
@@ -257,7 +257,7 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
           <div className="lg:col-span-6 bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-zinc-800 pb-4">
               <div>
-                <div className="text-xs font-mono-tabular text-[#C6F24E]">
+                <div className="text-xs font-mono-tabular text-[#06B6D4]">
                   [Experimentally & Computationally Curated · PubChem CID: {compound.CID}]
                 </div>
                 <h3 className="text-lg font-bold text-white capitalize mt-0.5">
@@ -271,7 +271,7 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
                 href={`https://pubchem.ncbi.nlm.nih.gov/compound/${compound.CID}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-[#C6F24E] inline-flex items-center gap-1.5 shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-[#06B6D4] inline-flex items-center gap-1.5 shrink-0"
               >
                 <span>PubChem Record</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -295,12 +295,12 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
               <div className="sm:col-span-7 space-y-2">
                 <div className="flex items-center justify-between text-xs mb-2">
                   <span className="font-semibold text-zinc-300 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#C6F24E]" />
+                    <ShieldCheck className="w-4 h-4 text-[#06B6D4]" />
                     <span>Lipinski & Veber Bioavailability</span>
                   </span>
                   <span
                     className={`font-mono-tabular font-semibold ${
-                      ruleEval?.lipinskiCompliant ? "text-[#C6F24E]" : "text-amber-400"
+                      ruleEval?.lipinskiCompliant ? "text-[#06B6D4]" : "text-amber-400"
                     }`}
                   >
                     {ruleEval?.lipinskiCompliant ? "PASS (Bioavailable)" : "Large Molecule"}
@@ -318,7 +318,7 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
                         <span>{chk.value}</span>
                         <CheckCircle2
                           className={`w-3.5 h-3.5 ${
-                            chk.pass ? "text-[#C6F24E]" : "text-amber-400"
+                            chk.pass ? "text-[#06B6D4]" : "text-amber-400"
                           }`}
                         />
                       </span>
@@ -367,7 +367,7 @@ export const BioscienceVerifier: React.FC<BioscienceVerifierProps> = ({ onNotify
                         href={`https://europepmc.org/article/MED/${art.pmid}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[#C6F24E] hover:underline inline-flex items-center gap-1"
+                        className="text-[#06B6D4] hover:underline inline-flex items-center gap-1"
                       >
                         <span>PMID: {art.pmid}</span>
                         <ExternalLink className="w-3 h-3" />

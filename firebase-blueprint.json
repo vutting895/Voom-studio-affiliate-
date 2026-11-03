@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Project Nova creator profile",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator display name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL",
+          "maxLength": 1024
+        },
+        "role": {
+          "type": "string",
+          "enum": ["creator", "admin"],
+          "description": "User role in Project Nova"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "NovaCreation": {
+      "title": "NovaCreation",
+      "description": "Persisted AI media generation, transcription, or music creation record in Project Nova",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Creation document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the creator",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "modality": {
+          "type": "string",
+          "enum": ["image", "video", "audio_transcription", "music", "live_voice", "scene_3d"],
+          "description": "Type of AI skill creation"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the generated creation",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Input prompt or transcript text",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "modelUsed": {
+          "type": "string",
+          "description": "Gemini or Lyria model identifier",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["1:1", "16:9", "9:16", "none"],
+          "description": "Aspect ratio for visual assets"
+        },
+        "outputSummary": {
+          "type": "string",
+          "description": "Text summary, lyrics, or metadata of the output",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "modality",
+        "title",
+        "prompt",
+        "modelUsed",
+        "aspectRatio",
+        "outputSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin registry document",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Admin email",
+          "minLength": 3,
+          "maxLength": 254
+        }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles accessible only to the owner or admins"
+    },
+    "/nova_creations/{creationId}": {
+      "schema": { "$ref": "#/entities/NovaCreation" },
+      "description": "User-owned AI media, transcription, and music creation metadata records"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin lookup collection"
+    }
+  }
+}

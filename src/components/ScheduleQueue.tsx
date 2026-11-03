@@ -266,7 +266,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
       <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] uppercase tracking-wider mb-1">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase tracking-wider mb-1">
               <Zap className="w-3.5 h-3.5" />
               <span>
                 SCHEDULED WORKFLOW · FUNCTION:{" "}
@@ -278,7 +278,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               ระบบเวิร์กโฟลว์ตรวจคิวและโพสต์อัตโนมัติ (publishDuePosts Scheduled Workflow)
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              ตรวจสอบรายการ <code className="text-[#C6F24E]">ScheduledPost</code> ที่มีสถานะ{" "}
+              ตรวจสอบรายการ <code className="text-[#06B6D4]">ScheduledPost</code> ที่มีสถานะ{" "}
               <code className="text-amber-400">queued</code> และถึงกำหนดเวลา{" "}
               <code className="text-zinc-300">scheduled_at</code> เพื่อเผยแพร่ลง TikTok, YouTube Shorts, IG Reels และ Facebook Page อัตโนมัติ
             </p>
@@ -294,7 +294,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   interval_seconds: Number(e.target.value),
                 })
               }
-              className="px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono-tabular text-white focus:outline-none focus:border-[#C6F24E]"
+              className="px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono-tabular text-white focus:outline-none focus:border-[#06B6D4]"
             >
               <option value={60}>รันทุก 1 นาที (*/1 * * * *)</option>
               <option value={180}>รันทุก 3 นาที (*/3 * * * *)</option>
@@ -313,7 +313,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               }
               className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 workflowStatus?.enabled ?? true
-                  ? "bg-[#C6F24E] text-[#0E0E11]"
+                  ? "bg-[#06B6D4] text-[#0E0E11]"
                   : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
               }`}
             >
@@ -344,7 +344,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             </div>
             <div className="p-3 rounded-xl bg-[#0E0E11] border border-zinc-800/80">
               <span className="block text-[11px] text-zinc-400">โพสต์สำเร็จผ่าน Workflow</span>
-              <span className="text-lg font-bold font-mono-tabular text-[#C6F24E]">
+              <span className="text-lg font-bold font-mono-tabular text-[#06B6D4]">
                 {workflowStatus?.total_posted ?? 12} คลิป
               </span>
             </div>
@@ -366,9 +366,9 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white flex items-center gap-2 cursor-pointer"
             >
               {isRunningDue ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C6F24E]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#06B6D4]" />
               ) : (
-                <RefreshCw className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#06B6D4]" />
               )}
               <span>รัน publishDuePosts (เฉพาะถึงเวลา)</span>
             </button>
@@ -377,7 +377,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               type="button"
               onClick={() => handleRunPublishDuePosts(true)}
               disabled={isRunningDue || isForcingAllQueued}
-              className="px-4 py-2.5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] text-xs font-extrabold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-xs font-extrabold flex items-center gap-2 cursor-pointer"
             >
               {isForcingAllQueued ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -394,7 +394,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
           <div className="pt-3 border-t border-zinc-800/80 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="block text-[11px] font-mono-tabular text-zinc-400">
-                ประวัติการรันฟังก์ชัน <code className="text-[#C6F24E]">publishDuePosts</code> ล่าสุด:
+                ประวัติการรันฟังก์ชัน <code className="text-[#06B6D4]">publishDuePosts</code> ล่าสุด:
               </span>
               {workflowStatus.recent_runs[0]?.current_th_time && (
                 <span className="text-[11px] font-mono-tabular text-zinc-500">
@@ -410,7 +410,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   className="px-3 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800/90 flex items-center justify-between text-xs"
                 >
                   <div>
-                    <span className="font-mono-tabular text-[#C6F24E] font-semibold">
+                    <span className="font-mono-tabular text-[#06B6D4] font-semibold">
                       {run.run_id}
                     </span>
                     <span className="text-zinc-500 ml-2 text-[11px]">
@@ -418,7 +418,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                     </span>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
                       ตรวจ {run.checked_queued_count} คิว · ถึงเวลา {run.due_count} · สำเร็จ{" "}
-                      <strong className="text-[#C6F24E]">{run.posted_count}</strong>
+                      <strong className="text-[#06B6D4]">{run.posted_count}</strong>
                       {(run.needs_connection_count > 0 || run.failed_count > 0) && (
                         <span className="text-rose-400">
                           {" "}
@@ -458,7 +458,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                       >
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono-tabular uppercase font-bold text-[#C6F24E]">
+                            <span className="font-mono-tabular uppercase font-bold text-[#06B6D4]">
                               {log.platform}
                             </span>
                             <span className="text-zinc-300 font-semibold truncate">
@@ -481,7 +481,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                           <span
                             className={`px-2 py-0.5 rounded font-semibold ${
                               log.new_status === "posted"
-                                ? "bg-[#C6F24E]/15 text-[#C6F24E]"
+                                ? "bg-[#06B6D4]/15 text-[#06B6D4]"
                                 : "bg-rose-500/15 text-rose-400"
                             }`}
                           >
@@ -507,7 +507,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               <h2 className="text-lg font-bold text-white">
                 Smart Schedule (เวลาไทย)
               </h2>
-              <CalendarClock className="w-4 h-4 text-[#C6F24E]" />
+              <CalendarClock className="w-4 h-4 text-[#06B6D4]" />
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed mb-6">
               ตารางเวลาโพสต์ปักตะกร้าที่อัลกอริทึม TikTok / Shorts / Reels ดันคลิปดีที่สุด
@@ -528,7 +528,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   className="cursor-pointer group"
                 >
                   <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-mono-tabular font-semibold text-white group-hover:text-[#C6F24E] transition-colors">
+                    <span className="font-mono-tabular font-semibold text-white group-hover:text-[#06B6D4] transition-colors">
                       {item.slot} น. — {item.label}
                     </span>
                     <span className="font-mono-tabular text-zinc-400">
@@ -537,7 +537,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   </div>
                   <div className="w-full h-2 bg-[#0E0E11] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#C6F24E] rounded-full"
+                      className="h-full bg-[#06B6D4] rounded-full"
                       style={{ width: item.load }}
                     />
                   </div>
@@ -572,7 +572,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               onClick={() => setShowConnectorModal(!showConnectorModal)}
               className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5 text-[#C6F24E]" />
+              <KeyRound className="w-3.5 h-3.5 text-[#06B6D4]" />
               <span>ตั้งค่า Connector API</span>
             </button>
           </div>
@@ -580,10 +580,10 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
           {showConnectorModal && (
             <form
               onSubmit={handleSaveConnectorToken}
-              className="mb-5 p-4 rounded-xl bg-[#0E0E11] border border-[#C6F24E]/40 space-y-3"
+              className="mb-5 p-4 rounded-xl bg-[#0E0E11] border border-[#06B6D4]/40 space-y-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#C6F24E]">
+                <span className="text-xs font-bold text-[#06B6D4]">
                   เชื่อมต่อ OAuth Token สำหรับโพสต์จริง (TikTok / YouTube / IG Reels / FB Page)
                 </span>
                 <button
@@ -622,7 +622,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   <button
                     type="submit"
                     disabled={isSavingToken}
-                    className="w-full py-2 px-3 rounded-lg bg-[#C6F24E] text-[#0E0E11] font-bold text-xs cursor-pointer"
+                    className="w-full py-2 px-3 rounded-lg bg-[#06B6D4] text-[#0E0E11] font-bold text-xs cursor-pointer"
                   >
                     บันทึก
                   </button>
@@ -640,7 +640,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 <select
                   value={selectedProjectId}
                   onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -657,7 +657,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 <select
                   value={platform}
                   onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
                 >
                   <option value="tiktok">TikTok</option>
                   <option value="youtube">YouTube Shorts</option>
@@ -673,7 +673,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 <select
                   value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white font-mono-tabular focus:outline-none focus:border-[#C6F24E]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white font-mono-tabular focus:outline-none focus:border-[#06B6D4]"
                 >
                   <option value="08:00">08:00 น.</option>
                   <option value="12:00">12:00 น.</option>
@@ -693,7 +693,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 value={customCaption}
                 onChange={(e) => setCustomCaption(e.target.value)}
                 placeholder="ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
 
@@ -705,9 +705,9 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 className="px-4 py-2.5 rounded-xl font-semibold text-xs text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 {isRunningDue ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#C6F24E]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#06B6D4]" />
                 ) : (
-                  <PlayCircle className="w-4 h-4 text-[#C6F24E]" />
+                  <PlayCircle className="w-4 h-4 text-[#06B6D4]" />
                 )}
                 <span>ตรวจคิวและโพสต์ที่ถึงเวลา ({queuedCount})</span>
               </button>
@@ -715,7 +715,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               <button
                 type="submit"
                 disabled={isCreating}
-                className="px-5 py-2.5 rounded-xl font-bold text-sm text-[#0E0E11] bg-[#C6F24E] hover:bg-[#d4f76e] transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl font-bold text-sm text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>เพิ่มลงตารางโพสต์อัตโนมัติ</span>
@@ -751,7 +751,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 onClick={() => setStatusFilter(f.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   statusFilter === f.id
-                    ? "bg-zinc-800 text-[#C6F24E]"
+                    ? "bg-zinc-800 text-[#06B6D4]"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
@@ -778,7 +778,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   <td className="py-3 px-4 font-mono-tabular font-semibold text-white whitespace-nowrap">
                     {post.scheduled_at || "20:30"}
                   </td>
-                  <td className="py-3 px-4 uppercase font-mono-tabular text-xs text-[#C6F24E] whitespace-nowrap">
+                  <td className="py-3 px-4 uppercase font-mono-tabular text-xs text-[#06B6D4] whitespace-nowrap">
                     {post.platform}
                   </td>
                   <td className="py-3 px-4 max-w-md">
@@ -796,7 +796,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap text-xs">
                     {post.status === "posted" && (
-                      <span className="inline-flex items-center gap-1.5 text-[#C6F24E] font-medium">
+                      <span className="inline-flex items-center gap-1.5 text-[#06B6D4] font-medium">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>โพสต์สำเร็จ</span>
                       </span>
@@ -829,7 +829,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                           className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
                           title="ส่งกลับเข้าคิว queued (เวลา 12:00 น.) เพื่อทดสอบ publishDuePosts"
                         >
-                          <RefreshCw className="w-3 h-3 text-[#C6F24E]" />
+                          <RefreshCw className="w-3 h-3 text-[#06B6D4]" />
                           <span>ส่งเข้าคิวใหม่</span>
                         </button>
                       )}
@@ -839,7 +839,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                           href={post.published_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-[#C6F24E] inline-flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-[#06B6D4] inline-flex items-center gap-1"
                         >
                           <span>ดูคลิป</span>
                           <ExternalLink className="w-3 h-3" />
@@ -848,7 +848,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                         <button
                           onClick={() => handlePublishNow(post)}
                           disabled={publishingId === post.id}
-                          className="px-3 py-1 rounded-lg bg-[#C6F24E]/20 hover:bg-[#C6F24E]/30 border border-[#C6F24E]/40 text-xs font-semibold text-[#C6F24E] inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-xs font-semibold text-[#06B6D4] inline-flex items-center gap-1 cursor-pointer"
                         >
                           {publishingId === post.id ? (
                             <Loader2 className="w-3 h-3 animate-spin" />

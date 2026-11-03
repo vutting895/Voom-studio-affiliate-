@@ -68,7 +68,15 @@ export const googleSignIn = async (): Promise<{
     }
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
-  } catch (error) {
+  } catch (error: any) {
+    if (
+      error?.code === "auth/popup-closed-by-user" ||
+      error?.code === "auth/cancelled-popup-request" ||
+      error?.message?.includes("popup-closed-by-user")
+    ) {
+      console.log("Sign in popup closed by user.");
+      return null;
+    }
     console.error("Sign in error:", error);
     throw error;
   } finally {

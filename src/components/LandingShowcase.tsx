@@ -45,8 +45,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
         <div className="max-w-[1200px] mx-auto px-6 relative z-10">
           {/* Center Hero Header */}
           <div className="text-center max-w-3xl mx-auto mb-14">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-xs tracking-wider text-slate-300 mb-5 font-mono">
+              <span className="text-cyan-400 font-bold">PROJECT NOVA ECOSYSTEM</span>
+              <span className="text-slate-500">/</span>
+              <span className="text-[#06B6D4]">SERVICE NODE #07</span>
+            </div>
+
             <div className="inline-flex items-center gap-3 text-xs tracking-wider text-slate-400 mb-4 font-mono-tabular">
-              <span className="text-[#C6F24E] font-bold">VOOM ENGINE 3.0</span>
+              <span className="text-[#06B6D4] font-bold">NOVA // VOOM ENGINE 3.0</span>
               <span aria-hidden="true">·</span>
               <span className="text-amber-400">★★★★★</span>
               <span>ได้รับความไว้วางใจจาก Affiliate กว่า 5,000+ คน</span>

@@ -473,7 +473,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       <section className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] uppercase tracking-wider mb-1">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase tracking-wider mb-1">
               <Sparkles className="w-3.5 h-3.5" />
               <span>VOOM FREE AI IMAGE STUDIO · สร้างและแก้ไขรูปฟรีไม่จำกัด</span>
             </div>
@@ -482,7 +482,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
               รองรับทั้งโหมดสร้างรูปฟรีไม่จำกัด (Free Flux AI), โมเดลฟรีมาตรฐาน{" "}
-              <code className="text-[#C6F24E]">gemini-nano-banana-1.5</code> และโหมดสร้าง/แก้ไขภาพ{" "}
+              <code className="text-[#06B6D4]">gemini-nano-banana-1.5</code> และโหมดสร้าง/แก้ไขภาพ{" "}
               <code className="text-sky-400">gemini-nano-banana-2.1</code>
             </p>
           </div>
@@ -502,7 +502,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 onClick={() => setImageEngine(eng.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   imageEngine === eng.id
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -527,7 +527,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 value={imagePrompt}
                 onChange={(e) => setImagePrompt(e.target.value)}
                 placeholder="เช่น ขวดน้ำหอมหรูวางบนหินอ่อนสีดำ มีแสงไฟสตูดิโอสีทองส่องด้านหลัง..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
 
@@ -570,7 +570,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                       onClick={() => setImageAspectRatio(r.id)}
                       className={`flex-1 py-1.5 rounded-lg text-xs font-mono-tabular font-semibold cursor-pointer ${
                         imageAspectRatio === r.id
-                          ? "bg-zinc-800 text-[#C6F24E]"
+                          ? "bg-zinc-800 text-[#06B6D4]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -588,7 +588,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 <select
                   value={imageStyle}
                   onChange={(e) => setImageStyle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
                 >
                   <option value="Photorealistic Commercial Studio">
                     ภาพถ่ายสตูดิโอสมจริง (Commercial Studio)
@@ -614,7 +614,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                     alt="Edit source"
                     className="w-10 h-10 rounded-lg object-cover"
                   />
-                  <span className="text-[#C6F24E]">
+                  <span className="text-[#06B6D4]">
                     อัปโหลดภาพต้นฉบับแล้ว — พร้อมแก้ไขภาพด้วย gemini-nano-banana-2.1
                   </span>
                 </div>
@@ -632,7 +632,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
               <button
                 type="submit"
                 disabled={isGeneratingImage}
-                className="flex-1 py-3 px-5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
+                className="flex-1 py-3 px-5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
               >
                 {isGeneratingImage ? (
                   <>
@@ -652,7 +652,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
               </button>
 
               <label className="px-4 py-3 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 shrink-0 cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <Upload className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span>{editImageBase64 ? "เปลี่ยนรูปต้นฉบับ" : "อัปโหลดรูปเพื่อแก้ไข"}</span>
                 <input
                   type="file"
@@ -684,7 +684,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             </div>
 
             <div className="w-full mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-mono-tabular text-[#C6F24E] truncate">
+              <span className="font-mono-tabular text-[#06B6D4] truncate">
                 Engine: {lastImageModel}
               </span>
 
@@ -694,14 +694,14 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   download={`voom-ai-${Date.now()}.png`}
                   className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold inline-flex items-center gap-1.5"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#C6F24E]" />
+                  <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
                   <span>ดาวน์โหลด</span>
                 </a>
 
                 <button
                   type="button"
                   onClick={() => handleUseImageForVideo(generatedImageUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-[#C6F24E]/20 hover:bg-[#C6F24E]/30 border border-[#C6F24E]/40 text-[#C6F24E] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-[#06B6D4] font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Film className="w-3.5 h-3.5" />
                   <span>ทำคลิปเคลื่อนไหว</span>
@@ -724,7 +724,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                         setGeneratedImageUrl(item.url);
                         setLastImageModel(item.model);
                       }}
-                      className="aspect-square rounded-lg overflow-hidden border border-zinc-800 hover:border-[#C6F24E] transition-colors cursor-pointer"
+                      className="aspect-square rounded-lg overflow-hidden border border-zinc-800 hover:border-[#06B6D4] transition-colors cursor-pointer"
                     >
                       <img
                         src={item.url}
@@ -748,7 +748,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Film className="w-4 h-4 text-[#C6F24E]" />
+                <Film className="w-4 h-4 text-[#06B6D4]" />
                 <span>สร้างวิดีโอจากข้อความ & แอนิเมตภาพนิ่ง (gemini-omni-1.1-flash)</span>
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
@@ -766,7 +766,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 rows={2}
                 value={videoPrompt}
                 onChange={(e) => setVideoPrompt(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
 
@@ -780,7 +780,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                     onClick={() => setVideoAspectRatio(ratio)}
                     className={`px-3 py-1 rounded-lg text-xs font-mono-tabular cursor-pointer ${
                       videoAspectRatio === ratio
-                        ? "bg-[#C6F24E] text-[#0E0E11] font-bold"
+                        ? "bg-[#06B6D4] text-[#0E0E11] font-bold"
                         : "text-zinc-400 hover:text-white"
                     }`}
                   >
@@ -791,7 +791,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
 
               {/* Optional Image Upload for Image-to-Video */}
               <label className="px-3 py-1.5 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 border border-zinc-700 text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <Upload className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span>
                   {animateImageBase64
                     ? "เปลี่ยนภาพต้นฉบับ"
@@ -814,7 +814,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                     alt="Starting frame"
                     className="w-10 h-10 rounded-lg object-cover"
                   />
-                  <span className="text-[#C6F24E]">
+                  <span className="text-[#06B6D4]">
                     โหมด Animate Image into Video พร้อมทำงาน
                   </span>
                 </div>
@@ -831,7 +831,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             <button
               type="submit"
               disabled={isGeneratingVideo}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-xs font-bold text-[#0E0E11] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-xs font-bold text-[#0E0E11] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isGeneratingVideo ? (
                 <>
@@ -878,12 +878,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Music className="w-4 h-4 text-[#C6F24E]" />
+                <Music className="w-4 h-4 text-[#06B6D4]" />
                 <span>สร้างเพลงประกอบคลิปโฆษณา (Google Lyria 3)</span>
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
                 แต่งเพลง BGM ถูกลิขสิทธิ์สำหรับคลิปปักตะกร้าด้วย{" "}
-                <code className="text-[#C6F24E]">lyria-3-clip-preview</code> (30s) หรือ{" "}
+                <code className="text-[#06B6D4]">lyria-3-clip-preview</code> (30s) หรือ{" "}
                 <code className="text-sky-400">lyria-3-pro-preview</code> (Full Track)
               </p>
             </div>
@@ -901,7 +901,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   onClick={() => setMusicModel(m.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-mono-tabular cursor-pointer ${
                     musicModel === m.id
-                      ? "bg-[#C6F24E] text-[#0E0E11] font-bold"
+                      ? "bg-[#06B6D4] text-[#0E0E11] font-bold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -921,7 +921,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 value={musicPrompt}
                 onChange={(e) => setMusicPrompt(e.target.value)}
                 placeholder="เช่น Upbeat Thai pop commercial beat, bright synth, 120 BPM..."
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
 
@@ -941,7 +941,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             <button
               type="submit"
               disabled={isGeneratingMusic}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-xs font-bold text-[#0E0E11] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-xs font-bold text-[#0E0E11] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isGeneratingMusic ? (
                 <>
@@ -960,7 +960,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           {generatedMusicUrl && (
             <div className="p-4 rounded-xl bg-[#0E0E11] border border-zinc-800 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#C6F24E] flex items-center gap-1.5">
+                <span className="font-semibold text-[#06B6D4] flex items-center gap-1.5">
                   <Volume2 className="w-4 h-4" />
                   <span>พร้อมเล่นเพลงประกอบ ({musicModel})</span>
                 </span>
@@ -969,7 +969,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   download={`voom-lyria3-${Date.now()}.wav`}
                   className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white inline-flex items-center gap-1 text-xs"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#C6F24E]" />
+                  <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
                   <span>ดาวน์โหลดไฟล์เสียง</span>
                 </a>
               </div>
@@ -996,11 +996,11 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#C6F24E]" />
+                <Globe className="w-4 h-4 text-[#06B6D4]" />
                 <span>วิเคราะห์เทรนด์ตลาดด้วย Google Search (gemini-3.8-flash)</span>
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
-                ดึงข้อมูลเว็บแบบเรียลไทม์ด้วยเครื่องมือ <code className="text-[#C6F24E]">googleSearch</code> พร้อมลิงก์แหล่งอ้างอิงที่คลิกเปิดดูได้จริง
+                ดึงข้อมูลเว็บแบบเรียลไทม์ด้วยเครื่องมือ <code className="text-[#06B6D4]">googleSearch</code> พร้อมลิงก์แหล่งอ้างอิงที่คลิกเปิดดูได้จริง
               </p>
             </div>
           </div>
@@ -1012,12 +1012,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ค้นหาเทรนด์สินค้าขายดี ราคาตลาด หรือคู่แข่ง..."
-                className="flex-1 px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                className="flex-1 px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
               <button
                 type="submit"
                 disabled={isSearchingWeb}
-                className="px-4 py-2 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="px-4 py-2 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 {isSearchingWeb ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1050,7 +1050,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
 
               {searchSources.length > 0 && (
                 <div className="pt-3 border-t border-zinc-800 space-y-1.5">
-                  <span className="block text-[11px] font-mono-tabular uppercase text-[#C6F24E]">
+                  <span className="block text-[11px] font-mono-tabular uppercase text-[#06B6D4]">
                     แหล่งข้อมูลอ้างอิงจาก Google Search ({searchSources.length}):
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -1078,12 +1078,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Radio className="w-4 h-4 text-[#C6F24E]" />
+                <Radio className="w-4 h-4 text-[#06B6D4]" />
                 <span>สนทนาด้วยเสียงเรียลไทม์ (gemini-3.8-live Live API)</span>
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
                 ซ้อมพูดบทพากย์และโต้ตอบด้วยเสียงสดกับโค้ช AI ผ่าน{" "}
-                <code className="text-[#C6F24E]">gemini-3.8-live</code>
+                <code className="text-[#06B6D4]">gemini-3.8-live</code>
               </p>
             </div>
 
@@ -1096,7 +1096,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   onClick={() => setLiveVoiceName(v)}
                   className={`px-2 py-1 rounded-lg text-[11px] font-mono-tabular cursor-pointer ${
                     liveVoiceName === v
-                      ? "bg-[#C6F24E] text-[#0E0E11] font-bold"
+                      ? "bg-[#06B6D4] text-[#0E0E11] font-bold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -1112,12 +1112,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
               value={liveVoiceInput}
               onChange={(e) => setLiveVoiceInput(e.target.value)}
               placeholder="พิมพ์ประโยคให้โค้ชเสียงสดพูดพากย์ หรือถามเทคนิคปิดการขาย..."
-              className="flex-1 px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+              className="flex-1 px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
             />
             <button
               type="submit"
               disabled={isLiveVoiceLoading}
-              className="px-4 py-2 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="px-4 py-2 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               {isLiveVoiceLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1147,7 +1147,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-zinc-400">
               <span className="font-semibold text-white">อัดเสียงพูดจากไมโครโฟน</span>{" "}
-              (ถอดความด้วย <code className="text-[#C6F24E]">gemini-3.5-transcribe</code>)
+              (ถอดความด้วย <code className="text-[#06B6D4]">gemini-3.5-transcribe</code>)
             </div>
 
             {!isRecording ? (
@@ -1157,7 +1157,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 disabled={isTranscribing}
                 className="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
               >
-                <Mic className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <Mic className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span>เริ่มอัดเสียงไมโครโฟน</span>
               </button>
             ) : (
@@ -1175,7 +1175,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           {(isTranscribing || transcribedText) && (
             <div className="p-3 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-zinc-300">
               {isTranscribing ? (
-                <span className="text-[#C6F24E] flex items-center gap-2">
+                <span className="text-[#06B6D4] flex items-center gap-2">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>กำลังถอดเสียงด้วย gemini-3.5-transcribe...</span>
                 </span>
@@ -1185,7 +1185,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   <button
                     type="button"
                     onClick={() => setLiveVoiceInput(transcribedText)}
-                    className="px-2.5 py-1 rounded-lg bg-[#C6F24E]/20 text-[#C6F24E] text-[11px] font-semibold shrink-0 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[#06B6D4]/20 text-[#06B6D4] text-[11px] font-semibold shrink-0 cursor-pointer"
                   >
                     ส่งเข้า Live Voice
                   </button>
@@ -1201,7 +1201,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-[#C6F24E]" />
+              <MessageSquare className="w-5 h-5 text-[#06B6D4]" />
               <span>voom AI Affiliate Strategy Chatbot (Multi-Turn)</span>
             </h3>
             <p className="text-xs text-zinc-400">
@@ -1233,7 +1233,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 onClick={() => setChatModel(m.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-mono-tabular transition-colors cursor-pointer ${
                   chatModel === m.id
-                    ? "bg-[#C6F24E] text-[#0E0E11] font-bold"
+                    ? "bg-[#06B6D4] text-[#0E0E11] font-bold"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -1252,7 +1252,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             type="text"
             value={chatRolePersona}
             onChange={(e) => setChatRolePersona(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-zinc-300 focus:outline-none focus:border-[#C6F24E]"
+            className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-zinc-300 focus:outline-none focus:border-[#06B6D4]"
           />
         </div>
 
@@ -1268,7 +1268,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
               <div
                 className={`max-w-2xl rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
                   msg.role === "user"
-                    ? "bg-[#C6F24E] text-[#0E0E11] font-semibold"
+                    ? "bg-[#06B6D4] text-[#0E0E11] font-semibold"
                     : "bg-[#141419] border border-zinc-800 text-zinc-200"
                 }`}
               >
@@ -1280,7 +1280,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             </div>
           ))}
           {isChatLoading && (
-            <div className="text-xs text-[#C6F24E] flex items-center gap-2">
+            <div className="text-xs text-[#06B6D4] flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>กำลังคิดคำตอบด้วย {chatModel}...</span>
             </div>
@@ -1294,12 +1294,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="พิมพ์คำถาม เช่น ช่วยคิด Hook 3 วินาทีสำหรับขายไดร์เป่าผมไอออนลบ..."
-            className="flex-1 px-4 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+            className="flex-1 px-4 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
           />
           <button
             type="submit"
             disabled={isChatLoading}
-            className="px-5 py-2.5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-5 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             <span>ส่งข้อความ</span>

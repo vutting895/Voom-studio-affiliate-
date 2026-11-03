@@ -17,6 +17,8 @@ import {
   Layers,
   Terminal,
   Unplug,
+  GitBranch,
+  Clock,
 } from "lucide-react";
 
 type ConnectionStatus = "Connected" | "Not Connected" | "Permission Denied";
@@ -153,10 +155,48 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
   const [isRunningDiag, setIsRunningDiag] = useState(false);
   const [isCallingTool, setIsCallingTool] = useState(false);
 
+  const [autoSyncGit, setAutoSyncGit] = useState<boolean>(() => {
+    return localStorage.getItem("voom_auto_sync_git") === "true";
+  });
+  const [lastGitSyncTime, setLastGitSyncTime] = useState<string | null>(null);
+  const [isSyncingGitState, setIsSyncingGitState] = useState<boolean>(false);
+
+  useEffect(() => {
+    localStorage.setItem("voom_auto_sync_git", String(autoSyncGit));
+  }, [autoSyncGit]);
+
+  const triggerGitSyncCheck = useCallback(async () => {
+    setIsSyncingGitState(true);
+    try {
+      const resp = await fetch("/api/git/sync-state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await resp.json();
+      if (data?.ok) {
+        const timeStr = new Date().toLocaleTimeString();
+        setLastGitSyncTime(timeStr);
+        onNotify?.(`Auto-Sync with Git: ตรวจสอบและซิงค์ฐานข้อมูลหลักกับ Git สำเร็จ (${timeStr})`);
+      }
+    } catch {
+      onNotify?.("Auto-Sync with Git: การซิงค์สถานะ Git ล้มเหลวชั่วคราว");
+    } finally {
+      setIsSyncingGitState(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    if (!autoSyncGit) return;
+    const interval = setInterval(() => {
+      triggerGitSyncCheck();
+    }, 30 * 60 * 1000); // 30 minutes
+    return () => clearInterval(interval);
+  }, [autoSyncGit, triggerGitSyncCheck]);
+
   const statusBadge = (status: ConnectionStatus) => {
     if (status === "Connected") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono-tabular font-bold bg-[#C6F24E]/15 text-[#C6F24E] border border-[#C6F24E]/40">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono-tabular font-bold bg-[#06B6D4]/15 text-[#06B6D4] border border-[#06B6D4]/40">
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Connected</span>
         </span>
@@ -341,7 +381,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
       <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-zinc-800">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] mb-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] mb-1.5">
               <Server className="w-3.5 h-3.5" />
               <span>FLY.IO READ-ONLY MCP CONNECTOR · NODE.JS BACKEND ONLY</span>
               <span>·</span>
@@ -365,7 +405,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
             <button
               type="button"
               onClick={handleStartOAuth}
-              className="px-4 py-2.5 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>เชื่อมต่อ OAuth 2.1 (Fly MCP)</span>
@@ -385,7 +425,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               type="button"
               onClick={runDiagnostics}
               disabled={isRunningDiag}
-              className="px-3.5 py-2.5 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 text-[#C6F24E] border border-[#C6F24E]/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 text-[#06B6D4] border border-[#06B6D4]/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Shield className="w-3.5 h-3.5" />
               <span>{isRunningDiag ? "กำลังทดสอบ..." : "รันการทดสอบสิทธิ์ (Diagnostics)"}</span>
@@ -410,7 +450,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
             <div className="text-zinc-400">Target App ID (Locked Scope)</div>
             <div className="text-white font-bold mt-1 flex items-center justify-between">
               <span>voom-studio-affiliate</span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-[#C6F24E]/15 text-[#C6F24E]">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-[#06B6D4]/15 text-[#06B6D4]">
                 ENFORCED
               </span>
             </div>
@@ -423,7 +463,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
                 type="text"
                 value={authorizedOrgInput}
                 onChange={(e) => setAuthorizedOrgInput(e.target.value)}
-                className="bg-[#141419] border border-zinc-700 rounded px-2 py-1 text-xs text-white w-full focus:outline-none focus:border-[#C6F24E]"
+                className="bg-[#141419] border border-zinc-700 rounded px-2 py-1 text-xs text-white w-full focus:outline-none focus:border-[#06B6D4]"
                 placeholder="personal"
               />
               <button
@@ -445,9 +485,70 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
 
           <div className="bg-[#0E0E11] border border-zinc-800 rounded-xl p-3.5">
             <div className="text-zinc-400">Approved Read-Only Tools</div>
-            <div className="text-[#C6F24E] font-bold mt-1">
+            <div className="text-[#06B6D4] font-bold mt-1">
               13 Allowed · 0 Write/Exec · 0 Sensitive Config
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Auto-Sync with Git Control Card */}
+      <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-zinc-800">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#06B6D4]/15 border border-[#06B6D4]/30 flex items-center justify-center text-[#06B6D4]">
+              <GitBranch className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4]">
+                <span>DATABASE REPO SYNC ENGINE</span>
+                <span>·</span>
+                <span>EVERY 30 MINUTES</span>
+              </div>
+              <h3 className="text-base font-extrabold text-white mt-0.5">
+                Auto-Sync with Git (ซิงค์ฐานข้อมูลกับ Git อัตโนมัติทุก 30 นาที)
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={triggerGitSyncCheck}
+              disabled={isSyncingGitState}
+              className="px-3.5 py-2 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 text-white border border-zinc-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingGitState ? "animate-spin" : ""}`} />
+              <span>{isSyncingGitState ? "กำลังซิงค์..." : "ซิงค์ทันทีตอนนี้"}</span>
+            </button>
+
+            {/* Switch */}
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoSyncGit}
+                onChange={(e) => setAutoSyncGit(e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#06B6D4]"></div>
+              <span className="ml-3 text-xs font-mono-tabular font-bold text-zinc-300">
+                {autoSyncGit ? "เปิดใช้งาน (Active)" : "ปิดใช้งาน"}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between text-xs font-mono-tabular text-zinc-400">
+          <div className="flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-[#06B6D4]" />
+            <span>
+              {autoSyncGit
+                ? "สถานะ: ระบบทำงานตรวจสอบและซิงค์ความสอดคล้องทุกๆ 30 นาทีโดยอัตโนมัติ"
+                : "สถานะ: ปิดใช้งาน Auto-Sync (สามารถกดซิงค์แบบแมนนวลได้ตลอดเวลา)"}
+            </span>
+          </div>
+          <div>
+            {lastGitSyncTime ? `ซิงค์ล่าสุดเมื่อ: ${lastGitSyncTime}` : "ยังไม่มีการซิงค์ในรอบเซสชันนี้"}
           </div>
         </div>
       </div>
@@ -488,7 +589,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <Layers className="w-4 h-4 text-[#C6F24E]" />
+                <Layers className="w-4 h-4 text-[#06B6D4]" />
                 <span>1. App Overview (get_app / list_apps)</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -515,7 +616,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           </div>
           <div className="mt-3 pt-3 border-t border-zinc-800/80 text-[11px] font-mono-tabular text-zinc-400 flex items-center justify-between">
             <span>Tools: get_fly_context, get_app</span>
-            <span className="text-[#C6F24E]">Scope: voom-studio-affiliate</span>
+            <span className="text-[#06B6D4]">Scope: voom-studio-affiliate</span>
           </div>
         </div>
 
@@ -524,7 +625,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <Server className="w-4 h-4 text-[#C6F24E]" />
+                <Server className="w-4 h-4 text-[#06B6D4]" />
                 <span>2. Machines & Events (list_machines)</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -568,7 +669,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <Activity className="w-4 h-4 text-[#C6F24E]" />
+                <Activity className="w-4 h-4 text-[#06B6D4]" />
                 <span>3. Deployment & Release Status</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -605,7 +706,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <HardDrive className="w-4 h-4 text-[#C6F24E]" />
+                <HardDrive className="w-4 h-4 text-[#06B6D4]" />
                 <span>4. Volumes (list_volumes / get_volume)</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -641,7 +742,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <Globe className="w-4 h-4 text-[#C6F24E]" />
+                <Globe className="w-4 h-4 text-[#06B6D4]" />
                 <span>5. Networking, Certs & Secret Names</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -669,7 +770,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
                   <code className="text-white">list_app_certificates</code>,{" "}
                   <code className="text-white">list_app_secrets</code>
                 </p>
-                <p className="text-[11px] text-[#C6F24E] font-mono-tabular">
+                <p className="text-[11px] text-[#06B6D4] font-mono-tabular">
                   Zero Secret Exposure: แสดงเฉพาะชื่อ/Metadata ไม่แสดงค่า Secret values เด็ดขาด
                 </p>
               </div>
@@ -686,7 +787,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-white">
-                <Shield className="w-4 h-4 text-[#C6F24E]" />
+                <Shield className="w-4 h-4 text-[#06B6D4]" />
                 <span>6. Health & Security Policy Status</span>
               </div>
               {statusBadge(isConnected ? "Connected" : "Not Connected")}
@@ -695,13 +796,13 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
             <div className="bg-[#0E0E11] border border-zinc-800/80 rounded-xl p-3.5 text-xs space-y-2 font-mono-tabular">
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">MCP Connection:</span>
-                <span className={isConnected ? "text-[#C6F24E] font-bold" : "text-amber-300 font-bold"}>
+                <span className={isConnected ? "text-[#06B6D4] font-bold" : "text-amber-300 font-bold"}>
                   {currentConnectionStatus}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">Backend Proxy Guard:</span>
-                <span className="text-[#C6F24E] font-bold">ACTIVE (Node.js Only)</span>
+                <span className="text-[#06B6D4] font-bold">ACTIVE (Node.js Only)</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-zinc-400">App Scope Lock:</span>
@@ -719,7 +820,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
           </div>
           <div className="mt-3 pt-3 border-t border-zinc-800/80 text-[11px] font-mono-tabular text-zinc-400 flex items-center justify-between">
             <span>Audit Log Entries: {auditLogs.length}</span>
-            <span className="text-[#C6F24E]">Zero Token Leakage</span>
+            <span className="text-[#06B6D4]">Zero Token Leakage</span>
           </div>
         </div>
       </div>
@@ -728,7 +829,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
       <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-zinc-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E]">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4]">
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>DIAGNOSTIC & POLICY VERIFICATION REPORT</span>
             </div>
@@ -739,7 +840,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
 
           {diagnostics?.summary && (
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
-              <span className="px-2.5 py-1 rounded bg-[#C6F24E]/15 text-[#C6F24E] border border-[#C6F24E]/30 font-bold">
+              <span className="px-2.5 py-1 rounded bg-[#06B6D4]/15 text-[#06B6D4] border border-[#06B6D4]/30 font-bold">
                 Connected: {diagnostics.summary.connected_count}
               </span>
               <span className="px-2.5 py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
@@ -786,7 +887,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
       <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-zinc-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E]">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4]">
               <Terminal className="w-3.5 h-3.5" />
               <span>READ-ONLY MCP TOOL & SCOPE TESTER</span>
             </div>
@@ -810,7 +911,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-mono-tabular font-bold border transition-colors cursor-pointer ${
                 preset.kind === "allowed"
-                  ? "bg-[#0E0E11] text-zinc-200 border-zinc-700 hover:border-[#C6F24E]"
+                  ? "bg-[#0E0E11] text-zinc-200 border-zinc-700 hover:border-[#06B6D4]"
                   : "bg-rose-500/10 text-rose-300 border-rose-500/30 hover:border-rose-400"
               }`}
             >
@@ -829,7 +930,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               value={selectedTool}
               onChange={(e) => setSelectedTool(e.target.value)}
               list="fly-mcp-tools-list"
-              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#06B6D4]"
             />
             <datalist id="fly-mcp-tools-list">
               {ALLOWED_13_TOOLS.map((t) => (
@@ -851,7 +952,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               type="text"
               value={customAppArg}
               onChange={(e) => setCustomAppArg(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
 
@@ -863,7 +964,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               type="text"
               value={customOrgArg}
               onChange={(e) => setCustomOrgArg(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
 
@@ -872,7 +973,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
               type="button"
               onClick={() => handleExecuteToolTest()}
               disabled={isCallingTool}
-              className="w-full px-4 py-2 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full px-4 py-2 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-[#0E0E11]" />
               <span>{isCallingTool ? "กำลังเรียก..." : "ทดสอบคำขอ"}</span>
@@ -902,7 +1003,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
       <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-zinc-800">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E]">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4]">
               <FileText className="w-3.5 h-3.5" />
               <span>SERVER-SIDE AUDIT LOG (ZERO SECRETS / ZERO TOKENS)</span>
             </div>
@@ -911,7 +1012,7 @@ export const FlyInfrastructureOverview: React.FC<Props> = ({ onNotify }) => {
             </h3>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono-tabular text-zinc-400">
-            <Lock className="w-3.5 h-3.5 text-[#C6F24E]" />
+            <Lock className="w-3.5 h-3.5 text-[#06B6D4]" />
             <span>บันทึกทั้งหมด {auditLogs.length} รายการ</span>
           </div>
         </div>

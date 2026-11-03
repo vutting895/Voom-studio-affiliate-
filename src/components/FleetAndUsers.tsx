@@ -244,11 +244,11 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-4 text-xs font-mono-tabular text-zinc-300 mr-2">
               <span className="flex items-center gap-1.5">
-                <Server className="w-4 h-4 text-[#C6F24E]" />
+                <Server className="w-4 h-4 text-[#06B6D4]" />
                 <span>Chrome Nodes: {channels.length}</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-[#C6F24E]" />
+                <Globe className="w-4 h-4 text-[#06B6D4]" />
                 <span>
                   Logged In: {channels.filter((c) => c.status === "connected").length} /{" "}
                   {channels.length}
@@ -260,7 +260,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenLoginModal("tiktok")}
-                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#C6F24E] border border-[#C6F24E]/40 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[#06B6D4] border border-[#06B6D4]/40 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
                 <span>เปิดหน้าต่างล็อกอินบัญชี</span>
@@ -271,7 +271,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               type="button"
               onClick={handleConnectAll}
               disabled={connectingAll}
-              className="px-4 py-2 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>
@@ -302,7 +302,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                     <p className="text-sm font-bold text-white truncate">
                       {ch.account_handle}
                     </p>
-                    <p className="text-xs text-[#C6F24E] uppercase font-mono-tabular font-semibold">
+                    <p className="text-xs text-[#06B6D4] uppercase font-mono-tabular font-semibold">
                       {PLATFORM_LABELS[ch.platform]} · {ch.posts_today}/{ch.daily_limit} คลิปวันนี้
                     </p>
                   </div>
@@ -319,7 +319,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                   <p>
                     Status:{" "}
                     {ch.status === "connected" ? (
-                      <span className="text-[#C6F24E] font-semibold">
+                      <span className="text-[#06B6D4] font-semibold">
                         LOGGED IN (พร้อมโพสต์อัตโนมัติ)
                       </span>
                     ) : (
@@ -339,7 +339,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                       ? onOpenLoginModal(ch.platform)
                       : handleOAuthPopupConnect(ch.platform)
                   }
-                  className="w-full py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-[#C6F24E] text-[#0E0E11] hover:bg-[#d4f76e]"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-[#06B6D4] text-[#0E0E11] hover:bg-[#22d3ee]"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>
@@ -353,7 +353,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                   <button
                     type="button"
                     onClick={() => handleOAuthPopupConnect(ch.platform)}
-                    className="py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-[#C6F24E] border border-zinc-800"
+                    className="py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-[#06B6D4] border border-zinc-800"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>OAuth Popup</span>
@@ -385,7 +385,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
         {/* OAuth 2.0 Callback URI & Direct Access Token Configuration */}
         <div className="p-4 rounded-xl bg-[#0E0E11] border border-zinc-800/90 mb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
           <div className="lg:col-span-5 space-y-1">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#C6F24E]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#06B6D4]">
               <KeyRound className="w-3.5 h-3.5" />
               <span>OAuth 2.0 Callback URL & Direct Access Token</span>
             </div>
@@ -402,7 +402,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                 className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-white flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 {copiedCallback ? (
-                  <Check className="w-3.5 h-3.5 text-[#C6F24E]" />
+                  <Check className="w-3.5 h-3.5 text-[#06B6D4]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -424,7 +424,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                 onChange={(e) =>
                   setSelectedTokenPlatform(e.target.value as PlatformType)
                 }
-                className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               >
                 <option value="tiktok">TikTok Content Posting API</option>
                 <option value="youtube">YouTube Data API v3</option>
@@ -441,13 +441,13 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                 value={oauthTokenInput}
                 onChange={(e) => setOauthTokenInput(e.target.value)}
                 placeholder="วาง Access Token เพื่อใช้โหมด Official API..."
-                className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
-                className="w-full py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-[#C6F24E] border border-[#C6F24E]/40 cursor-pointer"
+                className="w-full py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-[#06B6D4] border border-[#06B6D4]/40 cursor-pointer"
               >
                 บันทึก Token
               </button>
@@ -470,7 +470,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               value={accountHandle}
               onChange={(e) => setAccountHandle(e.target.value)}
               placeholder="เช่น Acc_Omega_05 (@thai_deal_hunter)"
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
           <div className="md:col-span-3">
@@ -478,7 +478,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
             <select
               value={platform}
               onChange={(e) => setPlatform(e.target.value as PlatformType)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
             >
               <option value="tiktok">TikTok</option>
               <option value="youtube">YouTube</option>
@@ -494,13 +494,13 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               type="text"
               value={proxyRegion}
               onChange={(e) => setProxyRegion(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#C6F24E]"
+              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white font-mono-tabular focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
           <div className="md:col-span-2">
             <button
               type="submit"
-              className="w-full py-2 px-4 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-xs font-extrabold text-[#0E0E11] flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2 px-4 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-xs font-extrabold text-[#0E0E11] flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Account</span>
@@ -533,7 +533,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                 value={userFullName}
                 onChange={(e) => setUserFullName(e.target.value)}
                 placeholder="เช่น กานต์ธิดา ดูแลฟาร์ม TikTok"
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
             <div>
@@ -544,7 +544,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                 value={userEmail}
                 onChange={(e) => setUserEmail(e.target.value)}
                 placeholder="operator@paktakra.com"
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
             <div>
@@ -552,7 +552,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
               <select
                 value={userRole}
                 onChange={(e) => setUserRole(e.target.value as UserRole)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#06B6D4]"
               >
                 <option value="user">User (Operator)</option>
                 <option value="admin">Admin (Full Control)</option>
@@ -560,7 +560,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 px-4 rounded-xl bg-[#C6F24E] hover:bg-[#d4f76e] text-[#0E0E11] font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>เพิ่มสมาชิกใหม่</span>
@@ -589,7 +589,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                       <span
                         className={
                           u.role === "admin"
-                            ? "text-[#C6F24E] font-bold"
+                            ? "text-[#06B6D4] font-bold"
                             : "text-zinc-400"
                         }
                       >
@@ -602,7 +602,7 @@ export const FleetAndUsers: React.FC<FleetAndUsersProps> = ({
                           onClick={() => handleToggleRole(u)}
                           className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#C6F24E]" />
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#06B6D4]" />
                           <span>สลับ Role</span>
                         </button>
                         <button

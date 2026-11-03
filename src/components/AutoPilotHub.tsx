@@ -406,7 +406,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
       <section className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-6 pb-6 border-b border-zinc-800/80">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] mb-1">
+            <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] mb-1">
               <span>AI AUTO-CONTENT IDEATION ENGINE</span>
               <span aria-hidden="true">·</span>
               <span>MULTI-SOURCE TREND & REMIX PIPELINE</span>
@@ -425,7 +425,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <div className="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono-tabular text-zinc-300">
               <span>คิดคอนเทนต์สะสม: </span>
-              <strong className="text-[#C6F24E]">
+              <strong className="text-[#06B6D4]">
                 {ideationSchedule?.total_ideas_generated ?? 12}
               </strong>
               <span> ไอเดีย</span>
@@ -443,7 +443,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
               onClick={handleToggleDailyScheduler}
               className={`px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 ideationSchedule?.enabled
-                  ? "bg-[#C6F24E]/15 text-[#C6F24E] border border-[#C6F24E]/40 hover:bg-[#C6F24E]/25"
+                  ? "bg-[#06B6D4]/15 text-[#06B6D4] border border-[#06B6D4]/40 hover:bg-[#06B6D4]/25"
                   : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-white"
               }`}
             >
@@ -482,7 +482,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                       onClick={() => toggleIdeationSource(opt.id)}
                       className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-start justify-between gap-4 cursor-pointer ${
                         active
-                          ? "bg-zinc-950 border-[#C6F24E]/60 text-white"
+                          ? "bg-zinc-950 border-[#06B6D4]/60 text-white"
                           : "bg-zinc-950/50 border-zinc-800/80 text-zinc-400 hover:border-zinc-700"
                       }`}
                     >
@@ -490,7 +490,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                             active
-                              ? "bg-[#C6F24E] text-zinc-950"
+                              ? "bg-[#06B6D4] text-zinc-950"
                               : "bg-zinc-900 text-zinc-400"
                           }`}
                         >
@@ -505,7 +505,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                       </div>
                       <span
                         className={`text-[11px] font-mono-tabular shrink-0 ${
-                          active ? "text-[#C6F24E] font-semibold" : "text-zinc-500"
+                          active ? "text-[#06B6D4] font-semibold" : "text-zinc-500"
                         }`}
                       >
                         {active ? "เปิดใช้" : "ปิด"}
@@ -526,7 +526,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                 value={nicheKeyword}
                 onChange={(e) => setNicheKeyword(e.target.value)}
                 placeholder="เช่น พัดลมพกพาหน้าร้อน, สกินแคร์ลดรอยสิว, เครื่องชงกาแฟคอนโด..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#C6F24E]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#06B6D4]"
               />
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 {QUICK_NICHE_TOPICS.map((topic) => (
@@ -538,7 +538,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                     }
                     className={`px-2.5 py-1 rounded-lg text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       nicheKeyword === topic
-                        ? "bg-[#C6F24E] text-zinc-950 font-semibold"
+                        ? "bg-[#06B6D4] text-zinc-950 font-semibold"
                         : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
                     }`}
                   >
@@ -562,7 +562,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                       onClick={() => handleUpdateDailyBatchCount(cnt)}
                       className={`py-1.5 rounded-lg text-xs font-mono-tabular transition-colors cursor-pointer whitespace-nowrap ${
                         batchSize === cnt
-                          ? "bg-[#C6F24E] text-zinc-950 font-bold"
+                          ? "bg-[#06B6D4] text-zinc-950 font-bold"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -586,7 +586,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                       onClick={() => toggleIdeationPlatform(plat)}
                       className={`py-2 rounded-lg text-[11px] font-mono-tabular uppercase transition-colors cursor-pointer ${
                         ideationPlatforms.includes(plat)
-                          ? "bg-zinc-800 text-[#C6F24E] border border-[#C6F24E]/40 font-semibold"
+                          ? "bg-zinc-800 text-[#06B6D4] border border-[#06B6D4]/40 font-semibold"
                           : "bg-zinc-950 text-zinc-500 border border-zinc-800"
                       }`}
                     >
@@ -602,7 +602,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                     type="checkbox"
                     checked={ideationAutoPublish}
                     onChange={(e) => setIdeationAutoPublish(e.target.checked)}
-                    className="rounded border-zinc-700 bg-zinc-900 text-[#C6F24E]"
+                    className="rounded border-zinc-700 bg-zinc-900 text-[#06B6D4]"
                   />
                   <span>โพสต์ออกทันทีหลังเรนเดอร์เสร็จ</span>
                 </label>
@@ -610,7 +610,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                   type="button"
                   disabled={isRunningIdeation}
                   onClick={handleRunIdeationBatch}
-                  className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-zinc-950 bg-[#C6F24E] hover:bg-[#d4f76e] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                  className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-zinc-950 bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {isRunningIdeation ? (
                     <>
@@ -629,7 +629,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
 
             {/* Real-time 4-Step Ideation Progress Bar when running */}
             {isRunningIdeation && (
-              <div className="p-3.5 rounded-xl bg-zinc-950 border border-[#C6F24E]/40 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="p-3.5 rounded-xl bg-zinc-950 border border-[#06B6D4]/40 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 {[
                   { s: 1, label: "1. สแกนเทรนด์ & โปรเจกต์" },
                   { s: 2, label: "2. แต่ง Hook & สคริปต์ 4 ฉาก" },
@@ -640,7 +640,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                     key={st.s}
                     className={`flex items-center gap-1.5 font-mono-tabular ${
                       ideationStage === st.s
-                        ? "text-[#C6F24E] font-bold"
+                        ? "text-[#06B6D4] font-bold"
                         : ideationStage > st.s
                         ? "text-emerald-400"
                         : "text-zinc-500"
@@ -669,7 +669,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                   ให้ AI คิดสคริปต์ เรนเดอร์คลิป และเติมคิวโพสต์ใหม่อัตโนมัติทุกวันตามเวลาไทย
                 </p>
               </div>
-              <span className="text-xs font-mono-tabular text-[#C6F24E] shrink-0">
+              <span className="text-xs font-mono-tabular text-[#06B6D4] shrink-0">
                 UTC+7 TH
               </span>
             </div>
@@ -691,7 +691,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                       key={slot}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-mono-tabular text-white"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#C6F24E]" />
+                      <Clock className="w-3.5 h-3.5 text-[#06B6D4]" />
                       <span>{slot} น.</span>
                       <button
                         type="button"
@@ -712,7 +712,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                   type="time"
                   value={newSlotInput}
                   onChange={(e) => setNewSlotInput(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-mono-tabular text-white focus:outline-none focus:border-[#C6F24E]"
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-mono-tabular text-white focus:outline-none focus:border-[#06B6D4]"
                 />
                 <button
                   type="button"
@@ -735,7 +735,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
               </div>
               <div className="p-2.5 rounded-lg bg-zinc-900/60 border border-zinc-800/70">
                 <p className="text-[11px] text-zinc-400">คิวโพสต์ที่สร้าง/วัน</p>
-                <p className="text-sm font-bold font-mono-tabular text-[#C6F24E] mt-0.5">
+                <p className="text-sm font-bold font-mono-tabular text-[#06B6D4] mt-0.5">
                   {(ideationSchedule?.daily_run_times.length || 2) *
                     batchSize *
                     ideationPlatforms.length}{" "}
@@ -790,7 +790,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                   onClick={() => setSourceFilter(tab.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     sourceFilter === tab.id
-                      ? "bg-zinc-800 text-[#C6F24E] font-semibold"
+                      ? "bg-zinc-800 text-[#06B6D4] font-semibold"
                       : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -814,7 +814,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                     <div className="space-y-1 min-w-0 flex-1">
                       {/* Unboxed Metadata Line per Zero-Pill Discipline */}
                       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 font-mono-tabular">
-                        <span className="text-[#C6F24E] font-semibold">
+                        <span className="text-[#06B6D4] font-semibold">
                           {idea.source_label}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -854,7 +854,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                   {/* Viral Hook & Marketing Angle Rationale */}
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
                     <div className="md:col-span-6 p-3 rounded-lg bg-zinc-900/60 border border-zinc-800/70">
-                      <p className="text-[11px] text-[#C6F24E] font-semibold mb-0.5">
+                      <p className="text-[11px] text-[#06B6D4] font-semibold mb-0.5">
                         ประโยคเปิดคลิป 3 วินาทีแรก (Viral Hook):
                       </p>
                       <p className="text-zinc-200 leading-relaxed">
@@ -940,7 +940,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
                           <button
                             type="button"
                             onClick={handleFlushQueuedPosts}
-                            className="px-3 py-1.5 rounded-lg bg-[#C6F24E] text-zinc-950 font-semibold text-xs cursor-pointer whitespace-nowrap"
+                            className="px-3 py-1.5 rounded-lg bg-[#06B6D4] text-zinc-950 font-semibold text-xs cursor-pointer whitespace-nowrap"
                           >
                             ปล่อยโพสต์คิวนี้ลง 4 ช่องทางทันที
                           </button>

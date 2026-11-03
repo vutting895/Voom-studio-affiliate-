@@ -1,3 +1,6 @@
+import fs from "fs";
+import path from "path";
+
 export interface AffiliateCoreState {
   videoProjects: unknown[];
   scheduledPosts: unknown[];
@@ -10,9 +13,11 @@ export interface AffiliatePersistenceHealth {
   configured: boolean;
   reachable: boolean;
   hasSnapshot: boolean;
+  mode?: string;
 }
 
-// Read env lazily because server.ts loads dotenv during module initialization.
+const LOCAL_STATE_PATH = path.join(process.cwd(), "server", "data", "core_state.json");
+
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -39,19 +44,45 @@ function headers(serviceRoleKey: string, extra?: Record<string, string>): Header
 async function readSnapshotRows(): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
   if (!config.endpoint || !config.serviceRoleKey) {
-    throw new Error("Supabase persistence is not configured");
+    // Fall back to local git-tracked core_state.json
+    try {
+      if (fs.existsSync(LOCAL_STATE_PATH)) {
+        const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf-8");
+        const parsed = JSON.parse(raw) as AffiliateCoreState;
+        return [{ payload: parsed }];
+      }
+    } catch (e) {
+      console.warn("Failed to read local core_state.json:", e);
+    }
+    return [];
   }
 
-  const response = await fetch(
-    config.endpoint + "?state_key=eq.core_entities&select=payload",
-    { method: "GET", headers: headers(config.serviceRoleKey), cache: "no-store" }
-  );
+  try {
+    const response = await fetch(
+      config.endpoint + "?state_key=eq.core_entities&select=payload",
+      { method: "GET", headers: headers(config.serviceRoleKey), cache: "no-store" }
+    );
 
-  if (!response.ok) {
-    throw new Error("Supabase state read failed (HTTP " + response.status + ")");
+    if (!response.ok) {
+      console.warn(`Supabase state read failed (HTTP ${response.status}). Falling back to local state.`);
+      if (fs.existsSync(LOCAL_STATE_PATH)) {
+        const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf-8");
+        return [{ payload: JSON.parse(raw) }];
+      }
+      return [];
+    }
+
+    return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
+  } catch (err) {
+    console.warn("Supabase connection error during read:", err instanceof Error ? err.message : err);
+    if (fs.existsSync(LOCAL_STATE_PATH)) {
+      try {
+        const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf-8");
+        return [{ payload: JSON.parse(raw) }];
+      } catch {}
+    }
+    return [];
   }
-
-  return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
 }
 
 export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceHealth> {
@@ -59,27 +90,45 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
     return { configured: false, reachable: false, hasSnapshot: false };
   }
 
-  const rows = await readSnapshotRows();
-  return { configured: true, reachable: true, hasSnapshot: rows.length > 0 };
+  try {
+    const rows = await readSnapshotRows();
+    return { configured: true, reachable: true, hasSnapshot: rows.length > 0 };
+  } catch {
+    return { configured: true, reachable: false, hasSnapshot: false };
+  }
 }
 
 export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
-  const rows = await readSnapshotRows();
-  return rows[0]?.payload ?? null;
+  try {
+    const rows = await readSnapshotRows();
+    return rows[0]?.payload ?? null;
+  } catch (err) {
+    console.warn("Failed to load affiliate core state:", err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
-// Serialize writes within this Node process so overlapping API mutations cannot
-// complete their database writes out of order. This is single-instance protection;
-// use a transactional multi-writer store before running multiple app instances.
 let writeQueue: Promise<void> = Promise.resolve();
 
 export async function saveAffiliateCoreState(state: AffiliateCoreState): Promise<void> {
-  // Capture a detached snapshot at invocation time, not after waiting in the queue.
   const snapshot = JSON.parse(JSON.stringify(state)) as AffiliateCoreState;
+  
+  // Always save locally to server/data/core_state.json for git tracking / local sync
+  try {
+    const dir = path.dirname(LOCAL_STATE_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(LOCAL_STATE_PATH, JSON.stringify(snapshot, null, 2), "utf-8");
+  } catch (e) {
+    console.warn("Failed to write local core_state.json:", e);
+  }
+
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
-      throw new Error("Supabase persistence is not configured");
+      // Local-only mode (git-tracked) is fully satisfied by local write above
+      return;
     }
 
     const response = await fetch(config.endpoint + "?on_conflict=state_key", {
@@ -101,7 +150,6 @@ export async function saveAffiliateCoreState(state: AffiliateCoreState): Promise
     }
   });
 
-  // Keep the queue usable after a failed write; this caller still receives the error.
   writeQueue = write.catch(() => undefined);
   await write;
 }

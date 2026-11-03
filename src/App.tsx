@@ -17,6 +17,8 @@ import {
   LogIn,
   GitBranch,
   RefreshCw,
+  FolderKanban,
+  Clapperboard,
 } from "lucide-react";
 import {
   VideoProject,
@@ -30,6 +32,8 @@ import { apiClient } from "./services/apiClient";
 import { LandingShowcase } from "./components/LandingShowcase";
 import { AutoPilotHub } from "./components/AutoPilotHub";
 import { PipelineStudio } from "./components/PipelineStudio";
+import { PortfolioLibrary } from "./components/PortfolioLibrary";
+import { VerticalSeriesStudio } from "./components/VerticalSeriesStudio";
 import { ScheduleQueue } from "./components/ScheduleQueue";
 import { FleetAndUsers } from "./components/FleetAndUsers";
 import { ApiPlayground } from "./components/ApiPlayground";
@@ -39,22 +43,33 @@ import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
 import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
+import { NovaMediaStudio } from "./components/NovaMediaStudio";
+import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
 
 type ActiveView =
   | "landing"
   | "pipeline"
+  | "series"
+  | "portfolio"
   | "autopilot"
   | "schedule"
   | "ai_suite"
   | "drive"
   | "fly_infra"
   | "admin"
-  | "stage3d";
+  | "stage3d"
+  | "media_studio";
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("pipeline");
+  const [portfolioInitialTab, setPortfolioInitialTab] = useState<
+    "projects" | "firestore"
+  >("projects");
+  const [portfolioSelectedProjectId, setPortfolioSelectedProjectId] = useState<
+    string | undefined
+  >(undefined);
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
@@ -171,9 +186,26 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0E0E11] text-[#F7F6F2] flex flex-col">
+    <div className="min-h-screen bg-[#07080F] text-[#F7F6F2] flex flex-col relative overflow-hidden">
+      {/* Volumetric Cosmic Ambient Glows for Depth */}
+      <div className="pointer-events-none absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-indigo-600/15 blur-[150px]" />
+      <div className="pointer-events-none absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-cyan-600/15 blur-[150px]" />
+      <div className="pointer-events-none absolute bottom-10 left-1/3 w-[700px] h-[700px] rounded-full bg-violet-600/15 blur-[180px]" />
+      {/* Project Nova Ecosystem Top Ticker */}
+      <div className="bg-gradient-to-r from-violet-950 via-indigo-950 to-slate-950 border-b border-indigo-500/20 px-6 py-1.5 text-[11px] text-indigo-200 flex items-center justify-between font-mono">
+        <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
+          <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">PROJECT NOVA</span>
+          <span className="text-zinc-500">/</span>
+          <span className="text-slate-300">Nova Ecosystem Cloud · Service Node #07 (VOOM AI TikTok Affiliate Engine)</span>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 text-emerald-400 font-semibold">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Nova Neural Grid: Online</span>
+        </div>
+      </div>
+
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
+      <header className="sticky top-[31px] z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
           {/* Zone 1: Single text element Brand Wordmark */}
           <a
@@ -182,9 +214,14 @@ export default function App() {
               e.preventDefault();
               setActiveView("pipeline");
             }}
-            className="text-xl font-extrabold tracking-tight text-[#C6F24E] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 group"
           >
-            voom
+            <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-[#06B6D4] bg-clip-text text-transparent group-hover:opacity-90 transition-opacity">
+              NOVA // VOOM
+            </span>
+            <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-cyan-300 border border-indigo-500/30">
+              Nova OS
+            </span>
           </a>
 
           {/* Zone 2: 5 concise single-line navigation links */}
@@ -197,11 +234,40 @@ export default function App() {
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
                 activeView === "pipeline"
-                  ? "text-[#C6F24E] underline underline-offset-8 decoration-[#C6F24E]"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
                   : ""
               }`}
             >
               Video Studio
+            </a>
+            <a
+              href="#series"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("series");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "series"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
+                  : ""
+              }`}
+            >
+              ทำซีรีส์แนวตั้ง (9:16)
+            </a>
+            <a
+              href="#portfolio"
+              onClick={(e) => {
+                e.preventDefault();
+                setPortfolioInitialTab("projects");
+                setActiveView("portfolio");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "portfolio"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
+                  : ""
+              }`}
+            >
+              คลังผลงาน ({projects.length})
             </a>
             <a
               href="#schedule"
@@ -211,7 +277,7 @@ export default function App() {
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
                 activeView === "schedule"
-                  ? "text-[#C6F24E] underline underline-offset-8 decoration-[#C6F24E]"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
                   : ""
               }`}
             >
@@ -225,7 +291,7 @@ export default function App() {
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
                 activeView === "autopilot"
-                  ? "text-[#C6F24E] underline underline-offset-8 decoration-[#C6F24E]"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
                   : ""
               }`}
             >
@@ -239,11 +305,25 @@ export default function App() {
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
                 activeView === "ai_suite"
-                  ? "text-[#C6F24E] underline underline-offset-8 decoration-[#C6F24E]"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
                   : ""
               }`}
             >
               AI Creative & Chat
+            </a>
+            <a
+              href="#media-studio"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("media_studio");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "media_studio"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
+                  : ""
+              }`}
+            >
+              Nova Media & 3D
             </a>
             <a
               href="#admin"
@@ -253,7 +333,7 @@ export default function App() {
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
                 activeView === "admin"
-                  ? "text-[#C6F24E] underline underline-offset-8 decoration-[#C6F24E]"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
                   : ""
               }`}
             >
@@ -267,7 +347,7 @@ export default function App() {
               onClick={() =>
                 setActiveView(activeView === "landing" ? "pipeline" : "landing")
               }
-              className="px-4 py-2 text-xs font-bold text-[#0E0E11] bg-[#C6F24E] hover:bg-[#d4f76e] rounded-full transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] rounded-full transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>
                 {activeView === "landing" ? "เข้าสู่สตูดิโอสร้างคลิป" : "ดูหน้า Showcase"}
@@ -280,8 +360,8 @@ export default function App() {
 
       {/* Toast Notification Banner */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-[#141419] border border-[#C6F24E]/60 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium">
-          <CheckCircle2 className="w-4 h-4 text-[#C6F24E] shrink-0" />
+        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-[#141419] border border-[#06B6D4]/60 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+          <CheckCircle2 className="w-4 h-4 text-[#06B6D4] shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -299,11 +379,11 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-zinc-800/80">
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 font-mono-tabular">
-                <span className="text-[#C6F24E] font-semibold">VOOM ENGINE 3.0</span>
+                <span className="text-[#06B6D4] font-semibold">VOOM ENGINE 3.0</span>
                 <span aria-hidden="true">·</span>
                 <span>AUTO-PILOT: {autoPilot.enabled ? "ACTIVE" : "PAUSED"}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#C6F24E] flex items-center gap-1">
+                <span className="text-[#06B6D4] flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5" />
                   <span>LIVE REVENUE ฿45,920.00</span>
                 </span>
@@ -312,16 +392,16 @@ export default function App() {
                   type="button"
                   onClick={handleSyncGit}
                   disabled={isSyncingGit}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-[#C6F24E] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-[#06B6D4] transition-colors cursor-pointer"
                 >
-                  <GitBranch className="w-3 h-3 text-[#C6F24E]" />
+                  <GitBranch className="w-3 h-3 text-[#06B6D4]" />
                   <span>
                     {gitInfo?.commit_hash
                       ? `${gitInfo.branch}:${gitInfo.commit_hash} (${gitInfo.tracked_files_count} files)`
                       : "Git Sync"}
                   </span>
                   <RefreshCw
-                    className={`w-3 h-3 text-[#C6F24E] ${isSyncingGit ? "animate-spin" : ""}`}
+                    className={`w-3 h-3 text-[#06B6D4] ${isSyncingGit ? "animate-spin" : ""}`}
                   />
                 </button>
               </div>
@@ -336,19 +416,46 @@ export default function App() {
                 onClick={() => setActiveView("pipeline")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "pipeline"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
                 <Video className="w-3.5 h-3.5" />
-                <span>สตูดิโอ ({projects.length})</span>
+                <span>สตูดิโอสร้างคลิป</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("series")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "series"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Clapperboard className="w-3.5 h-3.5" />
+                <span>ทำซีรีส์แนวตั้ง (9:16)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setPortfolioInitialTab("projects");
+                  setActiveView("portfolio");
+                }}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "portfolio"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <FolderKanban className="w-3.5 h-3.5" />
+                <span>คลังผลงาน ({projects.length})</span>
               </button>
 
               <button
                 onClick={() => setActiveView("schedule")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "schedule"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -360,7 +467,7 @@ export default function App() {
                 onClick={() => setActiveView("autopilot")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "autopilot"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -372,7 +479,7 @@ export default function App() {
                 onClick={() => setActiveView("ai_suite")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "ai_suite"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -384,7 +491,7 @@ export default function App() {
                 onClick={() => setActiveView("drive")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "drive"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -396,7 +503,7 @@ export default function App() {
                 onClick={() => setActiveView("fly_infra")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "fly_infra"
-                    ? "bg-[#C6F24E] text-[#0E0E11]"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -404,13 +511,25 @@ export default function App() {
                 <span>Fly.io Overview</span>
               </button>
 
+              <button
+                onClick={() => setActiveView("media_studio")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "media_studio"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Nova Media & 3D</span>
+              </button>
+
               <div className="h-5 w-px bg-zinc-800 mx-0.5 hidden sm:block" />
 
               <button
                 onClick={() => handleOpenLoginModal("tiktok")}
-                className="px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#0E0E11] text-white border border-zinc-700 hover:border-[#C6F24E]"
+                className="px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#0E0E11] text-white border border-zinc-700 hover:border-[#06B6D4]"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#C6F24E]" />
+                <LogIn className="w-3.5 h-3.5 text-[#06B6D4]" />
                 <span>
                   ล็อกอิน ({channels.filter((c) => c.status === "connected").length}/4)
                 </span>
@@ -420,8 +539,8 @@ export default function App() {
                 onClick={() => setActiveView("admin")}
                 className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                   activeView === "admin"
-                    ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
-                    : "bg-[#0E0E11] text-[#C6F24E] border-[#C6F24E]/40 hover:border-[#C6F24E]"
+                    ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
+                    : "bg-[#0E0E11] text-[#06B6D4] border-[#06B6D4]/40 hover:border-[#06B6D4]"
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
@@ -439,6 +558,38 @@ export default function App() {
               onRefresh={loadAllData}
               onNotify={notify}
               onOpenLoginModal={handleOpenLoginModal}
+              onOpenPortfolio={(projectId) => {
+                setPortfolioInitialTab("projects");
+                setPortfolioSelectedProjectId(projectId);
+                setActiveView("portfolio");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
+
+          {activeView === "series" && (
+            <VerticalSeriesStudio
+              onRefresh={loadAllData}
+              onNotify={notify}
+              onOpenPortfolio={() => {
+                setPortfolioInitialTab("projects");
+                setActiveView("portfolio");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
+
+          {activeView === "portfolio" && (
+            <PortfolioLibrary
+              projects={projects}
+              posts={posts}
+              channels={channels}
+              initialTab={portfolioInitialTab}
+              initialSelectedProjectId={portfolioSelectedProjectId}
+              onRefresh={loadAllData}
+              onNotify={notify}
+              onGoToStudio={() => setActiveView("pipeline")}
+              onGoToMediaStudio={() => setActiveView("media_studio")}
             />
           )}
 
@@ -472,14 +623,28 @@ export default function App() {
             <FlyInfrastructureOverview onNotify={notify} />
           )}
 
+          {activeView === "media_studio" && (
+            <NovaMediaStudio
+              onNotify={notify}
+              onOpenPortfolio={() => {
+                setPortfolioInitialTab("firestore");
+                setActiveView("portfolio");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
+
           {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
           {activeView === "admin" && (
             <div className="space-y-6">
+              {/* System Health Monitor Overlay */}
+              <SystemHealthMonitor onNotify={notify} />
+
               {/* Admin Section Header & Sub-Navigation */}
-              <div className="bg-[#141419] border border-[#C6F24E]/35 rounded-2xl p-6">
+              <div className="bg-[#141419] border border-[#06B6D4]/35 rounded-2xl p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-5 border-b border-zinc-800">
                   <div>
-                    <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#C6F24E] mb-1">
+                    <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] mb-1">
                       <Lock className="w-3.5 h-3.5" />
                       <span>VOOM ADMIN CONTROL CENTER · SYSTEM & SPECIALIST TOOLS</span>
                     </div>
@@ -492,7 +657,7 @@ export default function App() {
                   </div>
 
                   <div className="px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono-tabular text-zinc-300 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#C6F24E]" />
+                    <span className="w-2 h-2 rounded-full bg-[#06B6D4]" />
                     <span>ADMIN: {users[0]?.email || "suwapat787@gmail.com"}</span>
                   </div>
                 </div>
@@ -504,7 +669,7 @@ export default function App() {
                     onClick={() => setAdminSubTab("fly_infra")}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
                       adminSubTab === "fly_infra"
-                        ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                        ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
                         : "bg-[#0E0E11] text-white border-zinc-800 hover:border-zinc-700"
                     }`}
                   >
@@ -524,8 +689,8 @@ export default function App() {
                     <span
                       className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold ${
                         adminSubTab === "fly_infra"
-                          ? "bg-[#0E0E11] text-[#C6F24E]"
-                          : "bg-zinc-900 text-[#C6F24E]"
+                          ? "bg-[#0E0E11] text-[#06B6D4]"
+                          : "bg-zinc-900 text-[#06B6D4]"
                       }`}
                     >
                       MCP RO
@@ -537,7 +702,7 @@ export default function App() {
                     onClick={() => setAdminSubTab("fleet")}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
                       adminSubTab === "fleet"
-                        ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                        ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
                         : "bg-[#0E0E11] text-white border-zinc-800 hover:border-zinc-700"
                     }`}
                   >
@@ -557,8 +722,8 @@ export default function App() {
                     <span
                       className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold ${
                         adminSubTab === "fleet"
-                          ? "bg-[#0E0E11] text-[#C6F24E]"
-                          : "bg-zinc-900 text-[#C6F24E]"
+                          ? "bg-[#0E0E11] text-[#06B6D4]"
+                          : "bg-zinc-900 text-[#06B6D4]"
                       }`}
                     >
                       MODULE 01
@@ -570,7 +735,7 @@ export default function App() {
                     onClick={() => setAdminSubTab("api")}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
                       adminSubTab === "api"
-                        ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                        ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
                         : "bg-[#0E0E11] text-white border-zinc-800 hover:border-zinc-700"
                     }`}
                   >
@@ -590,8 +755,8 @@ export default function App() {
                     <span
                       className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold ${
                         adminSubTab === "api"
-                          ? "bg-[#0E0E11] text-[#C6F24E]"
-                          : "bg-zinc-900 text-[#C6F24E]"
+                          ? "bg-[#0E0E11] text-[#06B6D4]"
+                          : "bg-zinc-900 text-[#06B6D4]"
                       }`}
                     >
                       MODULE 02
@@ -603,7 +768,7 @@ export default function App() {
                     onClick={() => setAdminSubTab("bioscience")}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 ${
                       adminSubTab === "bioscience"
-                        ? "bg-[#C6F24E] text-[#0E0E11] border-[#C6F24E]"
+                        ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]"
                         : "bg-[#0E0E11] text-white border-zinc-800 hover:border-zinc-700"
                     }`}
                   >
@@ -625,8 +790,8 @@ export default function App() {
                     <span
                       className={`text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold ${
                         adminSubTab === "bioscience"
-                          ? "bg-[#0E0E11] text-[#C6F24E]"
-                          : "bg-zinc-900 text-[#C6F24E]"
+                          ? "bg-[#0E0E11] text-[#06B6D4]"
+                          : "bg-zinc-900 text-[#06B6D4]"
                       }`}
                     >
                       MODULE 03
@@ -636,10 +801,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveView("stage3d")}
-                    className="p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 bg-[#0E0E11] text-white border-zinc-800 hover:border-[#C6F24E]/60"
+                    className="p-4 rounded-xl border text-left transition-all cursor-pointer flex items-start justify-between gap-3 bg-[#0E0E11] text-white border-zinc-800 hover:border-[#06B6D4]/60"
                   >
                     <div>
-                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#C6F24E]">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#06B6D4]">
                         <Box className="w-4 h-4 shrink-0" />
                         <span>3D Stage</span>
                       </div>
@@ -647,7 +812,7 @@ export default function App() {
                         เปิดเวทีจำลองสินค้า 3D WebGL แบบเต็มจอ
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold bg-zinc-900 text-[#C6F24E]">
+                    <span className="text-[10px] font-mono-tabular px-2 py-0.5 rounded font-bold bg-zinc-900 text-[#06B6D4]">
                       FULLSCREEN
                     </span>
                   </button>
@@ -691,7 +856,7 @@ export default function App() {
       <footer className="border-t border-zinc-800/80 py-8 px-6 text-xs text-zinc-500 mt-auto">
         <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="font-bold text-[#C6F24E]">voom</span>
+            <span className="font-bold text-[#06B6D4]">voom</span>
             <span aria-hidden="true">·</span>
             <span>Automated Affiliate Video Studio & Multi-Channel Publisher</span>
           </div>
@@ -722,7 +887,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setActiveView("admin")}
-              className="hover:text-zinc-300 transition-colors cursor-pointer text-[#C6F24E]"
+              className="hover:text-zinc-300 transition-colors cursor-pointer text-[#06B6D4]"
             >
               Admin Console
             </button>
