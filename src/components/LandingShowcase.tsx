@@ -101,18 +101,18 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
           {/* Interactive TikTok Phone Showcase + Flanking Telemetry Cards */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center max-w-5xl mx-auto">
-            {/* Left Metric Card: Live Revenue */}
+            {/* Left Metric Card: Pipeline & Safety Status */}
             <div className="lg:col-span-3 flex lg:justify-end order-2 lg:order-1">
               <div className="w-full max-w-[260px] mx-auto bg-[#11131C] border border-slate-800/90 rounded-2xl p-5">
                 <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                  <span>LIVE REVENUE</span>
+                  <span>PIPELINE &amp; SAFETY</span>
                   <TrendingUp className="w-4 h-4 text-emerald-400" />
                 </div>
-                <div className="text-3xl font-bold text-white font-mono-tabular tracking-tight">
-                  ฿ 45,920<span className="text-slate-500 text-xl">.00</span>
+                <div className="text-2xl font-bold text-white font-mono-tabular tracking-tight">
+                  QUEUE-ONLY
                 </div>
-                <p className="text-xs text-emerald-400 mt-1.5 font-mono-tabular">
-                  +24.5% vs yesterday
+                <p className="text-xs text-amber-400 mt-1.5 font-mono-tabular">
+                  Auto-Publishing Disabled for Safety
                 </p>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
                   <span>Active Projects</span>
@@ -416,7 +416,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 <h3 className="text-xl font-bold text-white mb-2">Pipeline Stats</h3>
                 <p className="text-sm text-slate-400 leading-relaxed">
                   ดู timing ทุก stage (สร้างภาพ / วิดีโอ / โพสต์), throughput รายวัน,
-                  และสถานะ Auto-Pilot แบบเรียลไทม์
+                  และสถานะ Queue-Only Safety แบบเรียลไทม์
                 </p>
               </div>
             </div>

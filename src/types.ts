@@ -21,6 +21,8 @@ export interface ScriptScene {
 
 export interface VideoProject {
   id: string;
+  owner_id?: string;
+  idempotency_key?: string;
   product_link: string;
   marketplace?: MarketplaceType;
   product_name?: string;
@@ -55,6 +57,8 @@ export interface VideoProject {
 
 export interface ScheduledPost {
   id: string;
+  owner_id?: string;
+  idempotency_key?: string;
   project_id: string;
   project_name?: string;
   product_name?: string;
@@ -66,6 +70,8 @@ export interface ScheduledPost {
   published_url?: string;
   error?: string;
   attempts?: number;
+  max_attempts?: number;
+  next_retry_at?: string;
   created_date: string;
   updated_date: string;
   created_by_id?: string;
@@ -73,6 +79,7 @@ export interface ScheduledPost {
 
 export interface UserRecord {
   id: string;
+  owner_id?: string;
   email: string;
   full_name: string;
   role: UserRole;
@@ -83,6 +90,7 @@ export interface UserRecord {
 
 export interface ChannelConnection {
   id: string;
+  owner_id?: string;
   account_handle: string;
   platform: PlatformType;
   proxy_region: string;
@@ -198,4 +206,71 @@ export interface ContentIdeationSchedule {
   total_ideas_generated: number;
   total_batches_completed: number;
   recent_ideas: ContentIdeaRecord[];
+}
+
+export interface AiJobRecord {
+  id: string;
+  owner_id: string;
+  idempotency_key: string;
+  job_type:
+    | 'analyze_product'
+    | 'render_video'
+    | 'generate_series'
+    | 'generate_image'
+    | 'generate_audio'
+    | 'ideate_batch';
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'retrying';
+  attempts: number;
+  max_attempts: number;
+  next_retry_at?: string;
+  input_payload: Record<string, unknown>;
+  output_payload?: Record<string, unknown>;
+  error?: string;
+  created_date: string;
+  updated_date: string;
+}
+
+export interface MediaAssetRecord {
+  id: string;
+  owner_id: string;
+  idempotency_key?: string;
+  project_id?: string;
+  asset_type: 'video' | 'image' | 'audio' | 'workflow_json';
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_bucket: string;
+  storage_path: string;
+  public_url: string;
+  checksum_sha256: string;
+  status: 'uploading' | 'ready' | 'failed' | 'archived';
+  created_date: string;
+  updated_date: string;
+}
+
+export interface SecretConnectionMetadata {
+  id: string;
+  owner_id: string;
+  provider: string;
+  secret_key_name: string;
+  configured: boolean;
+  storage_location: 'server_env_only';
+  fingerprint_masked: string | null;
+  status: 'ready' | 'unconfigured' | 'degraded' | 'enforced';
+  last_verified_at: string;
+  created_date: string;
+  updated_date: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  owner_id: string;
+  actor_id: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  status: 'allowed' | 'blocked' | 'succeeded' | 'failed';
+  idempotency_key?: string;
+  metadata: Record<string, unknown>;
+  created_date: string;
 }

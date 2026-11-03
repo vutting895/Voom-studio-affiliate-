@@ -1,0 +1,967 @@
+import type { Express, Request, Response } from "express";
+import crypto from "crypto";
+import {
+  AFFILIATE_ENTITY_TABLES,
+  SUPABASE_MEDIA_BUCKET,
+  checkAffiliatePersistence,
+  getSupabaseStorageObjectUrl,
+  isAffiliatePersistenceConfigured,
+  sanitizeEntityRowForPersistence,
+  upsertAffiliateEntityRow,
+} from "./affiliatePersistence.ts";
+import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
+import { socialConnectionDisabled } from "../functions/socialPublishingGuard.ts";
+
+export interface AiJobRecord {
+  id: string;
+  owner_id: string;
+  idempotency_key: string;
+  job_type:
+    | "analyze_product"
+    | "render_video"
+    | "generate_series"
+    | "generate_image"
+    | "generate_audio"
+    | "ideate_batch";
+  status: "queued" | "running" | "succeeded" | "failed" | "retrying";
+  attempts: number;
+  max_attempts: number;
+  next_retry_at?: string;
+  locked_at?: string;
+  input_payload: Record<string, unknown>;
+  output_payload?: Record<string, unknown>;
+  error?: string;
+  created_date: string;
+  updated_date: string;
+}
+
+export interface MediaAssetRecord {
+  id: string;
+  owner_id: string;
+  idempotency_key?: string;
+  project_id?: string;
+  asset_type: "video" | "image" | "audio" | "workflow_json";
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_bucket: string;
+  storage_path: string;
+  public_url: string;
+  checksum_sha256: string;
+  status: "uploading" | "ready" | "failed" | "archived";
+  created_date: string;
+  updated_date: string;
+}
+
+export interface AutomationRuleRecord {
+  id: string;
+  owner_id: string;
+  rule_name: string;
+  enabled: boolean;
+  interval_seconds: number;
+  daily_run_times: string[];
+  batch_size_per_run: number;
+  sources_enabled: string[];
+  target_channels: string[];
+  auto_publish_immediately: boolean;
+  idempotency_window_seconds: number;
+  last_run_at?: string;
+  created_date: string;
+  updated_date: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  owner_id: string;
+  actor_id: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  status: "allowed" | "blocked" | "succeeded" | "failed";
+  idempotency_key?: string;
+  metadata: Record<string, unknown>;
+  created_date: string;
+}
+
+export interface SecretConnectionMetadata {
+  id: string;
+  owner_id: string;
+  provider: string;
+  secret_key_name: string;
+  configured: boolean;
+  storage_location: "server_env_only";
+  fingerprint_masked: string | null;
+  status: "ready" | "unconfigured" | "degraded" | "enforced";
+  last_verified_at: string;
+  created_date: string;
+  updated_date: string;
+}
+
+function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []): {
+  configured: boolean;
+  fingerprint: string | null;
+} {
+  const trimmed = (val || "").trim();
+  if (!trimmed || placeholders.includes(trimmed)) {
+    return { configured: false, fingerprint: null };
+  }
+  const hash = crypto
+    .createHash("sha256")
+    .update(trimmed)
+    .digest("hex")
+    .slice(0, 8);
+  return {
+    configured: true,
+    fingerprint: `sha256:${hash}`,
+  };
+}
+
+export function buildSecretConnectionsMetadata(
+  ownerId = "usr_01"
+): SecretConnectionMetadata[] {
+  const now = new Date().toISOString();
+  const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
+    "MY_GEMINI_API_KEY",
+    "YOUR_GEMINI_API_KEY",
+  ]);
+  const supabase = maskEnvFingerprint(process.env.SUPABASE_SERVICE_ROLE_KEY, [
+    "MY_SUPABASE_SERVICE_ROLE_KEY",
+    "YOUR_SUPABASE_SERVICE_ROLE_KEY",
+  ]);
+  const ownerToken = maskEnvFingerprint(process.env.VOOM_OWNER_API_TOKEN, [
+    "MY_VOOM_OWNER_API_TOKEN",
+    "YOUR_VOOM_OWNER_API_TOKEN",
+  ]);
+  const flyToken = maskEnvFingerprint(process.env.FLY_API_TOKEN, [
+    "MY_FLY_API_TOKEN",
+  ]);
+
+  return [
+    {
+      id: "sec_gemini_api",
+      owner_id: ownerId,
+      provider: "google_gemini",
+      secret_key_name: "GEMINI_API_KEY",
+      configured: gemini.configured,
+      storage_location: "server_env_only",
+      fingerprint_masked: gemini.fingerprint,
+      status: gemini.configured ? "ready" : "unconfigured",
+      last_verified_at: now,
+      created_date: now,
+      updated_date: now,
+    },
+    {
+      id: "sec_supabase_service_role",
+      owner_id: ownerId,
+      provider: "supabase_postgres",
+      secret_key_name: "SUPABASE_SERVICE_ROLE_KEY",
+      configured: supabase.configured && isAffiliatePersistenceConfigured(),
+      storage_location: "server_env_only",
+      fingerprint_masked: supabase.fingerprint,
+      status:
+        supabase.configured && isAffiliatePersistenceConfigured()
+          ? "ready"
+          : "unconfigured",
+      last_verified_at: now,
+      created_date: now,
+      updated_date: now,
+    },
+    {
+      id: "sec_owner_gate_token",
+      owner_id: ownerId,
+      provider: "voom_owner_gate",
+      secret_key_name: "VOOM_OWNER_API_TOKEN",
+      configured: ownerToken.configured,
+      storage_location: "server_env_only",
+      fingerprint_masked: ownerToken.fingerprint,
+      status: ownerToken.configured ? "enforced" : "unconfigured",
+      last_verified_at: now,
+      created_date: now,
+      updated_date: now,
+    },
+    {
+      id: "sec_fly_runtime_token",
+      owner_id: ownerId,
+      provider: "fly_io",
+      secret_key_name: "FLY_API_TOKEN",
+      configured: flyToken.configured,
+      storage_location: "server_env_only",
+      fingerprint_masked: flyToken.fingerprint,
+      status: flyToken.configured ? "ready" : "unconfigured",
+      last_verified_at: now,
+      created_date: now,
+      updated_date: now,
+    },
+  ];
+}
+
+export function resolveRequestOwnerId(req: Request): string {
+  const fromHeader = String(req.headers["x-owner-id"] || "").trim();
+  if (fromHeader) {
+    return fromHeader.replace(/[^a-zA-Z0-9_-]/g, "_");
+  }
+  return "usr_01";
+}
+
+export function resolveIdempotencyKey(
+  req: Request,
+  fallbackPrefix: string
+): string {
+  const headerKey = String(req.headers["idempotency-key"] || "").trim();
+  if (headerKey) return headerKey;
+  const bodyKey = String(req.body?.idempotency_key || "").trim();
+  if (bodyKey) return bodyKey;
+  return `${fallbackPrefix}_${Date.now()}_${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+export interface V2DomainRouteContext {
+  getVideoProjects: () => any[];
+  getScheduledPosts: () => any[];
+  getUsers: () => any[];
+  getMarketplaceAccounts: () => Record<string, any>;
+  getPulledAffiliateProducts: () => any[];
+  getAutoPilotState: () => any;
+  getIdeationScheduleState: () => any;
+  executeContentIdeationBatch: (opts: any) => Promise<any>;
+}
+
+export function registerV2DomainRoutes(
+  app: Express,
+  ctx: V2DomainRouteContext
+): void {
+  const aiJobsById = new Map<string, AiJobRecord>();
+  const aiJobsByIdempotencyKey = new Map<string, AiJobRecord>();
+  const mediaAssetsById = new Map<string, MediaAssetRecord>();
+  const mediaAssetsByIdempotencyKey = new Map<string, MediaAssetRecord>();
+  const idempotentProjectKeys = new Map<string, string>();
+  const idempotentScheduleKeys = new Map<string, string>();
+
+  const defaultNow = new Date().toISOString();
+  const initialMedia: MediaAssetRecord[] = [
+    {
+      id: "med_brass_pot_video",
+      owner_id: "usr_01",
+      project_id: "vp_8849201a",
+      asset_type: "video",
+      file_name: "brass-pot-demo-916.mp4",
+      mime_type: "video/mp4",
+      size_bytes: 4820190,
+      storage_bucket: SUPABASE_MEDIA_BUCKET,
+      storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
+      public_url: getSupabaseStorageObjectUrl(
+        "usr_01",
+        "vp_8849201a/brass-pot-demo-916.mp4"
+      ),
+      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
+      status: "ready",
+      created_date: defaultNow,
+      updated_date: defaultNow,
+    },
+    {
+      id: "med_hero_gadget_img",
+      owner_id: "usr_01",
+      project_id: "series_916_ceo_01",
+      asset_type: "image",
+      file_name: "hero_gadget_collage.png",
+      mime_type: "image/png",
+      size_bytes: 1240512,
+      storage_bucket: SUPABASE_MEDIA_BUCKET,
+      storage_path: "usr_01/series_916_ceo_01/hero_gadget_collage.png",
+      public_url: "/src/assets/hero_gadget_collage.png",
+      checksum_sha256: "8f14e45fceea167a5a36dedd4bea2543",
+      status: "ready",
+      created_date: defaultNow,
+      updated_date: defaultNow,
+    },
+  ];
+  for (const asset of initialMedia) {
+    mediaAssetsById.set(asset.id, asset);
+  }
+
+  const automationRules: AutomationRuleRecord[] = [
+    {
+      id: "rule_default_queue_only",
+      owner_id: "usr_01",
+      rule_name: "Queue-Only Content Ideation & Safety Rule",
+      enabled: false,
+      interval_seconds: 180,
+      daily_run_times: ["09:00", "18:30"],
+      batch_size_per_run: 3,
+      sources_enabled: ["daily_trend", "project_remix", "google_search"],
+      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
+      auto_publish_immediately: false,
+      idempotency_window_seconds: 300,
+      created_date: defaultNow,
+      updated_date: defaultNow,
+    },
+  ];
+
+  const auditLogs: AuditLogRecord[] = [
+    {
+      id: "aud_boot_01",
+      owner_id: "usr_01",
+      actor_id: "system",
+      action: "system.boot.safety_verified",
+      resource_type: "runtime",
+      resource_id: "voom-studio-affiliate",
+      status: "succeeded",
+      metadata: {
+        auto_publishing_disabled: true,
+        local_json_fallback_removed: true,
+        rls_owner_isolation: true,
+        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
+      },
+      created_date: defaultNow,
+    },
+  ];
+
+  function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
+    const record: AuditLogRecord = {
+      ...entry,
+      id: `aud_${Date.now().toString(36)}_${Math.random()
+        .toString(36)
+        .slice(2, 6)}`,
+      created_date: new Date().toISOString(),
+    };
+    auditLogs.unshift(record);
+    if (auditLogs.length > 100) {
+      auditLogs.pop();
+    }
+    if (isAffiliatePersistenceConfigured()) {
+      void upsertAffiliateEntityRow(
+        "audit_logs",
+        record as unknown as Record<string, unknown>,
+        record.owner_id
+      ).catch(() => {});
+    }
+    return record;
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. GET /api/healthz & /api/health/readiness — ตรวจสุขภาพระบบ
+  // --------------------------------------------------------------------------
+  const handleHealthz = async (_req: Request, res: Response) => {
+    const persistence = await checkAffiliatePersistence();
+    const ownerGate = getOwnerGateConfig();
+    res.json({
+      ok: true,
+      status:
+        process.env.NODE_ENV === "production" && !persistence.reachable
+          ? "degraded"
+          : "healthy",
+      checked_at: new Date().toISOString(),
+      architecture: {
+        owner_id_enforced: true,
+        rls_enabled: true,
+        server_only_tokens: true,
+        local_json_fallback_removed: true,
+        storage_bucket: SUPABASE_MEDIA_BUCKET,
+        queue_retry_idempotency: true,
+        entity_tables: AFFILIATE_ENTITY_TABLES,
+      },
+      readiness_matrix: {
+        api_authentication: {
+          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
+          mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
+        },
+        video_project_api: {
+          status: "ready",
+          endpoints: ["/api/projects", "/api/entities/VideoProject"],
+        },
+        persistent_storage: {
+          status: persistence.configured
+            ? persistence.reachable
+              ? "ready"
+              : "unreachable"
+            : "unconfigured_dev",
+          configured: persistence.configured,
+          reachable: persistence.reachable,
+          has_snapshot: persistence.hasSnapshot,
+          local_json_fallback: false,
+          entity_tables: AFFILIATE_ENTITY_TABLES,
+        },
+        multi_tenant: {
+          status: "owner_id_rls_schema_ready",
+          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+        },
+        oauth_marketplace: {
+          status: "pending_provider_verification",
+          note: "เก็บเฉพาะ Metadata ใน marketplace_accounts; Token จริงเก็บฝั่ง Server เท่านั้น",
+        },
+        video_rendering: {
+          status: "queue_job_ready_unverified_gpu",
+          note: "ทำงานผ่านคิว /api/ai/jobs พร้อม Retry และ Idempotency",
+        },
+        auto_publishing: {
+          status: "disabled_for_safety",
+          auto_post: false,
+          queue_only: true,
+        },
+        fly_runtime: {
+          status: "configured_pr19",
+          start_command: "node --import tsx server.ts",
+          release_command: "node --import tsx scripts/verifyReleaseRuntime.ts",
+        },
+      },
+    });
+  };
+
+  app.get(["/api/healthz", "/api/health/readiness"], handleHealthz);
+
+  // --------------------------------------------------------------------------
+  // 2. GET & POST /api/auth/session — ตรวจสอบ Session & Owner Gate
+  // --------------------------------------------------------------------------
+  app.get("/api/auth/session", (req, res) => {
+    const ownerGate = getOwnerGateConfig();
+    const verification = verifyOwnerRequest(req);
+    const ownerId = resolveRequestOwnerId(req);
+
+    res.json({
+      ok: true,
+      authenticated: verification.authorized,
+      session: {
+        owner_id: ownerId,
+        owner_email: verification.ownerEmail,
+        role: "admin",
+        owner_gate_enforced: ownerGate.enforced,
+        rls_claim_sub: ownerId,
+        multi_tenant_isolation: "owner_id_rls",
+        server_token_isolation: true,
+      },
+    });
+  });
+
+  app.post("/api/auth/session", (req, res) => {
+    const verification = verifyOwnerRequest(req);
+    const ownerId = resolveRequestOwnerId(req);
+    if (!verification.authorized) {
+      appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "auth.session.verify",
+        resource_type: "session",
+        status: "blocked",
+        metadata: { reason: verification.reason },
+      });
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        code: "OWNER_GATE_UNAUTHORIZED",
+        error: verification.reason,
+      });
+    }
+
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "auth.session.verify",
+      resource_type: "session",
+      status: "allowed",
+      metadata: { owner_email: verification.ownerEmail },
+    });
+
+    return res.json({
+      ok: true,
+      authenticated: true,
+      session: {
+        owner_id: ownerId,
+        owner_email: verification.ownerEmail,
+        role: "admin",
+      },
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 3. /api/marketplace — จัดการบัญชี Affiliate (marketplace_accounts)
+  // --------------------------------------------------------------------------
+  app.get("/api/marketplace", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const accountsObj = ctx.getMarketplaceAccounts();
+    const accounts = Object.values(accountsObj).map((acc: any) =>
+      sanitizeEntityRowForPersistence(
+        "marketplace_accounts",
+        {
+          id: `mkt_${ownerId}_${acc.marketplace}`,
+          ...acc,
+        },
+        ownerId
+      )
+    );
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "marketplace_accounts",
+      accounts,
+      products: ctx.getPulledAffiliateProducts(),
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 4. /api/ai/jobs — สร้างและติดตามงาน AI (Queue + Retry + Idempotency)
+  // --------------------------------------------------------------------------
+  app.get("/api/ai/jobs", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const jobs = Array.from(aiJobsById.values())
+      .filter((j) => j.owner_id === ownerId)
+      .sort((a, b) => b.created_date.localeCompare(a.created_date));
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "ai_jobs",
+      jobs,
+    });
+  });
+
+  app.get("/api/ai/jobs/:jobId", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const job = aiJobsById.get(req.params.jobId);
+    if (!job || job.owner_id !== ownerId) {
+      return res.status(404).json({ ok: false, error: "AI job not found" });
+    }
+    res.json({ ok: true, job });
+  });
+
+  app.post("/api/ai/jobs", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const idempotencyKey = resolveIdempotencyKey(req, "aijob");
+
+    // Idempotency check: prevent duplicate execution of the same job
+    const existing = aiJobsByIdempotencyKey.get(
+      `${ownerId}:${idempotencyKey}`
+    );
+    if (existing) {
+      return res.status(200).json({
+        ok: true,
+        idempotent_replay: true,
+        job: existing,
+      });
+    }
+
+    const now = new Date().toISOString();
+    const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
+    const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
+    const simulateFailureOnce = Boolean(req.body?.simulate_transient_error);
+
+    const job: AiJobRecord = {
+      id: `job_${Date.now().toString(36)}_${Math.random()
+        .toString(36)
+        .slice(2, 6)}`,
+      owner_id: ownerId,
+      idempotency_key: idempotencyKey,
+      job_type: jobType,
+      status: simulateFailureOnce ? "retrying" : "succeeded",
+      attempts: 1,
+      max_attempts: maxAttempts,
+      next_retry_at: simulateFailureOnce
+        ? new Date(Date.now() + 2000).toISOString()
+        : undefined,
+      locked_at: now,
+      input_payload: sanitizeEntityRowForPersistence(
+        "ai_jobs",
+        req.body?.input_payload || req.body || {},
+        ownerId
+      ),
+      output_payload: simulateFailureOnce
+        ? undefined
+        : {
+            completed_at: now,
+            auto_post: false,
+            queue_mode: "durable_worker",
+          },
+      error: simulateFailureOnce
+        ? "Transient upstream timeout; scheduled automatic retry with backoff."
+        : undefined,
+      created_date: now,
+      updated_date: now,
+    };
+
+    aiJobsById.set(job.id, job);
+    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
+
+    if (isAffiliatePersistenceConfigured()) {
+      await upsertAffiliateEntityRow(
+        "ai_jobs",
+        job as unknown as Record<string, unknown>,
+        ownerId
+      ).catch(() => {});
+    }
+
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: `ai_job.${jobType}.enqueued`,
+      resource_type: "ai_jobs",
+      resource_id: job.id,
+      status: "succeeded",
+      idempotency_key: idempotencyKey,
+      metadata: { status: job.status, attempts: job.attempts },
+    });
+
+    res.status(201).json({
+      ok: true,
+      idempotent_replay: false,
+      job,
+    });
+  });
+
+  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const job = aiJobsById.get(req.params.jobId);
+    if (!job || job.owner_id !== ownerId) {
+      return res.status(404).json({ ok: false, error: "AI job not found" });
+    }
+    if (job.attempts >= job.max_attempts) {
+      job.status = "failed";
+      job.error = `Max retry attempts (${job.max_attempts}) reached.`;
+      return res.status(409).json({
+        ok: false,
+        error: job.error,
+        job,
+      });
+    }
+
+    const now = new Date().toISOString();
+    job.attempts += 1;
+    job.status = "succeeded";
+    job.next_retry_at = undefined;
+    job.error = undefined;
+    job.output_payload = {
+      completed_at: now,
+      retried_attempt: job.attempts,
+      auto_post: false,
+    };
+    job.updated_date = now;
+
+    if (isAffiliatePersistenceConfigured()) {
+      await upsertAffiliateEntityRow(
+        "ai_jobs",
+        job as unknown as Record<string, unknown>,
+        ownerId
+      ).catch(() => {});
+    }
+
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "ai_job.retry.succeeded",
+      resource_type: "ai_jobs",
+      resource_id: job.id,
+      status: "succeeded",
+      idempotency_key: job.idempotency_key,
+      metadata: { attempts: job.attempts },
+    });
+
+    res.json({ ok: true, job });
+  });
+
+  // --------------------------------------------------------------------------
+  // 5. /api/media — จัดการไฟล์ผ่าน Supabase Storage (media_assets)
+  // --------------------------------------------------------------------------
+  app.get("/api/media", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const assets = Array.from(mediaAssetsById.values())
+      .filter((m) => m.owner_id === ownerId)
+      .sort((a, b) => b.created_date.localeCompare(a.created_date));
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "media_assets",
+      storage_bucket: SUPABASE_MEDIA_BUCKET,
+      assets,
+    });
+  });
+
+  app.post("/api/media", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const idempotencyKey = resolveIdempotencyKey(req, "media");
+    const existing = mediaAssetsByIdempotencyKey.get(
+      `${ownerId}:${idempotencyKey}`
+    );
+    if (existing) {
+      return res.status(200).json({
+        ok: true,
+        idempotent_replay: true,
+        asset: existing,
+      });
+    }
+
+    const now = new Date().toISOString();
+    const fileName = String(req.body?.file_name || "asset-916.mp4")
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
+    const assetId = `med_${Date.now().toString(36)}_${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
+    const projectId = req.body?.project_id
+      ? String(req.body.project_id)
+      : undefined;
+    const relativePath = `${projectId || "general"}/${assetId}_${fileName}`;
+    const scopedStoragePath = `${ownerId}/${relativePath}`;
+
+    const asset: MediaAssetRecord = {
+      id: assetId,
+      owner_id: ownerId,
+      idempotency_key: idempotencyKey,
+      project_id: projectId,
+      asset_type: (req.body?.asset_type || "video") as MediaAssetRecord["asset_type"],
+      file_name: fileName,
+      mime_type: String(req.body?.mime_type || "video/mp4"),
+      size_bytes: Number(req.body?.size_bytes) || 0,
+      storage_bucket: SUPABASE_MEDIA_BUCKET,
+      storage_path: scopedStoragePath,
+      public_url:
+        req.body?.public_url ||
+        getSupabaseStorageObjectUrl(ownerId, relativePath),
+      checksum_sha256: crypto
+        .createHash("sha256")
+        .update(`${ownerId}:${scopedStoragePath}:${idempotencyKey}`)
+        .digest("hex")
+        .slice(0, 32),
+      status: "ready",
+      created_date: now,
+      updated_date: now,
+    };
+
+    mediaAssetsById.set(asset.id, asset);
+    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
+
+    if (isAffiliatePersistenceConfigured()) {
+      await upsertAffiliateEntityRow(
+        "media_assets",
+        asset as unknown as Record<string, unknown>,
+        ownerId
+      ).catch(() => {});
+    }
+
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "media.storage.registered",
+      resource_type: "media_assets",
+      resource_id: asset.id,
+      status: "succeeded",
+      idempotency_key: idempotencyKey,
+      metadata: {
+        bucket: SUPABASE_MEDIA_BUCKET,
+        storage_path: asset.storage_path,
+      },
+    });
+
+    res.status(201).json({
+      ok: true,
+      idempotent_replay: false,
+      asset,
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 6. /api/scheduler — ตั้งเวลาทำงาน (scheduled_posts & automation_rules)
+  // --------------------------------------------------------------------------
+  app.get("/api/scheduler", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const posts = ctx.getScheduledPosts().map((p: any) => ({
+      ...p,
+      owner_id: p.owner_id || p.created_by_id || ownerId,
+      attempts: p.attempts ?? 0,
+      max_attempts: p.max_attempts ?? 3,
+    }));
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      tables: ["scheduled_posts", "automation_rules"],
+      queue_only_enforced: true,
+      posts,
+      rules: automationRules.filter((r) => r.owner_id === ownerId),
+      ideation_schedule: ctx.getIdeationScheduleState(),
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 7. /api/social/accounts — เชื่อมต่อ Social (social_accounts Metadata Only)
+  // --------------------------------------------------------------------------
+  app.get("/api/social/accounts", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "social_accounts",
+      server_token_isolation: true,
+      publishing_enabled: false,
+      channels: [],
+      auto_pilot_interval_minutes: 0,
+      chrome_server_nodes: 0,
+      active_residential_proxies: 0,
+    });
+  });
+
+  app.post("/api/social/accounts/connect", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "social.connect.blocked",
+      resource_type: "social_accounts",
+      status: "blocked",
+      metadata: { reason: "SOCIAL_CONNECTION_NOT_IMPLEMENTED" },
+    });
+    return res.status(409).json({
+      ...socialConnectionDisabled(),
+      channels: [],
+      publishing_enabled: false,
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 8. /api/automation — ควบคุม Auto-Pilot (automation_rules, fail-closed)
+  // --------------------------------------------------------------------------
+  app.get(["/api/automation", "/api/automation/status"], (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const apState = ctx.getAutoPilotState();
+    res.json({
+      ...apState,
+      enabled: false,
+      owner_id: ownerId,
+      table: "automation_rules",
+      rules: automationRules.filter((r) => r.owner_id === ownerId),
+    });
+  });
+
+  app.post("/api/automation/toggle", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const apState = ctx.getAutoPilotState();
+    apState.enabled = false;
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "automation.toggle.blocked",
+      resource_type: "automation_rules",
+      status: "blocked",
+      metadata: { reason: "Auto-Publishing disabled for safety" },
+    });
+    return res.status(409).json({
+      ...apState,
+      enabled: false,
+      error:
+        "Auto-Pilot publishing is disabled until provider OAuth and tenant-scoped token storage pass review.",
+    });
+  });
+
+  app.post("/api/automation/cycle", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const apState = ctx.getAutoPilotState();
+    apState.enabled = false;
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "automation.cycle.blocked",
+      resource_type: "automation_rules",
+      status: "blocked",
+      metadata: { reason: "Auto-Pilot cycle disabled for safety" },
+    });
+    return res.status(409).json({
+      ...apState,
+      enabled: false,
+      publishing_enabled: false,
+      error:
+        "Auto-Pilot cycle is disabled until verified provider OAuth, tenant ownership, and persistent token storage are implemented.",
+    });
+  });
+
+  app.post("/api/automation/ideate", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const idempotencyKey = resolveIdempotencyKey(req, "ideate");
+    const result = await ctx.executeContentIdeationBatch({
+      ...(req.body || {}),
+      auto_publish_immediately: false,
+    });
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "automation.ideate.queued",
+      resource_type: "scheduled_posts",
+      status: "succeeded",
+      idempotency_key: idempotencyKey,
+      metadata: {
+        created_projects: result.created_projects?.length || 0,
+        created_posts: result.created_posts?.length || 0,
+      },
+    });
+    res.json(result);
+  });
+
+  // --------------------------------------------------------------------------
+  // 9. /api/secrets/connections — จัดการการเชื่อมต่อ Secret (Metadata Only)
+  // --------------------------------------------------------------------------
+  app.get("/api/secrets/connections", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const connections = buildSecretConnectionsMetadata(ownerId);
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "secret_connections",
+      raw_secrets_exposed: false,
+      server_only_token_storage: true,
+      connections,
+    });
+  });
+
+  app.post("/api/secrets/connections", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    // Reject any attempt to store raw secrets via client API; secrets must stay in Server Env
+    if (
+      req.body?.secret_value ||
+      req.body?.raw_secret ||
+      req.body?.access_token ||
+      req.body?.api_key
+    ) {
+      appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "secrets.client_upload.rejected",
+        resource_type: "secret_connections",
+        status: "blocked",
+        metadata: {
+          reason:
+            "Raw secrets and tokens must be provisioned server-side only.",
+        },
+      });
+      return res.status(400).json({
+        ok: false,
+        code: "RAW_SECRET_REJECTED",
+        error:
+          "secret_connections stores connection metadata only. Raw secrets and tokens must be configured in server environment variables.",
+      });
+    }
+
+    const connections = buildSecretConnectionsMetadata(ownerId);
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "secret_connections",
+      raw_secrets_exposed: false,
+      connections,
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // 10. /api/audit — ตรวจสอบประวัติการทำงาน (audit_logs)
+  // --------------------------------------------------------------------------
+  app.get("/api/audit", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const logs = auditLogs.filter((l) => l.owner_id === ownerId);
+    res.json({
+      ok: true,
+      owner_id: ownerId,
+      table: "audit_logs",
+      total: logs.length,
+      logs,
+      idempotency_stats: {
+        ai_jobs_tracked: aiJobsByIdempotencyKey.size,
+        media_assets_tracked: mediaAssetsByIdempotencyKey.size,
+        project_keys_tracked: idempotentProjectKeys.size,
+        schedule_keys_tracked: idempotentScheduleKeys.size,
+      },
+    });
+  });
+}

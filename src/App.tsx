@@ -47,6 +47,7 @@ import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOvervie
 import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
 import { SystemSetupModal } from "./components/SystemSetupModal";
+import { SupabaseAuthGate } from "./components/SupabaseAuthGate";
 
 type ActiveView =
   | "landing"
@@ -78,11 +79,11 @@ export default function App() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
-    enabled: true,
+    enabled: false,
     interval_seconds: 180,
-    total_cycles_completed: 14,
-    total_videos_rendered: 38,
-    total_posts_published: 64,
+    total_cycles_completed: 0,
+    total_videos_rendered: 0,
+    total_posts_published: 0,
     recent_logs: [],
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -189,6 +190,7 @@ export default function App() {
   }
 
   return (
+    <SupabaseAuthGate>
     <div className="min-h-screen bg-[#07080F] text-[#F7F6F2] flex flex-col relative overflow-hidden">
       {/* Volumetric Cosmic Ambient Glows for Depth */}
       <div className="pointer-events-none absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-indigo-600/15 blur-[150px]" />
@@ -388,7 +390,7 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span className="text-[#06B6D4] flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>LIVE REVENUE ฿45,920.00</span>
+                  <span>SAFETY GATE: QUEUE-ONLY ({projects.length} PROJECTS)</span>
                 </span>
                 <span aria-hidden="true">·</span>
                 <button
@@ -914,5 +916,6 @@ export default function App() {
         </div>
       </footer>
     </div>
+    </SupabaseAuthGate>
   );
 }

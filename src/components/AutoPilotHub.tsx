@@ -119,7 +119,7 @@ export const AutoPilotHub: React.FC<AutoPilotHubProps> = ({
     "instagram",
     "facebook",
   ]);
-  const [publishImmediately, setPublishImmediately] = useState(true);
+  const [publishImmediately, setPublishImmediately] = useState(false);
   const [isRunningCycle, setIsRunningCycle] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [countdownSeconds, setCountdownSeconds] = useState<number>(

@@ -1,7 +1,6 @@
-# fly.toml app configuration file generated for voom-studio-affiliate on 2026-11-02T12:51:40Z
+# fly.toml app configuration file for voom-studio-affiliate (PR #19 Runtime & Release Fix)
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
-#
 
 app = "voom-studio-affiliate"
 primary_region = 'sin'
@@ -12,6 +11,10 @@ primary_region = 'sin'
 [env]
   NODE_ENV = "production"
   PORT = "3000"
+  NODE_OPTIONS = "--import tsx"
+
+[processes]
+  app = "node --import tsx server.ts"
 
 [http_service]
   internal_port = 3000
@@ -28,5 +31,5 @@ primary_region = 'sin'
   cpus = 1
 
 [deploy]
-  release_command = '~/.fly/bin/flyctl auth login'
+  release_command = 'node --import tsx scripts/verifyReleaseRuntime.ts'
   strategy = 'rolling'
