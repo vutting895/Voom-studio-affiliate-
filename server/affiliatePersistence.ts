@@ -7,6 +7,7 @@ export interface AffiliateCoreState {
   users: unknown[];
   deletedVideoProjects?: Array<[string, unknown]>;
   deletedScheduledPosts?: Array<[string, unknown]>;
+  verticalSeriesProjects?: unknown[];
 }
 
 export interface AffiliatePersistenceHealth {
@@ -106,6 +107,7 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
     const rows = await readSnapshotRows();
     return rows[0]?.payload ?? null;
   } catch (err) {
+    if (process.env.NODE_ENV === "production") throw err;
     console.warn("Failed to load affiliate core state:", err instanceof Error ? err.message : err);
     return null;
   }
