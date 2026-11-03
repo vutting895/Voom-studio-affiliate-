@@ -8,10 +8,25 @@ import {
 async function verifyReleaseRuntime() {
   const nodeEnv = process.env.NODE_ENV || "production";
   const configured = isAffiliatePersistenceConfigured();
+  const publicSupabaseUrl = (process.env.VITE_SUPABASE_URL || "").trim();
+  const publicSupabaseKey = (process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim();
+  let validPublicSupabaseUrl = false;
+  try {
+    validPublicSupabaseUrl = new URL(publicSupabaseUrl).protocol === "https:";
+  } catch {
+    validPublicSupabaseUrl = false;
+  }
 
   console.log(
-    `[voom-release-check] verifying runtime (NODE_ENV=${nodeEnv}, supabase_configured=${configured})`
+    `[voom-release-check] verifying runtime (NODE_ENV=${nodeEnv}, supabase_configured=${configured}, public_supabase_configured=${Boolean(publicSupabaseUrl && publicSupabaseKey)})`
   );
+
+  if (nodeEnv === "production" && (!publicSupabaseUrl || !publicSupabaseKey || !validPublicSupabaseUrl)) {
+    console.error(
+      "[voom-release-check] FAILED: VITE_SUPABASE_URL (HTTPS) and VITE_SUPABASE_PUBLISHABLE_KEY must be supplied as public image build arguments."
+    );
+    process.exit(1);
+  }
 
   if (nodeEnv === "production" && !configured) {
     console.error(
