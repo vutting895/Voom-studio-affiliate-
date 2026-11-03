@@ -416,6 +416,7 @@ app.use((req, res, next) => {
   const persistablePath =
     req.path.startsWith("/api/entities/") ||
     req.path.startsWith("/entities/") ||
+    req.path.startsWith("/api/series/") ||
     req.path === "/api/functions/analyzeProduct";
 
   if (!mutatingMethod || !persistablePath) return next();
@@ -430,6 +431,7 @@ app.use((req, res, next) => {
       videoProjects,
       scheduledPosts,
       users,
+      verticalSeriesProjects,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
     })
@@ -4058,6 +4060,7 @@ app.post("/api/git/sync", async (_req, res) => {
         videoProjects,
         scheduledPosts,
         users,
+        verticalSeriesProjects,
         deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
         deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
       });
@@ -4835,6 +4838,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
 });
 
 app.post("/api/system/setup-config", (req, res) => {
+  if (process.env.NODE_ENV === "production") return res.status(503).json({ error: "Production system settings are not durably stored yet. Use verified provider setup after persistent settings support is implemented.", code: "SYSTEM_SETTINGS_PERSISTENCE_REQUIRED" });
   const {
     shopee_affiliate_id,
     shopee_sub_id,
@@ -4857,7 +4861,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
@@ -4917,6 +4921,9 @@ async function startServer() {
       users = Array.isArray(persistedState.users)
         ? (persistedState.users as UserRecord[])
         : [];
+      verticalSeriesProjects = Array.isArray(persistedState.verticalSeriesProjects)
+        ? (persistedState.verticalSeriesProjects as VerticalSeriesRecord[])
+        : [];
       deletedVideoProjects.clear();
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
         deletedVideoProjects.set(id, record as VideoProject);
@@ -4930,6 +4937,7 @@ async function startServer() {
       videoProjects = [];
       scheduledPosts = [];
       users = [];
+      verticalSeriesProjects = [];
       deletedVideoProjects.clear();
       deletedScheduledPosts.clear();
     }
