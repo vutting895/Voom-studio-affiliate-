@@ -1867,7 +1867,7 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
-const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
+const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
   return res.status(503).json({
     ok: false,
     error: "Content ideation execution is unavailable until live product sourcing and durable output execution are implemented.",
@@ -1875,14 +1875,6 @@ const handleIdeateContentBatch = async (req: express.Request, res: express.Respo
     execution_implemented: false,
     auto_publishing_enabled: false,
   });
-  try {
-    const result = await executeContentIdeationBatch(req.body || {});
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Failed to execute automated content ideation batch",
-    });
-  }
 };
 
 app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
@@ -1942,16 +1934,6 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
   ideationScheduleState.next_run_at = computeNextDailyRunLabel(
     ideationScheduleState.daily_run_times
   );
-
-  if (run_now) {
-    await executeContentIdeationBatch({
-      batch_size: ideationScheduleState.batch_size_per_run,
-      sources: ideationScheduleState.sources_enabled,
-      custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
-      target_channels: ideationScheduleState.target_channels,
-      auto_publish_immediately: ideationScheduleState.auto_publish_immediately,
-    });
-  }
 
   res.json(ideationScheduleState);
 };
