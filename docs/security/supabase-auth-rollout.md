@@ -25,7 +25,8 @@ Never put a Supabase secret/service_role key in any `VITE_*` variable or browser
 ## API route boundary
 
 - All `/api/*` endpoints require verified Supabase Auth and the configured owner UUID.
-- The only temporary unauthenticated exceptions are GET `/api/health/persistence` and GET `/api/mcp/fly/callback` (OAuth redirect callback).
+- The only temporary unauthenticated API exception is GET `/api/health/persistence`.
+- Fly MCP OAuth URL initiation and callback are disabled until the callback validates cryptographically random, one-time state and a trusted redirect-origin allowlist. Do not enable either route before those controls and tests exist.
 - Root legacy aliases `/entities/*` and `/functions/*` return HTTP 410 and are not routed to handlers.
 - Canonical `/api/entities/*` and `/api/functions/*` remain protected by the API gate.
 - Do not add new unauthenticated exceptions without security review.
