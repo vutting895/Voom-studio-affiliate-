@@ -203,7 +203,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
     channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
@@ -252,7 +252,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
     channels: ["tiktok", "facebook"],
-    auto_post: true,
+    auto_post: false,
     status: "script_ready",
     created_date: "2026-10-30T14:20:00Z",
     updated_date: "2026-10-30T14:21:10Z",
@@ -301,7 +301,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
     channels: ["tiktok", "youtube"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-31T01:05:00Z",
     updated_date: "2026-10-31T01:09:45Z",
@@ -351,6 +351,12 @@ let users: UserRecord[] = [
     updated_date: "2026-10-30T11:45:00Z",
   },
 ];
+
+if (process.env.NODE_ENV === "production") {
+  // Demo fixtures are never served as customer or marketplace data in production.
+  videoProjects = [];
+  users = [];
+}
 
 let channelsState: Array<{
   id: string;
@@ -412,7 +418,9 @@ app.use((req, res, next) => {
     req.path.startsWith("/entities/") ||
     req.path === "/api/functions/analyzeProduct";
 
-  if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
+  if (!mutatingMethod || !persistablePath) return next();
+  if (!isAffiliatePersistenceConfigured()) {
+    if (process.env.NODE_ENV === "production") return res.status(503).json({ error: "Durable persistence is not configured; this mutation was not accepted.", code: "PERSISTENCE_NOT_CONFIGURED" });
     return next();
   }
 
@@ -1724,8 +1732,7 @@ async function executeContentIdeationBatch(options: {
       }
     }
 
-    const renderedVideoUrl =
-      sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
+    const renderedVideoUrl = ""; // Script output is not a rendered video asset.
 
     const newProject: VideoProject = {
       id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
@@ -1752,8 +1759,8 @@ async function executeContentIdeationBatch(options: {
       hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
       video_url: renderedVideoUrl,
       channels: targetChannels,
-      auto_post: true,
-      status: "ready",
+      auto_post: false,
+      status: "script_ready",
       created_date: nowIso,
       updated_date: nowIso,
       created_by_id: "usr_01",
@@ -1915,6 +1922,10 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     ideationScheduleState.daily_run_times
   );
 
+  if (run_now && process.env.NODE_ENV === "production") {
+    return res.status(503).json({ error: "Live marketplace product data is not connected. Demo trend fixtures cannot be used for production ideation.", code: "LIVE_PRODUCT_SOURCE_REQUIRED", ...ideationScheduleState });
+  }
+
   if (run_now) {
     await executeContentIdeationBatch({
       batch_size: ideationScheduleState.batch_size_per_run,
@@ -2003,23 +2014,11 @@ app.post("/api/ai/generate-video", async (req, res) => {
         });
       }
     } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-      });
+      return res.status(503).json({ error: "Video generation provider failed or is not configured. No sample clip is returned as a generated result.", code: "VIDEO_GENERATION_UNAVAILABLE" });
     }
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
-  });
+  return res.status(503).json({ error: "Video generation provider is not configured. No sample clip is returned as a generated result.", code: "VIDEO_GENERATION_UNAVAILABLE", aspect_ratio: validAspectRatio });
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
@@ -3996,6 +3995,7 @@ app.get("/api/git/status", (_req, res) => {
 });
 
 app.post("/api/git/sync", async (_req, res) => {
+  if (process.env.NODE_ENV === "production") return res.status(410).json({ error: "Runtime Git synchronization is disabled. Source changes must use reviewed GitHub pull requests.", code: "RUNTIME_GIT_SYNC_DISABLED" });
   const startedAt = Date.now();
   let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
 
@@ -4122,13 +4122,7 @@ app.post("/api/ai/generate-image", async (req, res) => {
     }
   }
 
-  res.json({
-    ok: true,
-    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
-    aspectRatio,
-    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
-    latency_ms: Date.now() - startedAt,
-  });
+  return res.status(503).json({ ok: false, error: "Image generation is unavailable because no configured AI provider returned an image. No sample image is presented as generated output.", code: "IMAGE_GENERATION_UNAVAILABLE", aspectRatio, latency_ms: Date.now() - startedAt });
 });
 
 app.post("/api/ai/generate-video", async (req, res) => {
@@ -4147,36 +4141,12 @@ app.post("/api/ai/generate-video", async (req, res) => {
 
 app.post("/api/ai/transcribe-audio", async (req, res) => {
   const { language = "th-TH" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "gemini-3-flash-preview",
-    language,
-    transcript:
-      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
-    hooks_extracted: [
-      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
-      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
-    ],
-    captions_srt:
-      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
-  });
+  return res.status(503).json({ ok: false, error: "Audio transcription provider is not configured. No sample transcript is returned as real transcription.", code: "TRANSCRIPTION_UNAVAILABLE", language });
 });
 
 app.post("/api/ai/generate-music", async (req, res) => {
   const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "lyria-3-pro-preview",
-    track: {
-      title: `Nova Affiliate Beat — ${genre}`,
-      bpm: Number(bpm) || 124,
-      duration_seconds: 30,
-      key_signature: "C Minor",
-      mood,
-      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
-      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
-    },
-  });
+  return res.status(503).json({ ok: false, error: "Music generation provider is not configured. No synthetic track metadata is returned as a rendered asset.", code: "MUSIC_GENERATION_UNAVAILABLE", genre, bpm: Number(bpm) || 124, mood });
 });
 
 // ============================================================================
@@ -4393,7 +4363,7 @@ let verticalSeriesProjects: VerticalSeriesRecord[] = [
         video_url:
           "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
         keyframe_url: "/src/assets/hero_gadget_collage.png",
-        status: "rendered",
+        status: "script_ready",
         scheduled_time_slot: "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
         estimated_views: "145K - 280K Views",
         scenes: [
@@ -4450,7 +4420,7 @@ let verticalSeriesProjects: VerticalSeriesRecord[] = [
         video_url:
           "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
         keyframe_url: "/src/assets/serum_Bottle_studio.png",
-        status: "rendered",
+        status: "script_ready",
         scheduled_time_slot: "18:30 น. (รอบเลิกงาน Prime Time)",
         estimated_views: "190K - 350K Views",
         scenes: [
@@ -4499,7 +4469,7 @@ let verticalSeriesProjects: VerticalSeriesRecord[] = [
         video_url:
           "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
         keyframe_url: "/src/assets/hero_gadget_collage.png",
-        status: "rendered",
+        status: "script_ready",
         scheduled_time_slot: "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
         estimated_views: "260K - 520K Views",
         scenes: [
@@ -4537,6 +4507,8 @@ let verticalSeriesProjects: VerticalSeriesRecord[] = [
     created_date: new Date().toISOString(),
   },
 ];
+
+if (process.env.NODE_ENV === "production") verticalSeriesProjects = [];
 
 app.get("/api/series", (_req, res) => {
   res.json({
@@ -4596,14 +4568,14 @@ app.post("/api/series/generate", async (req, res) => {
           : `เหตุการณ์ไม่คาดฝันเกิดขึ้นในวินาทีสุดท้าย! กดติดตามรอดูต่อ EP.${epNum + 1}`,
         product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
         video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
-        video_url: sampleVideos[i % sampleVideos.length],
+        video_url: "",
         keyframe_url:
           i % 2 === 0
             ? "/src/assets/hero_gadget_collage.png"
             : "/src/assets/serum_Bottle_studio.png",
-        status: "rendered",
+        status: "script_ready",
         scheduled_time_slot: sampleSlots[i % sampleSlots.length],
-        estimated_views: `${120 + epNum * 45}K - ${240 + epNum * 70}K Views`,
+        estimated_views: "ยังไม่มีข้อมูลยอดวิวจริง",
         scenes: [
           {
             scene_number: 1,
