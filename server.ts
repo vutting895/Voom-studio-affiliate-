@@ -1868,6 +1868,13 @@ async function executeContentIdeationBatch(options: {
 }
 
 const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Content ideation execution is unavailable until live product sourcing and durable output execution are implemented.",
+    code: "IDEATION_EXECUTION_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
+  });
   try {
     const result = await executeContentIdeationBatch(req.body || {});
     res.json(result);
@@ -1899,6 +1906,16 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     custom_niche_keyword,
     run_now,
   } = req.body || {};
+
+  if (run_now) {
+    return res.status(503).json({
+      ok: false,
+      error: "Manual ideation execution is disabled until live product sourcing and durable output execution are implemented.",
+      code: "IDEATION_EXECUTION_UNAVAILABLE",
+      execution_implemented: false,
+      auto_publishing_enabled: false,
+    });
+  }
 
   if (typeof enabled === "boolean") {
     ideationScheduleState.enabled = false;
@@ -4528,9 +4545,9 @@ app.post("/api/series/generate", async (req, res) => {
   const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
   const mp: "shopee" | "lazada" =
     String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
-  if (!String(sponsored_product_name || "").trim() ||
-      !String(sponsored_product_link || "").trim() ||
-      !String(sponsored_price || "").trim()) {
+  if (typeof sponsored_product_name !== "string" || !sponsored_product_name.trim() ||
+      typeof sponsored_product_link !== "string" || !sponsored_product_link.trim() ||
+      typeof sponsored_price !== "string" || !sponsored_price.trim()) {
     return res.status(400).json({
       ok: false,
       error: "Explicit product name, HTTPS marketplace URL, and current price are required. These details remain user-supplied and unverified.",
@@ -4679,7 +4696,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "fallback_preview",
+        status: geminiConfigured ? "ready" : "not_configured",
         models: [
           "gemini-3-flash-preview",
           "gemini-3.1-flash-image-preview",
@@ -4688,7 +4705,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
         ],
         note: geminiConfigured
           ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+          : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ฟังก์ชันที่ต้องใช้ provider จะตอบ unavailable จนกว่าจะตั้งค่าฝั่งเซิร์ฟเวอร์",
       },
       firebase_cloud: {
         configured: false,
