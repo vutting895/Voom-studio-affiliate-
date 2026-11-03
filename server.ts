@@ -4509,10 +4509,22 @@ app.post("/api/series/generate", async (req, res) => {
     genre = "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
     episode_count = 3,
     marketplace = "shopee",
-    sponsored_product_name = "พัดลมพกพาไอเย็น High-Speed 100 ระดับ",
-    sponsored_product_link = "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series",
-    sponsored_price = "฿549",
+    sponsored_product_name,
+    sponsored_product_link,
+    sponsored_price,
   } = req.body || {};
+
+  if (!String(sponsored_product_name || "").trim() || !String(sponsored_product_link || "").trim() || !String(sponsored_price || "").trim()) {
+    return res.status(400).json({ error: "Provide an explicit product name, HTTPS product URL, and current price. These values remain user-supplied and unverified.", code: "PRODUCT_DETAILS_REQUIRED" });
+  }
+  let productUrl: URL;
+  try { productUrl = new URL(String(sponsored_product_link)); } catch {
+    return res.status(400).json({ error: "A valid HTTPS Shopee or Lazada product URL is required.", code: "PRODUCT_URL_INVALID" });
+  }
+  const allowedHosts = ["shopee.co.th", "s.shopee.co.th", "lazada.co.th", "www.lazada.co.th"];
+  if (productUrl.protocol !== "https:" || !allowedHosts.includes(productUrl.hostname.toLowerCase())) {
+    return res.status(400).json({ error: "Only HTTPS Shopee or Lazada product URLs are accepted.", code: "PRODUCT_URL_INVALID" });
+  }
 
   const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
   const mp: "shopee" | "lazada" =
