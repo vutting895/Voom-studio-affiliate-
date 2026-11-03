@@ -94,6 +94,7 @@ test("real HTTP routes keep render and social publishing fail-closed", async () 
       }),
     });
     assert.equal(createPostResponse.status, 201);
+    const createdPost = await createPostResponse.json();
 
     const publishResponse = await request("/api/functions/publishPost", {
       method: "POST",
@@ -109,12 +110,12 @@ test("real HTTP routes keep render and social publishing fail-closed", async () 
 
     const persistedPostResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post");
     assert.equal(persistedPostResponse.status, 200);
-    const persistedPost = await persistedPostResponse.json() as {
-      status: string;
-      published_url?: string;
-    };
-    assert.equal(persistedPost.status, "queued");
-    assert.equal(persistedPost.published_url, undefined);
+    const persistedPost = await persistedPostResponse.json();
+    assert.deepEqual(
+      persistedPost,
+      createdPost,
+      "rejected publishing must leave every persisted post field unchanged",
+    );
 
     const enableWorkflowResponse = await request("/api/workflows/publishDuePosts", {
       method: "POST",
