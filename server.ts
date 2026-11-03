@@ -1140,41 +1140,13 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
 });
 
 // 2. POST /api/functions/renderProjectVideo
-app.post("/api/functions/renderProjectVideo", async (req, res) => {
-  const { project_id } = req.body;
-  const idx = videoProjects.findIndex((p) => p.id === project_id);
-  if (idx === -1) {
-    return res.status(404).json({ error: "VideoProject not found" });
-  }
-
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const chosenVideo = sampleVideos[idx % sampleVideos.length];
-  const now = new Date().toISOString();
-
-  videoProjects[idx] = {
-    ...videoProjects[idx],
-    status: "ready",
-    video_url: videoProjects[idx].video_url || chosenVideo,
-    updated_date: now,
-  };
-
-  // Rendering never triggers social publishing; the channel workflow remains queue-only.
-  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
-  const autoPublishedPosts: ScheduledPost[] = [];
-
-  res.json({
-    project: videoProjects[idx],
-    auto_published_posts: autoPublishedPosts,
-    pipeline_stages: {
-      composite_model: "nano-banana-pro",
-      video_engine: "veo-3.1",
-      voice_sync: "thai-native-lip-sync",
-      render_duration_ms: 1420,
-    },
+app.post("/api/functions/renderProjectVideo", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    error: "Video rendering is unavailable until a real rendering provider returns a verified media asset.",
+    code: "VIDEO_RENDERING_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
   });
 });
 
@@ -1881,10 +1853,15 @@ app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
 app.post("/functions/ideateContentBatch", handleIdeateContentBatch);
 
 const handleGetIdeationScheduler = (_req: express.Request, res: express.Response) => {
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
-  res.json(ideationScheduleState);
+  ideationScheduleState.enabled = false;
+  ideationScheduleState.auto_publish_immediately = false;
+  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
+  res.json({
+    ...ideationScheduleState,
+    execution_implemented: false,
+    settings_persisted: false,
+    auto_publishing_enabled: false,
+  });
 };
 
 const handleUpdateIdeationScheduler = async (req: express.Request, res: express.Response) => {
@@ -1931,11 +1908,16 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     ideationScheduleState.custom_niche_keyword = custom_niche_keyword;
   }
 
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
+  ideationScheduleState.enabled = false;
+  ideationScheduleState.auto_publish_immediately = false;
+  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
 
-  res.json(ideationScheduleState);
+  res.json({
+    ...ideationScheduleState,
+    execution_implemented: false,
+    settings_persisted: false,
+    auto_publishing_enabled: false,
+  });
 };
 
 app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
@@ -4825,25 +4807,42 @@ async function startServer() {
   if (isAffiliatePersistenceConfigured()) {
     const persistedState = await loadAffiliateCoreState();
     if (persistedState) {
+      const legacyDemoVideoProjectIds = new Set(["vp_8849201a", "vp_7721904b", "vp_5510398c"]);
+      const legacyDemoUserIds = new Set(["usr_01", "usr_02", "usr_03"]);
+      const legacyDemoSeriesIds = new Set(["series_916_ceo_01"]);
       videoProjects = Array.isArray(persistedState.videoProjects)
-        ? (persistedState.videoProjects as VideoProject[])
+        ? (persistedState.videoProjects as VideoProject[]).filter((project) =>
+            !legacyDemoVideoProjectIds.has(project.id)
+          )
         : [];
       scheduledPosts = Array.isArray(persistedState.scheduledPosts)
-        ? (persistedState.scheduledPosts as ScheduledPost[]).map(normalizeUnverifiedScheduledPost)
+        ? (persistedState.scheduledPosts as ScheduledPost[])
+            .filter((post) => !legacyDemoUserIds.has(String(post.created_by_id || "")))
+            .map(normalizeUnverifiedScheduledPost)
         : [];
       users = Array.isArray(persistedState.users)
-        ? (persistedState.users as UserRecord[])
+        ? (persistedState.users as UserRecord[]).filter((user) =>
+            !legacyDemoUserIds.has(user.id)
+          )
         : [];
       verticalSeriesProjects = Array.isArray(persistedState.verticalSeriesProjects)
-        ? (persistedState.verticalSeriesProjects as VerticalSeriesRecord[])
+        ? (persistedState.verticalSeriesProjects as VerticalSeriesRecord[]).filter((series) =>
+            !legacyDemoSeriesIds.has(series.id)
+          )
         : [];
       deletedVideoProjects.clear();
+      const legacyDemoUserIds = new Set(["usr_01", "usr_02", "usr_03"]);
+      const legacyDemoVideoProjectIds = new Set(["vp_8849201a", "vp_7721904b", "vp_5510398c"]);
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
-        deletedVideoProjects.set(id, record as VideoProject);
+        if (!legacyDemoVideoProjectIds.has(id)) {
+          deletedVideoProjects.set(id, record as VideoProject);
+        }
       }
       deletedScheduledPosts.clear();
       for (const [id, record] of persistedState.deletedScheduledPosts || []) {
-        deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
+        if (!legacyDemoUserIds.has(String((record as ScheduledPost).created_by_id || ""))) {
+          deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
+        }
       }
     } else {
       // First database-backed boot starts clean; demo seed records are not real customer data.
