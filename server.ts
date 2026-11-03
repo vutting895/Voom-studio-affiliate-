@@ -4756,21 +4756,21 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: "",
     };
   }
 
@@ -4793,9 +4793,10 @@ app.post("/api/system/setup-config", (req, res) => {
 
   res.json({
     ok: true,
-    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
+    message: "บันทึกค่าตั้งต้นและรหัส Affiliate Tracking แล้ว; บัญชี Marketplace ยังไม่เชื่อมต่อจนกว่าจะผ่าน OAuth",
     runtime_config: systemRuntimeConfig,
     marketplace_accounts: marketplaceAccounts,
+    marketplace_auth_enabled: false,
   });
 });
 
