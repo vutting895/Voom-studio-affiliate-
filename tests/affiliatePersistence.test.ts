@@ -24,6 +24,7 @@ import {
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -31,6 +32,8 @@ afterEach(() => {
   else process.env.SUPABASE_URL = originalUrl;
   if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
   resetAffiliatePersistenceStateForTests();
 });
 
@@ -118,7 +121,8 @@ test("entity table authorization failures reject reads instead of pretending the
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("development-only unauthorized Supabase credentials (HTTP 401) downgrade gracefully without throwing", async () => {
+  process.env.NODE_ENV = "test";
   configurePersistence();
   let calls = 0;
   globalThis.fetch = (async () => {
@@ -143,6 +147,43 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     users: [],
   });
   assert.equal(calls, 1);
+});
+
+
+test("production core snapshot reads and writes fail closed when Supabase is not configured", async () => {
+  process.env.NODE_ENV = "production";
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  await assert.rejects(
+    () => loadAffiliateCoreState(),
+    /Durable Supabase core snapshot persistence is required/
+  );
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Durable Supabase core snapshot persistence is required/
+  );
+});
+
+test("production core snapshot reads fail closed on Supabase authorization errors", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Forbidden", { status: 403 })) as typeof fetch;
+
+  await assert.rejects(() => loadAffiliateCoreState(), /Supabase state read failed \(HTTP 403\)/);
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+test("production core snapshot writes fail closed when Supabase rejects server credentials", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Supabase state write failed \(HTTP 401\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
 test("load reads the persisted core snapshot", async () => {
