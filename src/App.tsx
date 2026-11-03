@@ -19,6 +19,7 @@ import {
   RefreshCw,
   FolderKanban,
   Clapperboard,
+  Settings,
 } from "lucide-react";
 import {
   VideoProject,
@@ -45,6 +46,7 @@ import { SocialLoginModal } from "./components/SocialLoginModal";
 import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
 import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
+import { SystemSetupModal } from "./components/SystemSetupModal";
 
 type ActiveView =
   | "landing"
@@ -85,6 +87,7 @@ export default function App() {
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [loginModalPlatform, setLoginModalPlatform] =
     useState<PlatformType>("tiktok");
 
@@ -536,6 +539,14 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => setSetupModalOpen(true)}
+                className="px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#0E0E11] text-emerald-300 border border-emerald-500/40 hover:border-emerald-400"
+              >
+                <Settings className="w-3.5 h-3.5 text-emerald-400" />
+                <span>ตั้งค่าระบบ</span>
+              </button>
+
+              <button
                 onClick={() => setActiveView("admin")}
                 className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                   activeView === "admin"
@@ -850,6 +861,14 @@ export default function App() {
         onClose={() => setLoginModalOpen(false)}
         onRefresh={loadAllData}
         onNotify={notify}
+      />
+
+      {/* Interactive System Setup & Configuration Wizard Modal */}
+      <SystemSetupModal
+        isOpen={setupModalOpen}
+        onClose={() => setSetupModalOpen(false)}
+        onNotify={notify}
+        onRefreshAll={loadAllData}
       />
 
       {/* Quiet Footer */}
