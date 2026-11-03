@@ -87,6 +87,12 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     assert.equal(legacyEntityRoute.status, 410);
     const legacyFunctionRoute = await request("/functions/ideationScheduler", undefined, null);
     assert.equal(legacyFunctionRoute.status, 410);
+    const flyCallbackWithoutAuth = await request("/api/mcp/fly/callback", undefined, null);
+    assert.equal(flyCallbackWithoutAuth.status, 401);
+    const flyCallbackAsOwner = await request("/api/mcp/fly/callback");
+    assert.equal(flyCallbackAsOwner.status, 503);
+    const flyAuthUrl = await request("/api/mcp/fly/auth/url");
+    assert.equal(flyAuthUrl.status, 503);
 
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
