@@ -582,6 +582,20 @@ export function registerV2DomainRoutes(
     }
 
     if (existing) {
+      if (!(await appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: `ai_job.${existing.job_type}.idempotent_replay`,
+        resource_type: "ai_jobs",
+        resource_id: existing.id,
+        status: "succeeded",
+        idempotency_key: existing.idempotency_key,
+        metadata: {
+          idempotent_replay: true,
+          status: existing.status,
+          attempts: existing.attempts,
+        },
+      }))) return auditPersistenceUnavailable(res);
       return res.status(200).json({
         ok: true,
         execution_implemented: false,
@@ -652,6 +666,20 @@ export function registerV2DomainRoutes(
         );
         if (!canonical) return persistenceUnavailable(res);
         if (canonical.id !== job.id) {
+          if (!(await appendAuditLog({
+            owner_id: ownerId,
+            actor_id: ownerId,
+            action: `ai_job.${canonical.job_type}.idempotent_replay`,
+            resource_type: "ai_jobs",
+            resource_id: canonical.id,
+            status: "succeeded",
+            idempotency_key: canonical.idempotency_key,
+            metadata: {
+              idempotent_replay: true,
+              status: canonical.status,
+              attempts: canonical.attempts,
+            },
+          }))) return auditPersistenceUnavailable(res);
           return res.status(200).json({
             ok: true,
             execution_implemented: false,
@@ -829,6 +857,21 @@ export function registerV2DomainRoutes(
     }
 
     if (existing) {
+      if (!(await appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "media.storage.idempotent_replay",
+        resource_type: "media_assets",
+        resource_id: existing.id,
+        status: "succeeded",
+        idempotency_key: existing.idempotency_key,
+        metadata: {
+          bucket: existing.storage_bucket,
+          storage_path: existing.storage_path,
+          upload_implemented: false,
+          idempotent_replay: true,
+        },
+      }))) return auditPersistenceUnavailable(res);
       return res.status(200).json({
         ok: true,
         idempotent_replay: true,
@@ -883,6 +926,21 @@ export function registerV2DomainRoutes(
         );
         if (!canonical) return persistenceUnavailable(res);
         if (canonical.id !== asset.id) {
+          if (!(await appendAuditLog({
+            owner_id: ownerId,
+            actor_id: ownerId,
+            action: "media.storage.idempotent_replay",
+            resource_type: "media_assets",
+            resource_id: canonical.id,
+            status: "succeeded",
+            idempotency_key: canonical.idempotency_key,
+            metadata: {
+              bucket: canonical.storage_bucket,
+              storage_path: canonical.storage_path,
+              upload_implemented: false,
+              idempotent_replay: true,
+            },
+          }))) return auditPersistenceUnavailable(res);
           return res.status(200).json({
             ok: true,
             idempotent_replay: true,

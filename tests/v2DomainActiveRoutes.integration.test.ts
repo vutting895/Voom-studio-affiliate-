@@ -78,6 +78,7 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
   const tables = new Map<string, Array<Record<string, unknown>>>();
   let failReads = false;
   let failWrites = false;
+  let failWriteTable: string | null = null;
 
   const supabaseServer = createServer((req, res) => {
     const url = new URL(req.url || "/", supabaseUrl);
@@ -110,7 +111,7 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     const method = String(req.method || "GET").toUpperCase();
 
     if (method === "POST") {
-      if (failWrites) {
+      if (failWrites || failWriteTable === table) {
         res.writeHead(503).end("write unavailable");
         return;
       }
@@ -300,6 +301,74 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     const restoredMediaPayload = await restoredMedia.json() as Record<string, any>;
     assert.equal(restoredMediaPayload.assets.length, 1);
     assert.equal(restoredMediaPayload.assets[0].id, createdMediaPayload.asset.id);
+
+    // A domain row may persist even when its required audit write fails.
+    // A retry must restore the missing audit record before returning 200.
+    const auditRecoveryJobKey = "active-server-audit-recovery-job";
+    failWriteTable = "audit_logs";
+    const unacknowledgedJob = await request(
+      "/api/ai/jobs",
+      {
+        method: "POST",
+        body: JSON.stringify({ job_type: "analyze_product" }),
+      },
+      "owner-test-token",
+      { "idempotency-key": auditRecoveryJobKey },
+    );
+    assert.equal(unacknowledgedJob.status, 503);
+    assert.ok((tables.get("ai_jobs") || []).some((row) => row.idempotency_key === auditRecoveryJobKey));
+    assert.equal((tables.get("audit_logs") || []).some((row) => row.idempotency_key === auditRecoveryJobKey), false);
+
+    failWriteTable = null;
+    const recoveredJobResponse = await request(
+      "/api/ai/jobs",
+      {
+        method: "POST",
+        body: JSON.stringify({ job_type: "analyze_product" }),
+      },
+      "owner-test-token",
+      { "idempotency-key": auditRecoveryJobKey },
+    );
+    assert.equal(recoveredJobResponse.status, 200);
+    const recoveredJobPayload = await recoveredJobResponse.json() as Record<string, any>;
+    assert.equal(recoveredJobPayload.idempotent_replay, true);
+    assert.ok((tables.get("audit_logs") || []).some((row) =>
+      row.idempotency_key === auditRecoveryJobKey &&
+      row.action === "ai_job.analyze_product.idempotent_replay"
+    ));
+
+    const auditRecoveryMediaKey = "active-server-audit-recovery-media";
+    failWriteTable = "audit_logs";
+    const unacknowledgedMedia = await request(
+      "/api/media",
+      {
+        method: "POST",
+        body: JSON.stringify({ file_name: "recovery-video.mp4", size_bytes: 2048 }),
+      },
+      "owner-test-token",
+      { "idempotency-key": auditRecoveryMediaKey },
+    );
+    assert.equal(unacknowledgedMedia.status, 503);
+    assert.ok((tables.get("media_assets") || []).some((row) => row.idempotency_key === auditRecoveryMediaKey));
+    assert.equal((tables.get("audit_logs") || []).some((row) => row.idempotency_key === auditRecoveryMediaKey), false);
+
+    failWriteTable = null;
+    const recoveredMediaResponse = await request(
+      "/api/media",
+      {
+        method: "POST",
+        body: JSON.stringify({ file_name: "recovery-video.mp4", size_bytes: 2048 }),
+      },
+      "owner-test-token",
+      { "idempotency-key": auditRecoveryMediaKey },
+    );
+    assert.equal(recoveredMediaResponse.status, 200);
+    const recoveredMediaPayload = await recoveredMediaResponse.json() as Record<string, any>;
+    assert.equal(recoveredMediaPayload.idempotent_replay, true);
+    assert.ok((tables.get("audit_logs") || []).some((row) =>
+      row.idempotency_key === auditRecoveryMediaKey &&
+      row.action === "media.storage.idempotent_replay"
+    ));
 
     failWrites = true;
     const failedWrite = await request(
