@@ -45,9 +45,9 @@ export async function verifySupabaseAccessToken(
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 5_000);
-  let response: Response;
+  let user: VerifiedSupabaseUser;
   try {
-    response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
+    const response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
       method: "GET",
       headers: {
         apikey: publicApiKey,
@@ -57,16 +57,17 @@ export async function verifySupabaseAccessToken(
       cache: "no-store",
       signal: controller.signal,
     });
+
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok) {
+      throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
+    }
+
+    user = (await response.json()) as VerifiedSupabaseUser;
   } finally {
+    // Keep the deadline active while the response body is consumed, not just until headers arrive.
     clearTimeout(timeout);
   }
-
-  if (response.status === 401 || response.status === 403) return null;
-  if (!response.ok) {
-    throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
-  }
-
-  const user = (await response.json()) as VerifiedSupabaseUser;
   if (
     !user ||
     typeof user.id !== "string" ||
