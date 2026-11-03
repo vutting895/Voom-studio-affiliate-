@@ -423,6 +423,27 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     const schedulerAfter = await schedulerAfterResponse.json() as Record<string, any>;
     assert.equal(schedulerAfter.enabled, schedulerBefore.enabled, "run_now must fail before mutating scheduler state");
 
+    const affiliateSetupResponse = await request(
+      "/api/system/setup-config",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          shopee_affiliate_id: "integration-shopee-id",
+          shopee_sub_id: "integration-shopee-sub",
+          lazada_affiliate_id: "integration-lazada-id",
+          lazada_sub_id: "integration-lazada-sub",
+        }),
+      },
+      "owner-test-token",
+    );
+    assert.equal(affiliateSetupResponse.status, 200);
+    const affiliateSetup = await affiliateSetupResponse.json() as Record<string, any>;
+    assert.equal(affiliateSetup.marketplace_auth_enabled, false);
+    assert.equal(affiliateSetup.marketplace_accounts.shopee.status, "disconnected");
+    assert.equal(affiliateSetup.marketplace_accounts.lazada.status, "disconnected");
+    assert.equal(affiliateSetup.marketplace_accounts.shopee.last_synced_at, "");
+    assert.equal(affiliateSetup.marketplace_accounts.lazada.last_synced_at, "");
+
     const videoUnavailable = await request(
       "/api/ai/generate-video",
       { method: "POST", body: JSON.stringify({ prompt: "test" }) },
