@@ -385,6 +385,9 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     failReads = true;
     const failedRead = await request("/api/ai/jobs", {}, "owner-test-token");
     assert.equal(failedRead.status, 503);
+    failReads = false;
+    failWrites = false;
+    failWriteTable = null;
 
     await stopApp();
     await startApp("production");
