@@ -4,8 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
-import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
-import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
+import { createWorkspaceOwnerGate } from "./server/workspaceOwnerGate.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -39,27 +38,7 @@ app.use(["/entities", "/functions"], (_req, res) => {
     code: "LEGACY_ENDPOINT_RETIRED",
   });
 });
-const verifySupabaseUser = requireSupabaseAuth();
-const ownerApiGate: express.RequestHandler = (req, res, next) => {
-  if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
-  const ownerId = process.env.SUPABASE_OWNER_USER_ID;
-  if (!ownerId) {
-    return res.status(503).json({
-      error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
-      code: "AUTH_OWNER_NOT_CONFIGURED",
-    });
-  }
-  return verifySupabaseUser(req as any, res, () => {
-    const tenantId = (req as any).tenantId as string | undefined;
-    if (!isConfiguredWorkspaceOwner(tenantId, ownerId)) {
-      return res.status(403).json({
-        error: "This workspace is restricted to its configured owner.",
-        code: "WORKSPACE_OWNER_REQUIRED",
-      });
-    }
-    return next();
-  });
-};
+const ownerApiGate = createWorkspaceOwnerGate();
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
