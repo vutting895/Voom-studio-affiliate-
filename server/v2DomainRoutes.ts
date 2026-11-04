@@ -367,18 +367,19 @@ export function registerV2DomainRoutes(
       readiness_matrix: {
         api_authentication: {
           status: "verification_required",
-          owner_configured: Boolean(process.env.SUPABASE_OWNER_USER_ID),
+          owner_id_env_present: Boolean(process.env.SUPABASE_OWNER_USER_ID),
           mechanism: "Supabase Auth bearer verification + SUPABASE_OWNER_USER_ID workspace gate",
-          note: "A readiness response does not prove a live owner session; verify 401/403/503/200 behavior on staging.",
+          note: "Environment-variable presence is not a successful login. Verify 401/403/503/200 behavior with real owner and non-owner sessions on staging.",
         },
         video_project_api: {
-          status: "ready",
+          status: "implementation_present_runtime_unverified",
           endpoints: ["/api/projects", "/api/entities/VideoProject"],
+          note: "Route code exists; owner authorization, tenant scoping, and durable writes require live staging verification.",
         },
         persistent_storage: {
           status: persistence.configured
             ? persistence.reachable
-              ? "ready"
+              ? "core_snapshot_reachable"
               : "unreachable"
             : "unconfigured_dev",
           configured: persistence.configured,
