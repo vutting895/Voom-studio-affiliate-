@@ -72,7 +72,10 @@ test("audit writes are durable, owner-scoped, and fail closed when persistence i
     assert.equal(readiness.architecture.rls_enabled, null);
     assert.equal(readiness.architecture.rls_status, "unverified");
     assert.equal(readiness.readiness_matrix.api_authentication.status, "verification_required");
+    assert.match(readiness.readiness_matrix.api_authentication.mechanism, /Supabase Auth/);
+    assert.match(readiness.readiness_matrix.api_authentication.note, /live owner session/);
     assert.equal(readiness.readiness_matrix.multi_tenant.status, "not_ready");
+    assert.match(readiness.readiness_matrix.multi_tenant.note, /two-user isolation/);
     assert.equal(readiness.readiness_matrix.video_rendering.status, "metadata_only_worker_unimplemented");
     assert.equal(readiness.readiness_matrix.fly_runtime.status, "configuration_defined_not_runtime_verified");
 
