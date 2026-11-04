@@ -347,7 +347,6 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   const handleHealthz = async (_req: Request, res: Response) => {
     const persistence = await checkAffiliatePersistence();
-    const ownerGate = getOwnerGateConfig();
     res.json({
       ok: true,
       status:
@@ -357,7 +356,8 @@ export function registerV2DomainRoutes(
       checked_at: new Date().toISOString(),
       architecture: {
         owner_id_enforced: true,
-        rls_enabled: true,
+        rls_enabled: null,
+        rls_status: "unverified",
         server_only_tokens: true,
         local_json_fallback_removed: true,
         storage_bucket: SUPABASE_MEDIA_BUCKET,
@@ -366,8 +366,10 @@ export function registerV2DomainRoutes(
       },
       readiness_matrix: {
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
-          mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
+          status: "verification_required",
+          owner_configured: Boolean(process.env.SUPABASE_OWNER_USER_ID),
+          mechanism: "Supabase Auth bearer verification + SUPABASE_OWNER_USER_ID workspace gate",
+          note: "A readiness response does not prove a live owner session; verify 401/403/503/200 behavior on staging.",
         },
         video_project_api: {
           status: "ready",
@@ -386,16 +388,16 @@ export function registerV2DomainRoutes(
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
-          status: "owner_id_rls_schema_ready",
-          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+          status: "not_ready",
+          note: "Runtime remains restricted to one configured owner. Per-table RLS policy coverage and two-user isolation have not been verified in staging; do not onboard additional tenants.",
         },
         oauth_marketplace: {
           status: "pending_provider_verification",
           note: "เก็บเฉพาะ Metadata ใน marketplace_accounts; Token จริงเก็บฝั่ง Server เท่านั้น",
         },
         video_rendering: {
-          status: "queue_job_ready_unverified_gpu",
-          note: "ทำงานผ่านคิว /api/ai/jobs พร้อม Retry และ Idempotency",
+          status: "metadata_only_worker_unimplemented",
+          note: "AI job metadata can be persisted, but no worker execution or GPU provider has been verified.",
         },
         auto_publishing: {
           status: "disabled_for_safety",
@@ -403,9 +405,10 @@ export function registerV2DomainRoutes(
           queue_only: true,
         },
         fly_runtime: {
-          status: "configured_pr19",
+          status: "configuration_defined_not_runtime_verified",
           start_command: "node --import tsx server.ts",
           release_command: "node --import tsx scripts/verifyReleaseRuntime.ts",
+          note: "Branch configuration is defined; live Fly staging health and release verification remain unverified.",
         },
       },
     });
