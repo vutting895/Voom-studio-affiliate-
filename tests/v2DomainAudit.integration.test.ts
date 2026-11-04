@@ -66,6 +66,16 @@ test("audit writes are durable, owner-scoped, and fail closed when persistence i
     if (!address || typeof address === "string") throw new Error("Audit test server failed to bind");
     const baseUrl = `http://127.0.0.1:${address.port}`;
 
+    const readinessResponse = await httpFetch(`${baseUrl}/api/healthz`);
+    assert.equal(readinessResponse.status, 200);
+    const readiness = await readinessResponse.json() as Record<string, any>;
+    assert.equal(readiness.architecture.rls_enabled, null);
+    assert.equal(readiness.architecture.rls_status, "unverified");
+    assert.equal(readiness.readiness_matrix.api_authentication.status, "verification_required");
+    assert.equal(readiness.readiness_matrix.multi_tenant.status, "not_ready");
+    assert.equal(readiness.readiness_matrix.video_rendering.status, "metadata_only_worker_unimplemented");
+    assert.equal(readiness.readiness_matrix.fly_runtime.status, "configuration_defined_not_runtime_verified");
+
     const blockedToggle = await httpFetch(`${baseUrl}/api/automation/toggle`, { method: "POST" });
     assert.equal(blockedToggle.status, 409);
     assert.equal(savedRows.length, 1, "audit row must be persisted before the route responds");
