@@ -1,18 +1,40 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import express from "express";
+import express, { type RequestHandler } from "express";
 import { test } from "node:test";
 import { registerActiveV2DomainRoutes } from "../server/activeV2Routes.ts";
+import { createWorkspaceOwnerGate } from "../server/workspaceOwnerGate.ts";
 
-test("active V2 runtime mounts readiness endpoints and excludes unreviewed routes", async () => {
+const ownerId = "11111111-1111-4111-8111-111111111111";
+const otherUserId = "22222222-2222-4222-8222-222222222222";
+
+test("active V2 routes enforce verified workspace owner access and exclude unreviewed routes", async () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const originalSupabaseUrl = process.env.SUPABASE_URL;
   const originalDbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const originalOwnerId = process.env.SUPABASE_OWNER_USER_ID;
   process.env.NODE_ENV = "test";
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_OWNER_USER_ID = ownerId;
+
+  // The production Supabase verifier is covered by supabaseAuth.test.ts.
+  // This injected verifier isolates the owner-gate integration boundary.
+  const verifiedTestAuth: RequestHandler = (req, res, next) => {
+    const authorization = req.header("authorization") || "";
+    if (authorization === "Bearer owner-test-token") {
+      (req as typeof req & { tenantId?: string }).tenantId = ownerId;
+      return next();
+    }
+    if (authorization === "Bearer other-test-token") {
+      (req as typeof req & { tenantId?: string }).tenantId = otherUserId;
+      return next();
+    }
+    return res.status(401).json({ code: "AUTH_REQUIRED" });
+  };
 
   const app = express();
+  app.use("/api", createWorkspaceOwnerGate(verifiedTestAuth));
   app.use(express.json());
   registerActiveV2DomainRoutes(app, {
     getVideoProjects: () => [],
@@ -34,16 +56,30 @@ test("active V2 runtime mounts readiness endpoints and excludes unreviewed route
     }
     const baseUrl = `http://127.0.0.1:${address.port}`;
 
-    const health = await fetch(`${baseUrl}/api/healthz`);
+    const unauthenticated = await fetch(`${baseUrl}/api/healthz`);
+    assert.equal(unauthenticated.status, 401);
+
+    const health = await fetch(`${baseUrl}/api/healthz`, {
+      headers: { Authorization: "Bearer owner-test-token" },
+    });
     assert.equal(health.status, 200);
     const healthPayload = await health.json() as Record<string, any>;
     assert.equal(healthPayload.architecture.rls_status, "unverified");
     assert.equal(healthPayload.readiness_matrix.multi_tenant.status, "not_ready");
 
-    const readiness = await fetch(`${baseUrl}/api/health/readiness`);
+    const readiness = await fetch(`${baseUrl}/api/health/readiness`, {
+      headers: { Authorization: "Bearer owner-test-token" },
+    });
     assert.equal(readiness.status, 200);
 
-    const unreviewedRoute = await fetch(`${baseUrl}/api/marketplace`);
+    const foreignOwner = await fetch(`${baseUrl}/api/health/readiness`, {
+      headers: { Authorization: "Bearer other-test-token" },
+    });
+    assert.equal(foreignOwner.status, 403);
+
+    const unreviewedRoute = await fetch(`${baseUrl}/api/marketplace`, {
+      headers: { Authorization: "Bearer owner-test-token" },
+    });
     assert.equal(unreviewedRoute.status, 404);
   } finally {
     await new Promise<void>((resolve, reject) => {
@@ -55,5 +91,7 @@ test("active V2 runtime mounts readiness endpoints and excludes unreviewed route
     else process.env.SUPABASE_URL = originalSupabaseUrl;
     if (originalDbKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     else process.env.SUPABASE_SERVICE_ROLE_KEY = originalDbKey;
+    if (originalOwnerId === undefined) delete process.env.SUPABASE_OWNER_USER_ID;
+    else process.env.SUPABASE_OWNER_USER_ID = originalOwnerId;
   }
 });
