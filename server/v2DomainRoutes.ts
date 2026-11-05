@@ -4,6 +4,7 @@ import {
   AFFILIATE_ENTITY_TABLES,
   SUPABASE_MEDIA_BUCKET,
   checkAffiliatePersistence,
+  isAffiliateCoreSnapshotWriteBlocked,
   insertAffiliateEntityRowIfAbsent,
   isAffiliatePersistenceConfigured,
   queryAffiliateEntityTable,
@@ -347,10 +348,11 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   const handleHealthz = async (_req: Request, res: Response) => {
     const persistence = await checkAffiliatePersistence();
+    const snapshotWriteBlocked = isAffiliateCoreSnapshotWriteBlocked();
     res.json({
       ok: true,
       status:
-        process.env.NODE_ENV === "production" && !persistence.reachable
+        snapshotWriteBlocked || (process.env.NODE_ENV === "production" && !persistence.reachable)
           ? "degraded"
           : "healthy",
       checked_at: new Date().toISOString(),
@@ -377,11 +379,14 @@ export function registerV2DomainRoutes(
           note: "Route code exists; owner authorization, tenant scoping, and durable writes require live staging verification.",
         },
         persistent_storage: {
-          status: persistence.configured
-            ? persistence.reachable
-              ? "core_snapshot_reachable"
-              : "unreachable"
-            : "unconfigured_dev",
+          status: snapshotWriteBlocked
+            ? "write_conflict_reload_required"
+            : persistence.configured
+              ? persistence.reachable
+                ? "core_snapshot_reachable"
+                : "unreachable"
+              : "unconfigured_dev",
+          write_blocked: snapshotWriteBlocked,
           configured: persistence.configured,
           reachable: persistence.reachable,
           has_snapshot: persistence.hasSnapshot,
