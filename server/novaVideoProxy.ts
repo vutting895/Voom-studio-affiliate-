@@ -30,7 +30,7 @@ export function resolveNovaVideoApiBaseUrl(
 
 function readNovaAccessToken(req: express.Request): string | null {
   const value = String(req.header(TOKEN_HEADER) || "").trim();
-  if (!value || value.length > 16_384 || /\\s/.test(value)) return null;
+  if (!value || value.length > 16_384 || /\s/.test(value)) return null;
   return value;
 }
 
