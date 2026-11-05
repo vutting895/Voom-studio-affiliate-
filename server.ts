@@ -1468,7 +1468,7 @@ let ideationScheduleState: ContentIdeationSchedule = {
   auto_publish_immediately: false,
   custom_niche_keyword: "",
   last_run_at: "",
-  next_run_at: "18:30 น. (เวลาไทย)",
+  next_run_at: "อัตโนมัติปิดอยู่ — ยังไม่มีรอบทำงานถัดไป",
   total_ideas_generated: 0,
   total_batches_completed: 0,
   recent_ideas: [],
@@ -2025,7 +2025,12 @@ const handleGetIdeationScheduler = async (req: express.Request, res: express.Res
       ideationScheduleState.daily_run_times,
       ideationScheduleState.enabled
     );
-    return res.json(ideationScheduleState);
+    return res.json({
+      ...ideationScheduleState,
+      execution_implemented: false,
+      settings_persisted: Boolean(rule),
+      auto_publishing_enabled: false,
+    });
   } catch {
     return schedulerPersistenceUnavailable(res);
   }
@@ -2126,7 +2131,12 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
   }
   ideationScheduleState = nextState;
 
-  return res.json(ideationScheduleState);
+  return res.json({
+    ...ideationScheduleState,
+    execution_implemented: false,
+    settings_persisted: isAffiliatePersistenceConfigured(),
+    auto_publishing_enabled: false,
+  });
 };
 
 app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
