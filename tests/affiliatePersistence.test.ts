@@ -293,6 +293,20 @@ test("snapshot conflict blocks the stale API process until a successful reload",
   assert.equal(isAffiliateCoreSnapshotWriteBlocked(), false);
 });
 
+test("tenant tables do not rely on the synthetic usr_01 owner fallback", () => {
+  const migration = fs.readFileSync(
+    path.join(process.cwd(), "supabase", "migrations", "20261106140000_remove_synthetic_owner_defaults.sql"),
+    "utf-8",
+  );
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    assert.match(
+      migration,
+      new RegExp("alter table public\\." + table + " alter column owner_id drop default", "i"),
+    );
+  }
+  assert.match(migration, /alter table public\\.audit_logs alter column actor_id drop default/i);
+});
+
 test("core snapshot migration adds a positive monotonic CAS revision", () => {
   const migration = fs.readFileSync(
     path.join(process.cwd(), "supabase", "migrations", "20261106130000_affiliate_core_snapshot_cas.sql"),
