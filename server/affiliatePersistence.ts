@@ -43,6 +43,9 @@ export const SUPABASE_MEDIA_BUCKET = "voom-media";
 // Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
 // so we fail closed / downgrade without spamming unauthorized requests.
 let unauthorizedConfigSignature: string | null = null;
+// Revision loaded from the single core snapshot. null means this process has not loaded it yet;
+// zero means the snapshot row does not exist yet.
+let snapshotRevision: number | null = null;
 
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -157,6 +160,7 @@ export function sanitizeEntityRowForPersistence(
 
 export function resetAffiliatePersistenceStateForTests(): void {
   unauthorizedConfigSignature = null;
+  snapshotRevision = null;
   writeQueue = Promise.resolve();
 }
 
@@ -221,7 +225,7 @@ async function readSnapshotRows(options?: {
 
   try {
     const response = await fetch(
-      config.endpoint + "?state_key=eq.core_entities&select=payload",
+      config.endpoint + "?state_key=eq.core_entities&select=payload,revision",
       {
         method: "GET",
         headers: headers(config.serviceRoleKey),
@@ -245,7 +249,17 @@ async function readSnapshotRows(options?: {
       return [];
     }
 
-    return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
+    const rows = (await response.json()) as Array<{
+      payload?: AffiliateCoreState;
+      revision?: number;
+    }>;
+    if (
+      rows.length > 0 &&
+      (!Number.isSafeInteger(rows[0].revision) || Number(rows[0].revision) < 1)
+    ) {
+      throw new Error("Core snapshot revision is unavailable; the CAS migration is required.");
+    }
+    return rows;
   } catch (error) {
     if (options?.throwOnRemoteFailure) {
       throw error;
@@ -282,9 +296,11 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
   const production = process.env.NODE_ENV === "production";
   try {
     const rows = await readSnapshotRows({ throwOnRemoteFailure: production });
+    snapshotRevision = rows[0] ? Number(rows[0].revision) : 0;
     return rows[0]?.payload ?? null;
   } catch (error) {
     if (production) throw error;
+    snapshotRevision = null;
     return null;
   }
 }
@@ -409,32 +425,72 @@ export async function saveAffiliateCoreState(
       return;
     }
 
-    const response = await fetch(config.endpoint + "?on_conflict=state_key", {
-      method: "POST",
-      headers: headers(config.serviceRoleKey, {
-        Prefer: "resolution=merge-duplicates,return=minimal",
-      }),
-      body: JSON.stringify([
-        {
+    // Refresh the revision on first use. Production boot normally calls load first,
+    // but this protects other entry points from silently overwriting an existing row.
+    if (snapshotRevision === null) {
+      const rows = await readSnapshotRows({ throwOnRemoteFailure: process.env.NODE_ENV === "production" });
+      snapshotRevision = rows[0] ? Number(rows[0].revision) : 0;
+    }
+
+    const expectedRevision = snapshotRevision;
+    const timestamp = new Date().toISOString();
+    let response: Response;
+
+    if (expectedRevision === 0) {
+      // Create only when absent. A concurrent first writer wins; the loser must reload
+      // rather than replacing the winner's state.
+      response = await fetch(config.endpoint + "?on_conflict=state_key", {
+        method: "POST",
+        headers: headers(config.serviceRoleKey, {
+          Prefer: "resolution=ignore-duplicates,return=representation",
+        }),
+        body: JSON.stringify([{
           state_key: "core_entities",
           payload: snapshot,
-          updated_at: new Date().toISOString(),
-        },
-      ]),
-    });
+          revision: 1,
+          updated_at: timestamp,
+        }]),
+      });
+    } else {
+      // Compare-and-swap: a different process that wrote after our last read will
+      // make this filtered update return no rows, preventing a lost update.
+      response = await fetch(
+        config.endpoint +
+          "?state_key=eq.core_entities&revision=eq." +
+          encodeURIComponent(String(expectedRevision)),
+        {
+          method: "PATCH",
+          headers: headers(config.serviceRoleKey, {
+            Prefer: "return=representation",
+          }),
+          body: JSON.stringify({
+            payload: snapshot,
+            revision: expectedRevision + 1,
+            updated_at: timestamp,
+          }),
+        }
+      );
+    }
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
-        if (process.env.NODE_ENV === "production") {
-          throw new Error("Supabase state write failed (HTTP " + response.status + ")");
-        }
-        return;
       }
-      throw new Error(
-        "Supabase state write failed (HTTP " + response.status + ")"
-      );
+      if (response.status === 409 || response.status === 412) {
+        throw new Error("SNAPSHOT_WRITE_CONFLICT: core state changed in another process; reload before retrying.");
+      }
+      throw new Error("Supabase state write failed (HTTP " + response.status + ")");
     }
+
+    const written = (await response.json().catch(() => [])) as Array<{ revision?: number }>;
+    const expectedWrittenRevision = expectedRevision + 1;
+    if (
+      written.length !== 1 ||
+      Number(written[0]?.revision) !== expectedWrittenRevision
+    ) {
+      throw new Error("SNAPSHOT_WRITE_CONFLICT: core state was not updated at the expected revision.");
+    }
+    snapshotRevision = expectedWrittenRevision;
   });
 
   writeQueue = write.catch(() => undefined);
