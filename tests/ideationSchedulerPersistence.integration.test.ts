@@ -182,6 +182,9 @@ test("ideation scheduler settings survive restart and remain disabled", async ()
     const updateState = await update.json() as Record<string, unknown>;
     assert.equal(updateState.enabled, false);
     assert.equal(updateState.auto_publish_immediately, false);
+    assert.equal(updateState.execution_implemented, false);
+    assert.equal(updateState.settings_persisted, true);
+    assert.equal(updateState.auto_publishing_enabled, false);
     assert.equal(updateState.batch_size_per_run, 4);
     assert.deepEqual(updateState.daily_run_times, ["10:15", "18:30"]);
     assert.equal(updateState.custom_niche_keyword, "desk setup");
@@ -249,6 +252,9 @@ test("ideation scheduler settings survive restart and remain disabled", async ()
     assert.equal(restoredState.custom_niche_keyword, "desk setup");
     assert.equal(restoredState.enabled, false);
     assert.equal(restoredState.auto_publish_immediately, false);
+    assert.equal(restoredState.execution_implemented, false);
+    assert.equal(restoredState.settings_persisted, true);
+    assert.equal(restoredState.auto_publishing_enabled, false);
 
     const foreign = await request("/api/functions/ideationScheduler", undefined, "foreign-test-token");
     assert.equal(foreign.status, 403);
