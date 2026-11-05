@@ -165,4 +165,17 @@ test("production server mounts NOVA proxy after owner auth and before general JS
   assert.ok(ownerGate >= 0);
   assert.ok(boundedParser > ownerGate);
   assert.ok(generalParser > boundedParser);
+  assert.match(source, /VIDEO_GENERATION_DISABLED/);
+  assert.match(source, /status: "blocked_no_free_gpu"/);
+  const legacyRouteStart = source.indexOf('app.post("/api/ai/generate-video"');
+  const helperStart = source.indexOf("// Helper: Generate a bespoke", legacyRouteStart);
+  const legacyRoute = source.slice(legacyRouteStart, helperStart);
+  assert.doesNotMatch(legacyRoute, /gemini-omni-1\\.1-flash|fallback_video_url/);
+
+  const mediaStudio = await readFile(new URL("../src/components/NovaMediaStudio.tsx", import.meta.url), "utf8");
+  const creativeSuite = await readFile(new URL("../src/components/AiCreativeSuite.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(mediaStudio, /\/api\/ai\/generate-video|mixkit-woman-cooking/);
+  assert.doesNotMatch(creativeSuite, /\/api\/ai\/generate-video|mixkit-woman-cooking|gemini-omni-1\\.1-flash/);
+  assert.match(mediaStudio, /NovaVideoApiPanel/);
+  assert.match(creativeSuite, /NovaVideoApiPanel/);
 });
