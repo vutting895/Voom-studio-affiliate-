@@ -69,7 +69,7 @@ test("health checks Supabase reachability and whether a snapshot exists", async 
   configurePersistence();
   globalThis.fetch = (async (input) => {
     assert.match(String(input), /^https:\/\/affiliate-test\.supabase\.co\/rest\/v1\/affiliate_state_snapshots/);
-    return new Response(JSON.stringify([{ payload: {} }]), { status: 200 });
+    return new Response(JSON.stringify([{ payload: {}, revision: 1 }]), { status: 200 });
   }) as typeof fetch;
 
   assert.deepEqual(await checkAffiliatePersistence(), {
@@ -190,22 +190,43 @@ test("load reads the persisted core snapshot", async () => {
   configurePersistence();
   const expected = { videoProjects: [{ id: "vp-1" }], scheduledPosts: [], users: [] };
   globalThis.fetch = (async () =>
-    new Response(JSON.stringify([{ payload: expected }]), { status: 200 })) as typeof fetch;
+    new Response(JSON.stringify([{ payload: expected, revision: 7 }]), { status: 200 })) as typeof fetch;
 
   assert.deepEqual(await loadAffiliateCoreState(), expected);
 });
 
-test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
+test("snapshot writes serialize locally and use compare-and-swap revisions across processes", async () => {
   configurePersistence();
-  const calls: Array<{ body: any; release: () => void }> = [];
-  globalThis.fetch = ((input, init) =>
-    new Promise<Response>((resolve) => {
-      const body = JSON.parse(String(init?.body));
-      calls.push({
-        body,
-        release: () => resolve(new Response(null, { status: 204 })),
-      });
-    })) as typeof fetch;
+  let revision = 0;
+  let persistedPayload: any = null;
+  const writes: Array<{ method: string; url: string; body: any }> = [];
+
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return new Response(
+        JSON.stringify(revision ? [{ payload: persistedPayload, revision }] : []),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    const body = JSON.parse(String(init?.body || "{}"));
+    writes.push({ method, url: url.toString(), body });
+    if (method === "POST") {
+      if (revision !== 0) return Response.json([]);
+      persistedPayload = body[0].payload;
+      revision = 1;
+      return Response.json([{ revision }]);
+    }
+    if (method === "PATCH") {
+      const expected = Number(url.searchParams.get("revision")?.replace(/^eq\./, ""));
+      if (expected !== revision) return Response.json([]);
+      persistedPayload = body.payload;
+      revision = Number(body.revision);
+      return Response.json([{ revision }]);
+    }
+    return new Response("Unsupported method", { status: 405 });
+  }) as typeof fetch;
 
   const first = saveAffiliateCoreState({
     videoProjects: [{ id: "first" }],
@@ -218,20 +239,44 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
     users: [],
   });
 
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
-  calls[0].release();
-
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].body[0].payload.videoProjects[0].id, "second");
-  calls[1].release();
-
   await Promise.all([first, second]);
+  assert.deepEqual(writes.map((write) => write.method), ["POST", "PATCH"]);
+  assert.equal(writes[0].body[0].revision, 1);
+  assert.match(writes[1].url, /revision=eq\.1$/);
+  assert.equal(writes[1].body.revision, 2);
+  assert.equal(revision, 2);
+  assert.equal(persistedPayload.videoProjects[0].id, "second");
 
   const localStateFile = path.join(process.cwd(), "server", "data", "core_state.json");
   assert.equal(fs.existsSync(localStateFile), false);
+});
+
+test("snapshot compare-and-swap rejects a stale writer instead of overwriting a newer revision", async () => {
+  configurePersistence();
+  process.env.NODE_ENV = "production";
+  let revision = 4;
+  const writes: Array<{ method: string; url: string; body: any }> = [];
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return Response.json([{ payload: { videoProjects: [], scheduledPosts: [], users: [] }, revision }]);
+    }
+    const body = JSON.parse(String(init?.body || "{}"));
+    writes.push({ method, url: url.toString(), body });
+    // Simulate another application instance winning the write after our load.
+    revision = 5;
+    return Response.json([]);
+  }) as typeof fetch;
+
+  await loadAffiliateCoreState();
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "stale" }], scheduledPosts: [], users: [] }),
+    /SNAPSHOT_WRITE_CONFLICT/,
+  );
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].url, /revision=eq\.4$/);
+  assert.equal(revision, 5);
 });
 
 test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
