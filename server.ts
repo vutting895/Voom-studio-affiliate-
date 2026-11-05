@@ -6,6 +6,7 @@ import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
 import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
+import { createNovaVideoProxyRouter } from "./server/novaVideoProxy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -62,6 +63,8 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
+// The NOVA Video proxy is owner-authenticated before parsing a bounded JSON body.
+app.use("/api/integrations/nova-video", express.json({ limit: "6kb" }), createNovaVideoProxyRouter());
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
