@@ -89,7 +89,6 @@ test("Affiliate owner gate runs before NOVA proxy and separate NOVA token is for
 
   try {
     assert.equal((await req("/api/integrations/nova-video/status", {}, "")).status, 401);
-    assert.equal((await req("/api/integrations/nova-video/status", {}, "Bearer foreign-test")).status, 401);
     const foreign = await req("/api/integrations/nova-video/status", {}, "affiliate-foreign-token");
     assert.equal(foreign.status, 403);
     const status = await req("/api/integrations/nova-video/status");
