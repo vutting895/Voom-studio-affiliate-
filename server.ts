@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import { createWorkspaceOwnerGate } from "./server/workspaceOwnerGate.ts";
 import {
   checkAffiliatePersistence,
+  isAffiliateCoreSnapshotWriteBlocked,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
   queryAffiliateEntityTable,
@@ -43,6 +44,18 @@ app.use(["/entities", "/functions"], (_req, res) => {
 });
 const ownerApiGate = createWorkspaceOwnerGate();
 app.use("/api", ownerApiGate);
+// A stale compare-and-swap conflict means this process no longer owns the
+// current snapshot revision. Block application APIs until a restart reloads it.
+app.use("/api", (req, res, next) => {
+  const healthPaths = new Set(["/healthz", "/health/readiness"]);
+  if (!isAffiliateCoreSnapshotWriteBlocked() || healthPaths.has(req.path)) {
+    return next();
+  }
+  return res.status(503).json({
+    error: "Core data changed in another instance. This process must reload before serving API traffic.",
+    code: "SNAPSHOT_WRITE_CONFLICT_RELOAD_REQUIRED",
+  });
+});
 app.use("/oauth/login", ownerApiGate);
 
 app.use(express.json({ limit: "10mb" }));
