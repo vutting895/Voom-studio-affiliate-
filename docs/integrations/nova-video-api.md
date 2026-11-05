@@ -27,7 +27,7 @@ The adapter supports metadata-only skills, project listing/creation and blocked 
 - `estimatedCost=0`
 - Image-to-Video is disabled because media upload/storage has not been implemented
 
-A successful HTTP 202 means the request was recorded, not that a video was rendered. No GPU job, provider/model call, image upload, social publishing, or paid resource is invoked by this adapter.
+A successful HTTP 202 means the request was recorded, not that a video was rendered. No GPU job, provider/model call, image upload, social publishing, or paid resource is invoked by this adapter. The legacy Affiliate `/api/ai/generate-video` route now returns HTTP 503 with `VIDEO_GENERATION_DISABLED`; both video entry points use the NOVA metadata panel and no longer show a stock video as generated output.
 
 ## Verification before activation
 - Exact-head Affiliate CI (typecheck, safety tests and frontend build).
