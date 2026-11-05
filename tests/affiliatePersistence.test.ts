@@ -7,6 +7,7 @@ import {
   checkAffiliatePersistence,
   getSupabaseStorageObjectUrl,
   isAffiliatePersistenceConfigured,
+  isAffiliateCoreSnapshotWriteBlocked,
   loadAffiliateCoreState,
   resetAffiliatePersistenceStateForTests,
   sanitizeEntityRowForPersistence,
@@ -251,6 +252,32 @@ test("snapshot writes serialize locally and use compare-and-swap revisions acros
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
+test("snapshot conflict blocks the stale API process until a successful reload", async () => {
+  configurePersistence();
+  process.env.NODE_ENV = "production";
+  let revision = 2;
+  globalThis.fetch = (async (input, init) => {
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return Response.json([{ payload: { videoProjects: [], scheduledPosts: [], users: [] }, revision }]);
+    }
+    revision += 1;
+    return Response.json([]);
+  }) as typeof fetch;
+
+  await loadAffiliateCoreState();
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), false);
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "stale" }], scheduledPosts: [], users: [] }),
+    /SNAPSHOT_WRITE_CONFLICT/,
+  );
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), true);
+
+  revision = 3;
+  await loadAffiliateCoreState();
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), false);
+});
+
 test("core snapshot migration adds a positive monotonic CAS revision", () => {
   const migration = fs.readFileSync(
     path.join(process.cwd(), "supabase", "migrations", "20261106130000_affiliate_core_snapshot_cas.sql"),
@@ -287,6 +314,7 @@ test("snapshot compare-and-swap rejects a stale writer instead of overwriting a 
   assert.equal(writes.length, 1);
   assert.match(writes[0].url, /revision=eq\.4$/);
   assert.equal(revision, 5);
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), true);
 });
 
 test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
