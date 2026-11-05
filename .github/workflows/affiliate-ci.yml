@@ -2,7 +2,7 @@ name: Affiliate CI
 
 on:
   pull_request:
-    branches: [main, fix/durable-domain-persistence-20261104]
+    branches: [main, fix/durable-domain-persistence-20261104, hardening/honest-readiness-claims-20261104]
   push:
     branches: [main]
 
