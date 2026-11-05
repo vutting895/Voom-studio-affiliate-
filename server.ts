@@ -1941,87 +1941,14 @@ app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
 // 6. Gemini Interactions API Creative Suite & Multi-Turn Chatbot Endpoints
 // ============================================================================
 
-// A. Generate Video from Text OR Animate Image into Video (gemini-omni-1.1-flash via Interactions API)
-app.post("/api/ai/generate-video", async (req, res) => {
-  const {
-    prompt = "A cinematic close-up of a Thai creator showcasing a handcrafted golden brass cooking pot in a sunlit modern kitchen.",
-    aspect_ratio = "9:16",
-    duration = "5s",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interaction = await ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 300000 }
-      );
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-      });
-    }
-  }
-
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
+// A. Legacy video generation is disabled until a verified free NOVA renderer is available.
+app.post("/api/ai/generate-video", (_req, res) => {
+  return res.status(503).json({
+    error: "video_generation_disabled_use_nova_video_api",
+    code: "VIDEO_GENERATION_DISABLED",
+    status: "blocked_no_free_gpu",
+    executionEnabled: false,
+    estimatedCost: 0,
   });
 });
 
