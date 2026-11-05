@@ -5,7 +5,7 @@ import { createNovaVideoAuth } from "../src/services/novaVideoAuth.ts";
 test("NOVA Auth keeps tokens in memory and refreshes short-lived access tokens", async () => {
   let now = 1_800_000_000_000;
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
-  const mockFetch: typeof fetch = async (input, init = {}) => {
+  const mockFetch: typeof fetch = async (input, init: RequestInit = {}) => {
     const url = String(input);
     const body = JSON.parse(String(init.body || "{}")) as Record<string, unknown>;
     calls.push({ url, body });
