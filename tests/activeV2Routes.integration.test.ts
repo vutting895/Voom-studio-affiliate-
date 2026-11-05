@@ -3,10 +3,24 @@ import { createServer } from "node:http";
 import express, { type RequestHandler } from "express";
 import { test } from "node:test";
 import { registerActiveV2DomainRoutes } from "../server/activeV2Routes.ts";
+import { buildSecretConnectionsMetadata } from "../server/v2DomainRoutes.ts";
 import { createWorkspaceOwnerGate } from "../server/workspaceOwnerGate.ts";
 
 const ownerId = "11111111-1111-4111-8111-111111111111";
 const otherUserId = "22222222-2222-4222-8222-222222222222";
+
+test("secret connection metadata requires and preserves an authenticated owner ID", () => {
+  assert.throws(
+    () => buildSecretConnectionsMetadata(""),
+    /Authenticated owner ID is required for secret metadata/,
+  );
+  const ownerId = "11111111-1111-4111-8111-111111111111";
+  const metadata = buildSecretConnectionsMetadata(ownerId);
+  assert.ok(metadata.length > 0);
+  assert.ok(metadata.every((connection) => connection.owner_id === ownerId));
+  assert.ok(metadata.every((connection) => connection.storage_location === "server_env_only"));
+  assert.ok(metadata.every((connection) => connection.fingerprint_masked === null || /^sha256:[a-f0-9]{8}$/.test(connection.fingerprint_masked)));
+});
 
 test("active V2 routes enforce verified workspace owner access and exclude unreviewed routes", async () => {
   const originalNodeEnv = process.env.NODE_ENV;
