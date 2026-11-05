@@ -46,6 +46,11 @@ let unauthorizedConfigSignature: string | null = null;
 // Revision loaded from the single core snapshot. null means this process has not loaded it yet;
 // zero means the snapshot row does not exist yet.
 let snapshotRevision: number | null = null;
+let snapshotWriteBlocked = false;
+
+export function isAffiliateCoreSnapshotWriteBlocked(): boolean {
+  return snapshotWriteBlocked;
+}
 
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -161,6 +166,7 @@ export function sanitizeEntityRowForPersistence(
 export function resetAffiliatePersistenceStateForTests(): void {
   unauthorizedConfigSignature = null;
   snapshotRevision = null;
+  snapshotWriteBlocked = false;
   writeQueue = Promise.resolve();
 }
 
@@ -297,6 +303,7 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
   try {
     const rows = await readSnapshotRows({ throwOnRemoteFailure: production });
     snapshotRevision = rows[0] ? Number(rows[0].revision) : 0;
+    snapshotWriteBlocked = false;
     return rows[0]?.payload ?? null;
   } catch (error) {
     if (production) throw error;
@@ -477,6 +484,7 @@ export async function saveAffiliateCoreState(
         unauthorizedConfigSignature = config.signature;
       }
       if (response.status === 409 || response.status === 412) {
+        snapshotWriteBlocked = true;
         throw new Error("SNAPSHOT_WRITE_CONFLICT: core state changed in another process; reload before retrying.");
       }
       throw new Error("Supabase state write failed (HTTP " + response.status + ")");
@@ -488,6 +496,7 @@ export async function saveAffiliateCoreState(
       written.length !== 1 ||
       Number(written[0]?.revision) !== expectedWrittenRevision
     ) {
+      snapshotWriteBlocked = true;
       throw new Error("SNAPSHOT_WRITE_CONFLICT: core state was not updated at the expected revision.");
     }
     snapshotRevision = expectedWrittenRevision;
