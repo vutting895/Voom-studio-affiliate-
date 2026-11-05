@@ -304,7 +304,7 @@ test("tenant tables do not rely on the synthetic usr_01 owner fallback", () => {
       new RegExp("alter table public\\." + table + " alter column owner_id drop default", "i"),
     );
   }
-  assert.match(migration, /alter table public\\.audit_logs alter column actor_id drop default/i);
+  assert.match(migration, /alter table public\.audit_logs alter column actor_id drop default/i);
 });
 
 test("core snapshot migration adds a positive monotonic CAS revision", () => {
