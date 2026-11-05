@@ -9,6 +9,10 @@ RUN npm install --no-audit --no-fund
 # Copy application source (excluding local state & secrets via .dockerignore)
 COPY . .
 
+# Public NOVA Supabase settings are browser-visible and are supplied only at image build time.
+ARG VITE_NOVA_SUPABASE_URL=""
+ARG VITE_NOVA_SUPABASE_PUBLISHABLE_KEY=""
+
 # Verify TypeScript types and build frontend Vite bundle to dist/
 RUN npm run lint && npm run build
 
