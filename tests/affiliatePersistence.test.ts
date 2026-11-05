@@ -252,6 +252,21 @@ test("snapshot writes serialize locally and use compare-and-swap revisions acros
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
+test("server blocks application API traffic after a stale snapshot write until reload", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const ownerGate = server.indexOf('app.use("/api", ownerApiGate);');
+  const conflictGate = server.indexOf('isAffiliateCoreSnapshotWriteBlocked()');
+  const jsonParser = server.indexOf('app.use(express.json({ limit: "10mb" }));');
+  assert.ok(ownerGate >= 0);
+  assert.ok(conflictGate > ownerGate);
+  assert.ok(jsonParser > conflictGate);
+  assert.match(server, /SNAPSHOT_WRITE_CONFLICT_RELOAD_REQUIRED/);
+
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.match(routes, /write_conflict_reload_required/);
+  assert.match(routes, /write_blocked: snapshotWriteBlocked/);
+});
+
 test("snapshot conflict blocks the stale API process until a successful reload", async () => {
   configurePersistence();
   process.env.NODE_ENV = "production";
