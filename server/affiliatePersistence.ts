@@ -502,6 +502,10 @@ export async function saveAffiliateCoreState(
     snapshotRevision = expectedWrittenRevision;
   });
 
-  writeQueue = write.catch(() => undefined);
+  writeQueue = write.catch(() => {
+    // A failed/ambiguous production write can leave this process's in-memory state
+    // ahead of durable storage. Stop serving application APIs until a fresh load.
+    if (process.env.NODE_ENV === "production") snapshotWriteBlocked = true;
+  });
   await write;
 }
