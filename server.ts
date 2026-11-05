@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { createWorkspaceOwnerGate } from "./server/workspaceOwnerGate.ts";
+import { createNovaVideoProxyRouter } from "./server/novaVideoProxy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -46,6 +47,9 @@ app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
 app.use(express.json({ limit: "10mb" }));
+
+// Affiliate ownerApiGate above authenticates this path before JSON parsing and proxy execution.
+app.use("/api/integrations/nova-video", createNovaVideoProxyRouter());
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Gemini SDK Initialization (Server-Side Only)
