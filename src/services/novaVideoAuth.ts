@@ -25,7 +25,7 @@ export function createNovaVideoAuth(
   fetchImpl: typeof fetch = fetch,
   now: () => number = () => Date.now(),
 ) {
-  const baseUrl = String(config.supabaseUrl || "").replace(/\\/+$/, "");
+  const baseUrl = String(config.supabaseUrl || "").replace(/\/+$/, "");
   const publishableKey = String(config.publishableKey || "").trim();
   let session: NovaSupabaseSession | null = null;
   let sessionEpoch = 0;
