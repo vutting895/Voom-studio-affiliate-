@@ -181,7 +181,7 @@ test("production core snapshot writes fail closed when Supabase rejects server c
 
   await assert.rejects(
     () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
-    /Supabase state write failed \(HTTP 401\)/
+    /Supabase state read failed \(HTTP 401\)/
   );
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
@@ -249,6 +249,16 @@ test("snapshot writes serialize locally and use compare-and-swap revisions acros
 
   const localStateFile = path.join(process.cwd(), "server", "data", "core_state.json");
   assert.equal(fs.existsSync(localStateFile), false);
+});
+
+test("core snapshot migration adds a positive monotonic CAS revision", () => {
+  const migration = fs.readFileSync(
+    path.join(process.cwd(), "supabase", "migrations", "20261106130000_affiliate_core_snapshot_cas.sql"),
+    "utf-8",
+  );
+  assert.match(migration, /add column if not exists revision bigint not null default 1/i);
+  assert.match(migration, /check \(revision >= 1\)/i);
+  assert.match(migration, /compare-and-swap/i);
 });
 
 test("snapshot compare-and-swap rejects a stale writer instead of overwriting a newer revision", async () => {
