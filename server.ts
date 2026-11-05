@@ -1990,6 +1990,16 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
+function ideationExecutionUnavailable(res: express.Response) {
+  return res.status(503).json({
+    ok: false,
+    code: "IDEATION_EXECUTION_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
+    error: "Ideation execution is disabled until verified source ingestion, durable tenant-scoped outputs, a real AI worker, and real media upload are implemented.",
+  });
+}
+
 const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
   return res.status(503).json({
     ok: false,
