@@ -9,8 +9,11 @@ import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
+  queryAffiliateEntityTable,
   saveAffiliateCoreState,
+  upsertAffiliateEntityRow,
 } from "./server/affiliatePersistence.ts";
+import { resolveAuthenticatedOwnerId } from "./server/authenticatedOwner.ts";
 import { registerActiveV2DomainRoutes } from "./server/activeV2Routes.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
@@ -1465,13 +1468,182 @@ let ideationScheduleState: ContentIdeationSchedule = {
   auto_publish_immediately: false,
   custom_niche_keyword: "",
   last_run_at: "",
-  next_run_at: "18:30 น. (เวลาไทย)",
+  next_run_at: "อัตโนมัติปิดอยู่ — ยังไม่มีรอบทำงานถัดไป",
   total_ideas_generated: 0,
   total_batches_completed: 0,
   recent_ideas: [],
 };
 
-function computeNextDailyRunLabel(dailyTimes: string[]): string {
+interface PersistedIdeationSchedulerRule {
+  id: string;
+  owner_id: string;
+  rule_name: string;
+  enabled: boolean;
+  interval_seconds: number;
+  daily_run_times: unknown;
+  batch_size_per_run: number;
+  sources_enabled: unknown;
+  target_channels: unknown;
+  auto_publish_immediately: boolean;
+  custom_niche_keyword?: string;
+  last_run_at?: string | null;
+  created_date?: string;
+  updated_date?: string;
+}
+
+const IDEATION_SOURCE_TYPES: readonly IdeationSourceType[] = [
+  "daily_trend",
+  "project_remix",
+  "google_search",
+];
+const IDEATION_TARGET_CHANNELS = [
+  "tiktok",
+  "youtube",
+  "instagram",
+  "facebook",
+] as const;
+const IDEATION_SCHEDULER_RULE_NAME = "Content Ideation Scheduler";
+
+function ideationSchedulerRuleId(ownerId: string): string {
+  return `ideation_scheduler_${ownerId}`;
+}
+
+function isDailyRunTime(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+function isAllowedStringArray<T extends string>(
+  value: unknown,
+  allowed: readonly T[]
+): value is T[] {
+  return Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= allowed.length &&
+    value.every((item) => typeof item === "string" && allowed.includes(item as T)) &&
+    new Set(value).size === value.length;
+}
+
+function normalizedScheduleStateFromRule(
+  row: PersistedIdeationSchedulerRule,
+  base: ContentIdeationSchedule
+): ContentIdeationSchedule {
+  const dailyTimes = Array.isArray(row.daily_run_times)
+    ? row.daily_run_times.filter(isDailyRunTime)
+    : [];
+  const sources = Array.isArray(row.sources_enabled)
+    ? row.sources_enabled.filter((value): value is IdeationSourceType =>
+        typeof value === "string" &&
+        IDEATION_SOURCE_TYPES.includes(value as IdeationSourceType)
+      )
+    : [];
+  const channels = Array.isArray(row.target_channels)
+    ? row.target_channels.filter((value): value is (typeof IDEATION_TARGET_CHANNELS)[number] =>
+        typeof value === "string" &&
+        IDEATION_TARGET_CHANNELS.includes(value as (typeof IDEATION_TARGET_CHANNELS)[number])
+      )
+    : [];
+
+  return {
+    ...base,
+    enabled: false,
+    daily_run_times: dailyTimes.length > 0 ? Array.from(new Set(dailyTimes)) : base.daily_run_times,
+    batch_size_per_run:
+      Number.isInteger(row.batch_size_per_run) &&
+      row.batch_size_per_run >= 1 &&
+      row.batch_size_per_run <= 5
+        ? row.batch_size_per_run
+        : base.batch_size_per_run,
+    sources_enabled: sources.length > 0 ? Array.from(new Set(sources)) : base.sources_enabled,
+    target_channels: channels.length > 0 ? Array.from(new Set(channels)) : base.target_channels,
+    auto_publish_immediately: false,
+    custom_niche_keyword:
+      typeof row.custom_niche_keyword === "string"
+        ? row.custom_niche_keyword.slice(0, 120)
+        : base.custom_niche_keyword,
+    last_run_at: typeof row.last_run_at === "string" ? row.last_run_at : base.last_run_at,
+    next_run_at: "อัตโนมัติปิดอยู่ — ยังไม่มีรอบทำงานถัดไป",
+  };
+}
+
+async function loadIdeationSchedulerRule(
+  ownerId: string
+): Promise<PersistedIdeationSchedulerRule | null> {
+  if (!isAffiliatePersistenceConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Scheduler persistence is required in production");
+    }
+    return null;
+  }
+
+  const rows = await queryAffiliateEntityTable<PersistedIdeationSchedulerRule>(
+    "automation_rules",
+    ownerId,
+    `id=eq.${encodeURIComponent(ideationSchedulerRuleId(ownerId))}&limit=1`
+  );
+  if (!isAffiliatePersistenceConfigured()) {
+    throw new Error("Scheduler persistence authorization is unavailable");
+  }
+
+  const row = rows[0];
+  if (row && row.owner_id !== ownerId) {
+    throw new Error("Scheduler rule owner scope mismatch");
+  }
+  return row || null;
+}
+
+async function persistIdeationSchedulerRule(
+  ownerId: string,
+  state: ContentIdeationSchedule,
+  existing: PersistedIdeationSchedulerRule | null
+): Promise<void> {
+  if (!isAffiliatePersistenceConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Scheduler persistence is required in production");
+    }
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const row: PersistedIdeationSchedulerRule = {
+    id: ideationSchedulerRuleId(ownerId),
+    owner_id: ownerId,
+    rule_name: IDEATION_SCHEDULER_RULE_NAME,
+    enabled: false,
+    interval_seconds: 180,
+    daily_run_times: state.daily_run_times,
+    batch_size_per_run: state.batch_size_per_run,
+    sources_enabled: state.sources_enabled,
+    target_channels: state.target_channels,
+    auto_publish_immediately: false,
+    custom_niche_keyword: state.custom_niche_keyword,
+    last_run_at: state.last_run_at || null,
+    created_date: existing?.created_date || now,
+    updated_date: now,
+  };
+
+  const saved = await upsertAffiliateEntityRow(
+    "automation_rules",
+    row as unknown as Record<string, unknown>,
+    ownerId
+  );
+  if (!saved || !isAffiliatePersistenceConfigured()) {
+    throw new Error("Scheduler rule could not be persisted");
+  }
+}
+
+function schedulerPersistenceUnavailable(res: express.Response) {
+  return res.status(503).json({
+    ok: false,
+    code: "SCHEDULER_PERSISTENCE_UNAVAILABLE",
+    error: "Scheduler settings could not be read or saved durably.",
+  });
+}
+
+
+
+function computeNextDailyRunLabel(dailyTimes: string[], enabled = false): string {
+  if (!enabled) return "อัตโนมัติปิดอยู่ — ยังไม่มีรอบทำงานถัดไป";
   if (!dailyTimes || dailyTimes.length === 0) return "ไม่ได้ตั้งเวลา";
   const nowUtcMs = Date.now();
   const bangkokDate = new Date(nowUtcMs + 7 * 3600 * 1000);
@@ -1818,6 +1990,16 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
+function ideationExecutionUnavailable(res: express.Response) {
+  return res.status(503).json({
+    ok: false,
+    code: "IDEATION_EXECUTION_UNAVAILABLE",
+    execution_implemented: false,
+    auto_publishing_enabled: false,
+    error: "Ideation execution is disabled until verified source ingestion, durable tenant-scoped outputs, a real AI worker, and real media upload are implemented.",
+  });
+}
+
 const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
   return res.status(503).json({
     ok: false,
@@ -1831,19 +2013,47 @@ const handleIdeateContentBatch = (_req: express.Request, res: express.Response) 
 app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
 app.post("/functions/ideateContentBatch", handleIdeateContentBatch);
 
-const handleGetIdeationScheduler = (_req: express.Request, res: express.Response) => {
-  ideationScheduleState.enabled = false;
-  ideationScheduleState.auto_publish_immediately = false;
-  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
-  res.json({
-    ...ideationScheduleState,
-    execution_implemented: false,
-    settings_persisted: false,
-    auto_publishing_enabled: false,
-  });
+const handleGetIdeationScheduler = async (req: express.Request, res: express.Response) => {
+  let ownerId: string;
+  try {
+    ownerId = resolveAuthenticatedOwnerId(req as express.Request & { tenantId?: string });
+  } catch {
+    return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+  }
+
+  try {
+    const rule = await loadIdeationSchedulerRule(ownerId);
+    if (rule) {
+      ideationScheduleState = normalizedScheduleStateFromRule(rule, ideationScheduleState);
+    } else if (process.env.NODE_ENV === "production" && !isAffiliatePersistenceConfigured()) {
+      return schedulerPersistenceUnavailable(res);
+    }
+
+    ideationScheduleState.enabled = false;
+    ideationScheduleState.auto_publish_immediately = false;
+    ideationScheduleState.next_run_at = computeNextDailyRunLabel(
+      ideationScheduleState.daily_run_times,
+      ideationScheduleState.enabled
+    );
+    return res.json({
+      ...ideationScheduleState,
+      execution_implemented: false,
+      settings_persisted: Boolean(rule),
+      auto_publishing_enabled: false,
+    });
+  } catch {
+    return schedulerPersistenceUnavailable(res);
+  }
 };
 
 const handleUpdateIdeationScheduler = async (req: express.Request, res: express.Response) => {
+  let ownerId: string;
+  try {
+    ownerId = resolveAuthenticatedOwnerId(req as express.Request & { tenantId?: string });
+  } catch {
+    return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+  }
+
   const {
     enabled,
     daily_run_times,
@@ -1855,54 +2065,92 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
     run_now,
   } = req.body || {};
 
-  if (run_now) {
-    return res.status(503).json({
-      ok: false,
-      error: "Manual ideation execution is disabled until live product sourcing and durable output execution are implemented.",
-      code: "IDEATION_EXECUTION_UNAVAILABLE",
-      execution_implemented: false,
-      auto_publishing_enabled: false,
-    });
+  // Saving schedule preferences is supported; executing a synthetic batch is not.
+  // Reject before database reads/writes or in-memory state mutation.
+  if (run_now) return ideationExecutionUnavailable(res);
+
+  let existingRule: PersistedIdeationSchedulerRule | null;
+  let nextState: ContentIdeationSchedule;
+  try {
+    existingRule = await loadIdeationSchedulerRule(ownerId);
+    nextState = existingRule
+      ? normalizedScheduleStateFromRule(existingRule, ideationScheduleState)
+      : { ...ideationScheduleState };
+  } catch {
+    return schedulerPersistenceUnavailable(res);
   }
 
-  if (typeof enabled === "boolean") {
-    ideationScheduleState.enabled = false;
+  if (typeof enabled === "boolean") nextState.enabled = false;
+
+  if (daily_run_times !== undefined) {
+    if (
+      !Array.isArray(daily_run_times) ||
+      daily_run_times.length < 1 ||
+      daily_run_times.length > 4 ||
+      !daily_run_times.every(isDailyRunTime) ||
+      new Set(daily_run_times).size !== daily_run_times.length
+    ) {
+      return res.status(400).json({ ok: false, code: "INVALID_DAILY_RUN_TIMES" });
+    }
+    nextState.daily_run_times = [...daily_run_times].sort();
   }
-  if (Array.isArray(daily_run_times) && daily_run_times.length > 0) {
-    ideationScheduleState.daily_run_times = daily_run_times;
+
+  if (batch_size_per_run !== undefined) {
+    if (!Number.isInteger(batch_size_per_run) || batch_size_per_run < 1 || batch_size_per_run > 5) {
+      return res.status(400).json({ ok: false, code: "INVALID_BATCH_SIZE" });
+    }
+    nextState.batch_size_per_run = batch_size_per_run;
   }
-  if (typeof batch_size_per_run === "number" && batch_size_per_run >= 1 && batch_size_per_run <= 5) {
-    ideationScheduleState.batch_size_per_run = batch_size_per_run;
+
+  if (sources_enabled !== undefined) {
+    if (!isAllowedStringArray(sources_enabled, IDEATION_SOURCE_TYPES)) {
+      return res.status(400).json({ ok: false, code: "INVALID_IDEATION_SOURCES" });
+    }
+    nextState.sources_enabled = [...sources_enabled];
   }
-  if (Array.isArray(sources_enabled) && sources_enabled.length > 0) {
-    ideationScheduleState.sources_enabled = sources_enabled;
+
+  if (target_channels !== undefined) {
+    if (!isAllowedStringArray(target_channels, IDEATION_TARGET_CHANNELS)) {
+      return res.status(400).json({ ok: false, code: "INVALID_TARGET_CHANNELS" });
+    }
+    nextState.target_channels = [...target_channels];
   }
-  if (Array.isArray(target_channels) && target_channels.length > 0) {
-    ideationScheduleState.target_channels = target_channels;
-  }
+
   if (typeof auto_publish_immediately === "boolean") {
-    ideationScheduleState.auto_publish_immediately = false;
-  }
-  if (typeof custom_niche_keyword === "string") {
-    ideationScheduleState.custom_niche_keyword = custom_niche_keyword;
+    nextState.auto_publish_immediately = false;
   }
 
-  ideationScheduleState.enabled = false;
-  ideationScheduleState.auto_publish_immediately = false;
-  ideationScheduleState.next_run_at = "Automatic execution disabled until a real worker is deployed";
+  if (custom_niche_keyword !== undefined) {
+    if (typeof custom_niche_keyword !== "string" || custom_niche_keyword.length > 120) {
+      return res.status(400).json({ ok: false, code: "INVALID_CUSTOM_NICHE_KEYWORD" });
+    }
+    nextState.custom_niche_keyword = custom_niche_keyword.trim();
+  }
 
-  res.json({
+  nextState.enabled = false;
+  nextState.auto_publish_immediately = false;
+  nextState.next_run_at = computeNextDailyRunLabel(
+    nextState.daily_run_times,
+    nextState.enabled
+  );
+
+  try {
+    await persistIdeationSchedulerRule(ownerId, nextState, existingRule);
+  } catch {
+    return schedulerPersistenceUnavailable(res);
+  }
+  ideationScheduleState = nextState;
+
+  return res.json({
     ...ideationScheduleState,
     execution_implemented: false,
-    settings_persisted: false,
+    settings_persisted: isAffiliatePersistenceConfigured(),
     auto_publishing_enabled: false,
   });
 };
 
 app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
-app.get("/functions/ideationScheduler", handleGetIdeationScheduler);
 app.post("/api/functions/ideationScheduler", handleUpdateIdeationScheduler);
-app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
 
 
 // ============================================================================
