@@ -516,6 +516,9 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     tables.set("affiliate_state_snapshots", [{
       ...previousSnapshot,
       state_key: "core_entities",
+      // The CAS migration adds revision to persisted snapshots. Keep the restart
+      // fixture faithful to the production schema rather than simulating a legacy row.
+      revision: Number(previousSnapshot.revision) || 1,
       payload: {
         ...previousPayload,
         videoProjects: [
