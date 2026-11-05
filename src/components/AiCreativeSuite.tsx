@@ -1,4 +1,5 @@
 import { authenticatedFetch } from "../services/apiClient";
+import { NovaVideoApiPanel } from "./NovaVideoApiPanel";
 import React, { useState, useRef } from "react";
 import {
   Video,
@@ -84,17 +85,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const [imageGallery, setImageGallery] = useState<GeneratedImageItem[]>([]);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
-  // 2. Video Generation & Animate Photo State (gemini-omni-1.1-flash via Interactions API)
+  // 2. NOVA Video request state. Generation remains disabled until a verified free renderer exists.
   const [videoPrompt, setVideoPrompt] = useState(
-    "A cinematic close-up of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a bright modern kitchen, warm steam rising."
+    "A cinematic close-up of a Thai creator holding a handcrafted brass cooking pot in a bright modern kitchen."
   );
   const [videoAspectRatio, setVideoAspectRatio] = useState<"9:16" | "16:9">("9:16");
   const [animateImageBase64, setAnimateImageBase64] = useState<string | null>(null);
-  const [animateImageMime, setAnimateImageMime] = useState<string>("image/png");
-  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>(
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4"
-  );
-  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
   // 3. Microphone Audio Transcription State (gemini-3.5-transcribe)
   const [isRecording, setIsRecording] = useState(false);
@@ -164,8 +160,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       const result = String(reader.result || "");
       if (target === "video") {
         setAnimateImageBase64(result);
-        setAnimateImageMime(file.type || "image/png");
-        onNotify(`อัปโหลดภาพต้นฉบับ "${file.name}" สำหรับแอนิเมตเป็นวิดีโอแล้ว`);
+        onNotify("เก็บภาพเป็น reference ในหน้าเท่านั้น — NOVA Video ยังไม่รองรับการอัปโหลดภาพ");
       } else {
         setEditImageBase64(result);
         setEditImageMime(file.type || "image/png");
@@ -230,43 +225,9 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const handleUseImageForVideo = (imgUrl: string) => {
     if (imgUrl.startsWith("data:")) {
       setAnimateImageBase64(imgUrl);
-      const mimeMatch = imgUrl.match(/^data:([^;]+);base64,/);
-      setAnimateImageMime(mimeMatch?.[1] || "image/jpeg");
-      onNotify("ส่งรูปภาพไปยังโหมดแอนิเมตภาพนิ่งเป็นวิดีโอ (Image-to-Video) เรียบร้อย!");
+      onNotify("เลือกภาพอ้างอิงแล้ว แต่ยังไม่ส่งภาพไปสร้างวิดีโอ เพราะ NOVA API ยังไม่รองรับ media upload");
     } else {
-      onNotify("สามารถกดสร้างรูปใหม่เพื่อส่งเข้าโหมดแอนิเมตวิดีโอได้ทันที");
-    }
-  };
-
-  // Trigger Text-to-Video or Image-to-Video via gemini-omni-1.1-flash
-  const handleGenerateVideo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsGeneratingVideo(true);
-    try {
-      const res = await authenticatedFetch("/api/ai/generate-video", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: videoPrompt,
-          aspect_ratio: videoAspectRatio,
-          image_base64: animateImageBase64 || undefined,
-          image_mime_type: animateImageMime,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
-        onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
-        return;
-      }
-      setGeneratedVideoUrl(data.video_url);
-      onNotify(`สร้างวิดีโอ (${data.aspect_ratio}) ด้วย ${data.model} สำเร็จ!`);
-    } catch (err: any) {
-      onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
-    } finally {
-      setIsGeneratingVideo(false);
+      onNotify("ภาพอ้างอิงนี้ยังใช้กับ NOVA Video ไม่ได้ — ระบบยังไม่รองรับ media upload");
     }
   };
 
@@ -742,136 +703,62 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         </div>
       </section>
 
-      {/* Row 2: Text-to-Video & Image-to-Video (gemini-omni-1.1-flash) + AI Music Studio (lyria-3-clip-preview / lyria-3-pro-preview) */}
+      {/* Row 2: NOVA Video request workspace + AI Music Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Gemini Omni 1.1 Flash Video Generator & Photo Animator (6 cols) */}
+        {/* Left: NOVA Video API request panel — no local renderer or sample player. */}
         <section className="lg:col-span-6 bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Film className="w-4 h-4 text-[#06B6D4]" />
-                <span>สร้างวิดีโอจากข้อความ & แอนิเมตภาพนิ่ง (gemini-omni-1.1-flash)</span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                รองรับทั้งการสร้างวิดีโอจาก Prompt และการนำรูปที่สร้างด้านบนมาแอนิเมตเป็นวิดีโอ (9:16 หรือ 16:9)
-              </p>
-            </div>
+          <div>
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Film className="w-4 h-4 text-[#06B6D4]" />
+              <span>NOVA Video API — Request Only</span>
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              บันทึกคำขอผ่าน NOVA API เท่านั้น เวอร์ชันนี้ยังไม่สร้างวิดีโอจริงและไม่มีตัวอย่างวิดีโอจำลอง
+            </p>
           </div>
-
-          <form onSubmit={handleGenerateVideo} className="space-y-3">
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">
-                คำสั่งสร้างวิดีโอ (Video Motion Prompt)
-              </label>
-              <textarea
-                rows={2}
-                value={videoPrompt}
-                onChange={(e) => setVideoPrompt(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Aspect Ratio Selector: 9:16 Portrait or 16:9 Landscape */}
-              <div className="flex items-center gap-1.5 bg-[#0E0E11] border border-zinc-800 rounded-xl p-1">
-                {(["9:16", "16:9"] as const).map((ratio) => (
-                  <button
-                    key={ratio}
-                    type="button"
-                    onClick={() => setVideoAspectRatio(ratio)}
-                    className={`px-3 py-1 rounded-lg text-xs font-mono-tabular cursor-pointer ${
-                      videoAspectRatio === ratio
-                        ? "bg-[#06B6D4] text-[#0E0E11] font-bold"
-                        : "text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {ratio === "9:16" ? "9:16 (แนวตั้ง TikTok)" : "16:9 (แนวนอน)"}
-                  </button>
-                ))}
-              </div>
-
-              {/* Optional Image Upload for Image-to-Video */}
-              <label className="px-3 py-1.5 rounded-xl bg-[#0E0E11] hover:bg-zinc-900 border border-zinc-700 text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#06B6D4]" />
-                <span>
-                  {animateImageBase64
-                    ? "เปลี่ยนภาพต้นฉบับ"
-                    : "อัปโหลดภาพเพื่อ Animate"}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileUpload(e, "video")}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            {animateImageBase64 && (
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={animateImageBase64}
-                    alt="Starting frame"
-                    className="w-10 h-10 rounded-lg object-cover"
-                  />
-                  <span className="text-[#06B6D4]">
-                    โหมด Animate Image into Video พร้อมทำงาน
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAnimateImageBase64(null)}
-                  className="text-zinc-400 hover:text-rose-400 text-xs cursor-pointer"
-                >
-                  ล้างรูปภาพ
-                </button>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isGeneratingVideo}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-xs font-bold text-[#0E0E11] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isGeneratingVideo ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>กำลังสร้างวิดีโอด้วย gemini-omni-1.1-flash...</span>
-                </>
-              ) : (
-                <>
-                  <Video className="w-4 h-4" />
-                  <span>
-                    {animateImageBase64
-                      ? `แอนิเมตภาพนิ่งเป็นวิดีโอ (${videoAspectRatio})`
-                      : `สร้างวิดีโอจากข้อความ (${videoAspectRatio})`}
-                  </span>
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Video Output Player */}
-          <div className="pt-2 flex justify-center">
-            <div
-              className={`rounded-xl overflow-hidden bg-[#0E0E11] border border-zinc-800 ${
-                videoAspectRatio === "9:16"
-                  ? "w-[180px] aspect-[9/16]"
-                  : "w-full aspect-video"
-              }`}
-            >
-              <video
-                key={generatedVideoUrl}
-                src={generatedVideoUrl}
-                controls
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
-            </div>
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Video Motion Prompt</label>
+            <textarea
+              rows={3}
+              maxLength={4000}
+              value={videoPrompt}
+              onChange={(event) => setVideoPrompt(event.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
+            />
           </div>
+          <div className="flex items-center gap-2">
+            {(["9:16", "16:9"] as const).map((ratio) => (
+              <button
+                key={ratio}
+                type="button"
+                onClick={() => setVideoAspectRatio(ratio)}
+                className={`px-3 py-1 rounded-lg text-xs font-mono-tabular border ${
+                  videoAspectRatio === ratio
+                    ? "bg-[#06B6D4] text-[#0E0E11] border-cyan-300"
+                    : "text-zinc-400 border-zinc-700"
+                }`}
+              >
+                {ratio}
+              </button>
+            ))}
+          </div>
+          {animateImageBase64 && (
+            <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-amber-950/30 border border-amber-700/40 text-xs">
+              <div className="flex items-center gap-2">
+                <img src={animateImageBase64} alt="Reference only" className="w-10 h-10 rounded-lg object-cover" />
+                <span className="text-amber-200">เก็บเป็น reference เท่านั้น — ยังอัปโหลดเข้า NOVA ไม่ได้</span>
+              </div>
+              <button type="button" onClick={() => setAnimateImageBase64(null)} className="text-zinc-300 hover:text-white">
+                ล้างภาพ
+              </button>
+            </div>
+          )}
+          <NovaVideoApiPanel
+            prompt={videoPrompt}
+            aspectRatio={videoAspectRatio}
+            hasImageSource={Boolean(animateImageBase64)}
+            onNotify={onNotify}
+          />
         </section>
 
         {/* Right: AI Commercial Music Studio (lyria-3-clip-preview & lyria-3-pro-preview) (6 cols) */}
