@@ -466,6 +466,45 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal("secret_value" in sanitizedSecret, false);
   assert.equal("access_token" in sanitizedSecret, false);
 
+  const sanitizedNestedJob = sanitizeEntityRowForPersistence(
+    "ai_jobs",
+    {
+      id: "job_nested_secret",
+      token: "SHOULD_NOT_PERSIST",
+      SUPABASE_SERVICE_ROLE_KEY: "SHOULD_NOT_PERSIST",
+      input_payload: {
+        product_id: "safe-product-id",
+        connection_config: {
+          marketplace: "shopee",
+          apiKey: "SHOULD_NOT_PERSIST",
+          refreshToken: "SHOULD_NOT_PERSIST",
+          password: "SHOULD_NOT_PERSIST",
+        },
+        steps: [
+          {
+            authorization: "Bearer SHOULD_NOT_PERSIST",
+            private_key: "SHOULD_NOT_PERSIST",
+            description: "Keep this non-secret description",
+          },
+        ],
+      },
+    },
+    "owner_tenant_a"
+  );
+  assert.equal("token" in sanitizedNestedJob, false);
+  assert.equal("SUPABASE_SERVICE_ROLE_KEY" in sanitizedNestedJob, false);
+  assert.deepEqual(sanitizedNestedJob.input_payload, {
+    product_id: "safe-product-id",
+    connection_config: {
+      marketplace: "shopee",
+    },
+    steps: [
+      {
+        description: "Keep this non-secret description",
+      },
+    ],
+  });
+
   const sanitizedProject = sanitizeEntityRowForPersistence(
     "video_projects",
     {
