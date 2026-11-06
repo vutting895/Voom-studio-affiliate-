@@ -11,7 +11,6 @@ import {
   sanitizeEntityRowForPersistence,
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
-import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import { socialConnectionDisabled } from "../functions/socialPublishingGuard.ts";
 
@@ -256,24 +255,8 @@ export function registerV2DomainRoutes(
   const idempotentProjectKeys = new Map<string, string>();
   const idempotentScheduleKeys = new Map<string, string>();
 
-  const defaultNow = new Date().toISOString();
-  const automationRules: AutomationRuleRecord[] = [
-    {
-      id: "rule_default_queue_only",
-      owner_id: "usr_01",
-      rule_name: "Queue-Only Content Ideation & Safety Rule",
-      enabled: false,
-      interval_seconds: 180,
-      daily_run_times: ["09:00", "18:30"],
-      batch_size_per_run: 3,
-      sources_enabled: ["daily_trend", "project_remix", "google_search"],
-      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_publish_immediately: false,
-      idempotency_window_seconds: 300,
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
+  // No global/default owner is synthesized. Rules are empty until a verified owner creates one.
+  const automationRules: AutomationRuleRecord[] = [];
 
   // In-memory audit retention is development-only; production requires Supabase.
   const auditLogs: AuditLogRecord[] = [];
@@ -430,42 +413,41 @@ export function registerV2DomainRoutes(
   // 2. GET & POST /api/auth/session — ตรวจสอบ Session & Owner Gate
   // --------------------------------------------------------------------------
   routeRegistrar.get("/api/auth/session", (req, res) => {
-    const ownerGate = getOwnerGateConfig();
-    const verification = verifyOwnerRequest(req);
-    const ownerId = resolveRequestOwnerId(req);
+    let ownerId: string;
+    try {
+      ownerId = resolveRequestOwnerId(req);
+    } catch {
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        code: "AUTH_REQUIRED",
+      });
+    }
 
-    res.json({
+    return res.json({
       ok: true,
-      authenticated: verification.authorized,
+      authenticated: true,
       session: {
         owner_id: ownerId,
-        owner_email: verification.ownerEmail,
-        role: "admin",
-        owner_gate_enforced: ownerGate.enforced,
+        role: "workspace_owner",
+        identity_source: "supabase_auth",
+        owner_gate_enforced: true,
         rls_claim_sub: ownerId,
-        multi_tenant_isolation: "owner_id_rls",
+        multi_tenant_isolation: "not_verified",
         server_token_isolation: true,
       },
     });
   });
 
   routeRegistrar.post("/api/auth/session", async (req, res) => {
-    const verification = verifyOwnerRequest(req);
-    const ownerId = resolveRequestOwnerId(req);
-    if (!verification.authorized) {
-      if (!(await appendAuditLog({
-        owner_id: ownerId,
-        actor_id: ownerId,
-        action: "auth.session.verify",
-        resource_type: "session",
-        status: "blocked",
-        metadata: { reason: verification.reason },
-      }))) return auditPersistenceUnavailable(res);
+    let ownerId: string;
+    try {
+      ownerId = resolveRequestOwnerId(req);
+    } catch {
       return res.status(401).json({
         ok: false,
         authenticated: false,
-        code: "OWNER_GATE_UNAUTHORIZED",
-        error: verification.reason,
+        code: "AUTH_REQUIRED",
       });
     }
 
@@ -475,7 +457,7 @@ export function registerV2DomainRoutes(
       action: "auth.session.verify",
       resource_type: "session",
       status: "allowed",
-      metadata: { owner_email: verification.ownerEmail },
+      metadata: { identity_source: "supabase_auth" },
     }))) return auditPersistenceUnavailable(res);
 
     return res.json({
@@ -483,8 +465,9 @@ export function registerV2DomainRoutes(
       authenticated: true,
       session: {
         owner_id: ownerId,
-        owner_email: verification.ownerEmail,
-        role: "admin",
+        role: "workspace_owner",
+        identity_source: "supabase_auth",
+        multi_tenant_isolation: "not_verified",
       },
     });
   });
@@ -999,12 +982,14 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   routeRegistrar.get("/api/scheduler", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const posts = ctx.getScheduledPosts().map((p: any) => ({
-      ...p,
-      owner_id: p.owner_id || p.created_by_id || ownerId,
-      attempts: p.attempts ?? 0,
-      max_attempts: p.max_attempts ?? 3,
-    }));
+    const posts = ctx.getScheduledPosts()
+      .filter((post: any) => post.owner_id === ownerId || post.created_by_id === ownerId)
+      .map((post: any) => ({
+        ...post,
+        owner_id: ownerId,
+        attempts: post.attempts ?? 0,
+        max_attempts: post.max_attempts ?? 3,
+      }));
     res.json({
       ok: true,
       owner_id: ownerId,
