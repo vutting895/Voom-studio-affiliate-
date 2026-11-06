@@ -113,7 +113,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     "idle" | "analyzing" | "rendering" | "publishing" | "done"
   >("idle");
   const [renderingId, setRenderingId] = useState<string | null>(null);
-  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const publishingId: string | null = null;
 
   // ProjectDetail Inspector State
   const [activeCaptionTab, setActiveCaptionTab] = useState<PlatformType>("tiktok");
@@ -297,71 +297,16 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     }
   };
 
-  // Render or Re-Render 9:16 Video for an existing project
-  const [generatingImageId, setGeneratingImageId] = useState<string | null>(null);
-
-  const handleGenerateFreeImage = async (project: VideoProject) => {
-    setGeneratingImageId(project.id);
-    try {
-      const res = await authenticatedFetch("/api/ai/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: `${project.product_name || "สินค้าขายดี"} (${project.brand || "Official"}), ${project.video_prompt || "studio commercial product photo"}`,
-          aspect_ratio: "1:1",
-          style_preset: "Photorealistic Commercial Studio",
-          engine: "free",
-        }),
-      });
-      const data = await res.json();
-      if (data.image_url) {
-        await apiClient.entities.VideoProject.update(project.id, {
-          thumbnail_url: data.image_url,
-          product_image_url: data.image_url,
-        });
-        await onRefresh();
-        onNotify(`สร้างรูปสินค้า AI ฟรีสำเร็จด้วย ${data.model}!`);
-      }
-    } catch (err: any) {
-      onNotify(`สร้างรูปไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setGeneratingImageId(null);
-    }
+  const handleGenerateFreeImage = async (_project: VideoProject) => {
+    onNotify("การสร้างภาพยังไม่เปิดใช้งานจนกว่าจะยืนยัน Provider และต้นทุนเป็นศูนย์หรือได้รับอนุมัติแล้ว");
   };
 
   const handleRenderVideo = async (_project: VideoProject) => {
     onNotify("ยังไม่สามารถเรนเดอร์วิดีโอจริงได้: ต้องเชื่อม Provider/Worker และยืนยัน media artifact ก่อน");
   };
 
-  // Publish or Schedule from PublishPanel
-  const handlePublishPanelSubmit = async (project: VideoProject) => {
-    if (publishChannels.length === 0) {
-      onNotify("กรุณาเลือกอย่างน้อย 1 ช่องทางสำหรับโพสต์");
-      return;
-    }
-    setPublishingId(project.id);
-    try {
-      await apiClient.functions.publishPost({
-        project_id: project.id,
-        platforms: publishChannels,
-        scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
-        publish_immediately: publishMode === "now",
-      });
-      await onRefresh();
-      onNotify(
-        publishMode === "now"
-          ? `โพสต์คลิปไปยัง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-          : `ตั้งเวลาโพสต์ (${scheduleTime} น.) ลง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishPanelSubmit = async (_project: VideoProject) => {
+    onNotify("การเผยแพร่ถูกปิดใช้งานจนกว่าจะผ่าน OAuth, token storage และ Provider end-to-end");
   };
 
   const handleCopyCaption = async (plat: PlatformType, project: VideoProject) => {
@@ -400,23 +345,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   };
 
   const handleBulkDemoImport = async () => {
-    setGenerationStep("analyzing");
-    try {
-      const res = await apiClient.functions.ideateContentBatch({
-        batch_size: 3,
-        sources: ["daily_trend", "project_remix", "google_search"],
-        target_channels: selectedChannels.length > 0 ? selectedChannels : ["tiktok", "youtube", "instagram", "facebook"],
-        auto_publish_immediately: false,
-      });
-      await onRefresh();
-      onNotify(
-        `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${res.generated_ideas.length} คลิป พร้อมเรนเดอร์และตั้งคิวโพสต์ ${res.created_posts.length} รายการครบ 4 ช่องทาง!`
-      );
-    } catch (err: any) {
-      onNotify(`ระบบคิดคอนเทนต์อัตโนมัติผิดพลาด: ${err.message}`);
-    } finally {
-      setGenerationStep("idle");
-    }
+    onNotify("การนำเข้าไอเดียอัตโนมัติถูกปิดไว้จนกว่าจะมี verified marketplace/trend source");
   };
 
   const renderStatusText = (status: ProjectStatus) => {
@@ -1193,7 +1122,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           {!activeProject ? (
             <div className="py-20 text-center">
               <p className="text-sm text-zinc-400">
-                เลือกโปรเจกต์จากคลังด้านซ้ายเพื่อดูตัวอย่างคลิป แคปชัน และแผงโพสต์อัตโนมัติ
+                เลือกโปรเจกต์จากคลังด้านซ้ายเพื่อดูร่างสคริปต์และแคปชัน — ยังไม่มีวิดีโอที่เรนเดอร์จริง
               </p>
             </div>
           ) : (
@@ -1204,10 +1133,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular mb-1">
                     <span>ID: {activeProject.id}</span>
                     <span aria-hidden="true">·</span>
-                    <span>แบรนด์: {activeProject.brand || "Official Store"}</span>
+                    <span>แบรนด์: {activeProject.brand || "ไม่ระบุ"}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#06B6D4] font-semibold">
-                      ราคา: {activeProject.price || "฿1,990"}
+                      ราคา: {activeProject.price || "ไม่ระบุ"}
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-white leading-snug">
@@ -1228,7 +1157,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleGenerateFreeImage(activeProject)}
-                    disabled={generatingImageId === activeProject.id}
+                    disabled
                     className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {generatingImageId === activeProject.id ? (
@@ -1239,7 +1168,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     ) : (
                       <>
                         <ImageIcon className="w-3.5 h-3.5" />
-                        <span>สร้างรูปสินค้า AI ฟรี</span>
+                        <span>สร้างภาพ — ยังไม่พร้อมใช้งาน</span>
                       </>
                     )}
                   </button>
