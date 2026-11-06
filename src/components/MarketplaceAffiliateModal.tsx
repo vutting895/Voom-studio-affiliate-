@@ -2,8 +2,6 @@ import React from "react";
 import { ShoppingBag, X } from "lucide-react";
 import { MarketplaceType } from "../types";
 
-import { MarketplaceType } from "../types";
-
 export interface MarketplaceAccount {
   marketplace: MarketplaceType;
   label: string;
