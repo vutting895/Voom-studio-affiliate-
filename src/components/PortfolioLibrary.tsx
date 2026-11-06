@@ -232,51 +232,12 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
     }
   };
 
-  const handleRenderVideo = async (project: VideoProject) => {
-    setRenderingId(project.id);
-    try {
-      const result = await apiClient.functions.renderProjectVideo({
-        project_id: project.id,
-      });
-      await onRefresh();
-      onNotify(
-        `สร้างวิดีโอแนวตั้ง 9:16 สำเร็จ (${result.pipeline_stages.video_engine})`
-      );
-    } catch (err: any) {
-      onNotify(`เรนเดอร์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setRenderingId(null);
-    }
+  const handleRenderVideo = async (_project: VideoProject) => {
+    onNotify("ยังไม่สามารถเรนเดอร์ได้: ไม่มี Renderer ที่คืนไฟล์วิดีโอจริงและตรวจสอบได้");
   };
 
-  const handlePublishPanelSubmit = async (project: VideoProject) => {
-    if (publishChannels.length === 0) {
-      onNotify("กรุณาเลือกอย่างน้อย 1 ช่องทางสำหรับโพสต์");
-      return;
-    }
-    setPublishingId(project.id);
-    try {
-      await apiClient.functions.publishPost({
-        project_id: project.id,
-        platforms: publishChannels,
-        scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
-        publish_immediately: publishMode === "now",
-      });
-      await onRefresh();
-      onNotify(
-        publishMode === "now"
-          ? `โพสต์คลิปไปยัง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-          : `ตั้งเวลาโพสต์ (${scheduleTime} น.) ลง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishPanelSubmit = async (_project: VideoProject) => {
+    onNotify("ปิดการเผยแพร่และการจัดคิวไว้จนกว่าจะผ่าน OAuth และ Provider end-to-end");
   };
 
   const handleCopyCaption = async (plat: PlatformType, project: VideoProject) => {
