@@ -255,7 +255,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       return;
     }
     const verifiedFacts = verifiedFactsText
-      .split("\\n")
+      .split(/\\r?\\n/)
       .map((fact) => fact.trim())
       .filter(Boolean)
       .slice(0, 12);
@@ -1002,7 +1002,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             <div className="py-12 text-center border border-dashed border-zinc-800 rounded-xl p-6">
               <p className="text-sm text-zinc-400 mb-2">ยังไม่มีรายการ VideoProject</p>
               <p className="text-xs text-zinc-500">
-                วางลิงก์สินค้าด้านบนแล้วกด &ldquo;สร้างคลิป & โพสต์อัตโนมัติ&rdquo;
+                กรอกชื่อสินค้าและข้อเท็จจริงที่ตรวจสอบแล้วเพื่อสร้างร่างสคริปต์
               </p>
             </div>
           ) : (
@@ -1358,7 +1358,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           รอการเรนเดอร์คลิป 9:16
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          กดปุ่ม &ldquo;สร้างวิดีโอ 9:16&rdquo; ด้านบนเพื่อสร้างคลิปแนวตั้ง
+                          ระบบยังไม่มี Renderer ที่สร้างไฟล์วิดีโอจริง จึงแสดงเฉพาะร่างสคริปต์
                         </p>
                       </div>
                     )}
