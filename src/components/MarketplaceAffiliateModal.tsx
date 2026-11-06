@@ -136,37 +136,13 @@ export const MarketplaceAffiliateModal: React.FC<
   useEffect(() => {
     const existing = accounts.find((a) => a.marketplace === activeMp);
     setAffiliateIdInput(
-      existing?.affiliate_id || MARKETPLACE_CONFIG[activeMp].defaultAffiliateId
+      ""
     );
     setSubIdInput(
-      existing?.sub_id_tag || MARKETPLACE_CONFIG[activeMp].defaultSubId
+      ""
     );
     setEmailInput("");
   }, [activeMp, accounts]);
-
-  // Listen for OAuth popup completion
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleMessage = async (event: MessageEvent) => {
-      if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
-        const mp = event.data.marketplace as MarketplaceType;
-        try {
-          const resp = await authenticatedFetch("/api/marketplace/accounts");
-          const data = await resp.json();
-          if (data.ok) {
-            onUpdated(data.accounts, data.products);
-            onNotify(
-              `ล็อกอิน ${MARKETPLACE_CONFIG[mp]?.shortLabel || mp.toUpperCase()} สำเร็จ! ดึงรายการสินค้าผ่าน Link Affiliate อัตโนมัติเรียบร้อย`
-            );
-          }
-        } catch {
-          // ignore
-        }
-      }
-    };
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, [isOpen, onUpdated, onNotify]);
 
   if (!isOpen) return null;
 
@@ -174,176 +150,27 @@ export const MarketplaceAffiliateModal: React.FC<
   const isConnected = false; // No live Provider E2E evidence is available.
   const cfg = MARKETPLACE_CONFIG[activeMp];
 
-  const handleDirectLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    onNotify("Marketplace login is disabled until the official API/OAuth flow is reviewed and verified.");
-    setAppKeyInput("");
-    return;
+  const handleDirectLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    onNotify("Marketplace Login is disabled until official API/OAuth review and live verification are complete.");
   };
-  /* disabled legacy implementation
-  const __handleDirectLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      const resp = await authenticatedFetch("/api/marketplace/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          marketplace: activeMp,
-          affiliate_id: affiliateIdInput.trim(),
-          sub_id_tag: subIdInput.trim(),
-          logged_in_email: emailInput.trim(),
-          app_key: appKeyInput.trim() || undefined,
-        }),
-      });
-      const data = await resp.json();
-      if (data.ok) {
-        setAppKeyInput("");
-        onUpdated(data.accounts, data.products);
-        onNotify(
-          `เชื่อมต่อ ${cfg.shortLabel} (ID: ${affiliateIdInput.trim()}) สำเร็จ! ดึงรายการสินค้า Affiliate พร้อมรหัส Sub-ID (${subIdInput.trim()}) อัตโนมัติแล้ว`
-        );
-      }
-    } catch (err: any) {
-      onNotify(`เข้าสู่ระบบไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setSubmitting(false);
-    }
-  */
 
-  const handleOpenOAuthPopup = async (_mp: MarketplaceType) => {
-    onNotify("Marketplace OAuth is not enabled.");
-    return;
+  const handleOpenOAuthPopup = async (_marketplace: MarketplaceType) => {
+    onNotify("Marketplace OAuth is not activated.");
   };
-  /* disabled legacy OAuth
-  const __handleOpenOAuthPopup = async (mp: MarketplaceType) => {
-    try {
-      const resp = await authenticatedFetch(`/api/marketplace/oauth/url?marketplace=${mp}`);
-      const data = await resp.json();
-      const popup = window.open(
-        data.url || `/auth/marketplace/callback?marketplace=${mp}`,
-        `marketplace_oauth_${mp}`,
-        "width=540,height=700"
-      );
-      if (!popup) {
-        // Fallback if popup blocked
-        const loginResp = await authenticatedFetch("/api/marketplace/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            marketplace: mp,
-            affiliate_id: affiliateIdInput.trim(),
-            sub_id_tag: subIdInput.trim(),
-            logged_in_email: emailInput.trim(),
-          }),
-        });
-        const loginData = await loginResp.json();
-        if (loginData.ok) {
-          onUpdated(loginData.accounts, loginData.products);
-          onNotify(`เชื่อมต่อบัญชี ${MARKETPLACE_CONFIG[mp].shortLabel} สำเร็จ!`);
-        }
-      } else {
-        onNotify(
-          "OAuth is not enabled"
-        );
-      }
-    } catch (err: any) {
-      onNotify(`ไม่สามารถเปิดหน้าต่าง OAuth ได้: ${err.message}`);
-    }
-  */
 
   const handleConnectBothAndPull = async () => {
-    onNotify("Marketplace connections are not enabled until provider verification is complete.");
-    return;
+    onNotify("Shopee/Lazada connections are not activated.");
   };
-  /* disabled legacy connect-both
-  const __handleConnectBothAndPull = async () => {
-    setSubmitting(true);
-    try {
-      const resp = await authenticatedFetch("/api/marketplace/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "connect_both",
-          logged_in_email: emailInput.trim() || "suwapat787@gmail.com",
-          sub_id_tag: subIdInput.trim() || "",
-        }),
-      });
-      const data = await resp.json();
-      if (data.ok) {
-        onUpdated(data.accounts, data.products);
-        onNotify(
-          `เชื่อมต่อครบทั้ง Shopee Affiliate & Lazada LazAffiliate และดึงสินค้าค่าคอมมิชชันสูง ${data.products.length} รายการสำเร็จ!`
-        );
-      }
-    } catch (err: any) {
-      onNotify(`เชื่อมต่อไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setSubmitting(false);
-    }
-  */
 
-  const handleLogoutMarketplace = async (_mp: MarketplaceType) => {
+  const handleLogoutMarketplace = async (_marketplace: MarketplaceType) => {
     onNotify("Marketplace account management is unavailable until provider verification.");
-    return;
   };
-  /* disabled legacy logout
-  const __handleLogoutMarketplace = async (mp: MarketplaceType) => {
-    setSubmitting(true);
-    try {
-      const resp = await authenticatedFetch("/api/marketplace/logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ marketplace: mp }),
-      });
-      const data = await resp.json();
-      if (data.ok) {
-        onUpdated(data.accounts, products);
-        onNotify(`ออกจากระบบ ${MARKETPLACE_CONFIG[mp].shortLabel} เรียบร้อยแล้ว`);
-      }
-    } catch (err: any) {
-      onNotify(`ออกจากระบบไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setSubmitting(false);
-    }
-  */
 
-  const handlePullFromAffiliateLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    onNotify("Marketplace product import is not enabled until the official provider API is verified.");
-    return;
+  const handlePullFromAffiliateLink = async (event: React.FormEvent) => {
+    event.preventDefault();
+    onNotify("Product import is unavailable until the official Marketplace API is verified.");
   };
-  /* disabled legacy product pull
-  const __handlePullFromAffiliateLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPulling(true);
-    try {
-      const resp = await authenticatedFetch("/api/marketplace/pull-products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          marketplace: "all",
-          affiliate_link: customLinkInput.trim() || undefined,
-          keyword: customNameInput.trim() || undefined,
-        }),
-      });
-      const data = await resp.json();
-      if (data.ok) {
-        onUpdated(data.accounts, data.products);
-        setCustomLinkInput("");
-        setCustomNameInput("");
-        onNotify(
-          customLinkInput.trim()
-            ? "ดึงข้อมูลสินค้าและแปลง Link Affiliate พร้อมฝังรหัส Sub-ID อัตโนมัติสำเร็จ!"
-            : `ซิงค์รายการสินค้าขายดีจาก Shopee & Lazada สำเร็จ (${data.products.length} รายการ)`
-        );
-      }
-    } catch (err: any) {
-      onNotify(`ดึงรายการสินค้าไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPulling(false);
-    }
-  */
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -396,7 +223,7 @@ export const MarketplaceAffiliateModal: React.FC<
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           {(["shopee", "lazada"] as MarketplaceType[]).map((mp) => {
             const acc = accounts.find((a) => a.marketplace === mp);
-            const connected = acc?.status === "connected";
+            const connected = false;
             const selected = activeMp === mp;
             return (
               <button
