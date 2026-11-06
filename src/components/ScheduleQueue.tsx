@@ -559,7 +559,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 type="text"
                 value={customCaption}
                 onChange={(e) => setCustomCaption(e.target.value)}
-                placeholder="ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย..."
+                placeholder="ร่างแคปชันสำหรับตรวจทานเท่านั้น — ยังไม่เผยแพร่"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
               />
             </div>
