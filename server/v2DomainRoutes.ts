@@ -10,6 +10,7 @@ import {
   queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
   upsertAffiliateEntityRow,
+  verifyAffiliateEntityTables,
 } from "./affiliatePersistence.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import { socialConnectionDisabled } from "../functions/socialPublishingGuard.ts";
@@ -333,13 +334,38 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 1. GET /api/healthz & /api/health/readiness — ตรวจสุขภาพระบบ
   // --------------------------------------------------------------------------
-  const handleHealthz = async (_req: Request, res: Response) => {
+  const handleHealthz = async (req: Request, res: Response) => {
     const persistence = await checkAffiliatePersistence();
     const snapshotWriteBlocked = isAffiliateCoreSnapshotWriteBlocked();
+    const deepReadinessCheck = req.path === "/api/health/readiness";
+    let entityTablesVerified = false;
+    let entityTableVerificationError: string | undefined;
+
+    if (deepReadinessCheck) {
+      if (!persistence.configured || !persistence.reachable) {
+        entityTableVerificationError = "Core Supabase persistence is not reachable.";
+      } else {
+        try {
+          await verifyAffiliateEntityTables();
+          entityTablesVerified = true;
+        } catch (error) {
+          entityTableVerificationError =
+            error instanceof Error
+              ? error.message
+              : "Affiliate entity table verification failed.";
+        }
+      }
+    }
+
+    const readinessBlocked =
+      deepReadinessCheck &&
+      (!persistence.configured || !persistence.reachable || !entityTablesVerified);
     res.json({
       ok: true,
       status:
-        snapshotWriteBlocked || (process.env.NODE_ENV === "production" && !persistence.reachable)
+        snapshotWriteBlocked ||
+        readinessBlocked ||
+        (process.env.NODE_ENV === "production" && !persistence.reachable)
           ? "degraded"
           : "healthy",
       checked_at: new Date().toISOString(),
@@ -354,6 +380,19 @@ export function registerV2DomainRoutes(
         entity_tables: AFFILIATE_ENTITY_TABLES,
       },
       readiness_matrix: {
+        entity_table_verification: {
+          status: !deepReadinessCheck
+            ? "not_checked"
+            : entityTablesVerified
+              ? "verified"
+              : "unavailable",
+          verified: deepReadinessCheck && entityTablesVerified,
+          table_count: AFFILIATE_ENTITY_TABLES.length,
+          error: entityTableVerificationError,
+          note: deepReadinessCheck
+            ? "All Affiliate entity tables must respond before readiness can be healthy. This checks table availability only; it does not prove RLS policies or tenant isolation."
+            : "Run the authenticated /api/health/readiness endpoint for a non-customer-data table availability check.",
+        },
         api_authentication: {
           status: "verification_required",
           owner_id_env_present: Boolean(process.env.SUPABASE_OWNER_USER_ID),
