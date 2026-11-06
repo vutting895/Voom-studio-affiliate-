@@ -1048,6 +1048,13 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     });
   }
 
+  const allowedChannels = new Set(["tiktok", "youtube", "instagram", "facebook"]);
+  const safeChannels = Array.isArray(channels)
+    ? channels.filter((channel: unknown): channel is PlatformType =>
+        typeof channel === "string" && allowedChannels.has(channel),
+      )
+    : [];
+
   const safeNameInput = product_name_hint.trim().slice(0, 140);
   const safeBrandInput = typeof brand_hint === "string" ? brand_hint.trim().slice(0, 100) : "";
   const safePriceInput = typeof price_hint === "string" ? price_hint.trim().slice(0, 100) : "";
