@@ -203,33 +203,8 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
     );
   };
 
-  const handleGenerateFreeImage = async (project: VideoProject) => {
-    setGeneratingImageId(project.id);
-    try {
-      const res = await authenticatedFetch("/api/ai/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: `${project.product_name || "สินค้าขายดี"} (${project.brand || "Official"}), ${project.video_prompt || "studio commercial product photo"}`,
-          aspect_ratio: "1:1",
-          style_preset: "Photorealistic Commercial Studio",
-          engine: "free",
-        }),
-      });
-      const data = await res.json();
-      if (data.image_url) {
-        await apiClient.entities.VideoProject.update(project.id, {
-          thumbnail_url: data.image_url,
-          product_image_url: data.image_url,
-        });
-        await onRefresh();
-        onNotify(`สร้างรูปสินค้า AI ฟรีสำเร็จด้วย ${data.model}!`);
-      }
-    } catch (err: any) {
-      onNotify(`สร้างรูปไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setGeneratingImageId(null);
-    }
+  const handleGenerateFreeImage = async (_project: VideoProject) => {
+    onNotify("ปิดการสร้างภาพไว้จนกว่าจะยืนยันผู้ให้บริการจริงและต้นทุนเป็นศูนย์หรือได้รับอนุมัติแล้ว");
   };
 
   const handleRenderVideo = async (_project: VideoProject) => {
@@ -620,18 +595,18 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <button
                       type="button"
                       onClick={() => handleGenerateFreeImage(activeProject)}
-                      disabled={generatingImageId === activeProject.id}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      disabled
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-zinc-900 border border-zinc-800 text-zinc-500 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-not-allowed"
                     >
                       {generatingImageId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>กำลังสร้างรูป AI ฟรี...</span>
+                          <span>ระบบสร้างภาพยังไม่พร้อม</span>
                         </>
                       ) : (
                         <>
                           <ImageIcon className="w-3.5 h-3.5" />
-                          <span>สร้างรูปสินค้า AI ฟรี</span>
+                          <span>สร้างภาพสินค้า — ปิดใช้งาน</span>
                         </>
                       )}
                     </button>
