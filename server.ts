@@ -925,213 +925,231 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 
 // 1. POST /api/functions/analyzeProduct
 app.post("/api/functions/analyzeProduct", async (req, res) => {
+  let ownerId: string;
+  try {
+    ownerId = resolveAuthenticatedOwnerId(req as express.Request & { tenantId?: string });
+  } catch {
+    return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+  }
+
   const {
     project_id,
     product_link,
-    marketplace = product_link?.includes("lazada") ? "lazada" : "shopee",
+    marketplace = "shopee",
     product_name_hint = "",
-    tone = "ป้ายยาสนุกสนาน กระชับ ปิดการขายไว",
-    angle = "รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก",
-    target_audience = "นักช้อปออนไลน์สายปักตะกร้า",
+    brand_hint = "",
+    price_hint = "",
+    verified_product_facts = [],
+    tone = "อบอุ่น กระชับ ให้ข้อมูลตามจริง",
+    angle = "แนะนำสินค้าจากข้อเท็จจริงที่ผู้ใช้ให้",
+    target_audience = "ผู้ชมที่สนใจสินค้าประเภทนี้",
     channels = ["tiktok", "youtube", "instagram", "facebook"],
-    auto_post = false,
-  } = req.body;
+  } = req.body || {};
 
-  let analysisData: Partial<VideoProject> & { angle?: string } = {};
+  let productUrl: URL;
+  try {
+    productUrl = new URL(String(product_link || ""));
+  } catch {
+    return res.status(400).json({ ok: false, code: "PRODUCT_LINK_INVALID" });
+  }
+  if (productUrl.protocol !== "https:") {
+    return res.status(400).json({ ok: false, code: "PRODUCT_LINK_HTTPS_REQUIRED" });
+  }
+  if (marketplace !== "shopee" && marketplace !== "lazada") {
+    return res.status(400).json({ ok: false, code: "MARKETPLACE_UNSUPPORTED" });
+  }
+  if (typeof product_name_hint !== "string" || product_name_hint.trim().length < 2) {
+    return res.status(400).json({ ok: false, code: "PRODUCT_NAME_REQUIRED" });
+  }
+
+  const verifiedFacts = Array.isArray(verified_product_facts)
+    ? verified_product_facts
+        .filter((fact: unknown): fact is string => typeof fact === "string")
+        .map((fact: string) => fact.trim())
+        .filter((fact: string) => fact.length > 0 && fact.length <= 500)
+        .slice(0, 12)
+    : [];
+  if (verifiedFacts.length === 0) {
+    return res.status(400).json({
+      ok: false,
+      code: "VERIFIED_PRODUCT_FACTS_REQUIRED",
+      error: "กรุณาระบุข้อเท็จจริงของสินค้าจากผู้ขายหรือแหล่งข้อมูลที่ตรวจสอบได้อย่างน้อย 1 ข้อ",
+    });
+  }
+
   const ai = getGenAI();
+  if (!ai) {
+    return res.status(503).json({
+      ok: false,
+      code: "AI_PROVIDER_UNAVAILABLE",
+      error: "AI script generation is unavailable because no provider is configured.",
+      execution_implemented: false,
+    });
+  }
 
-  if (ai) {
-    try {
-      const prompt = `คุณคือ AI Sales Agent ผู้เชี่ยวชาญการทำคลิป Affiliate ปักตะกร้าบน TikTok Shop, YouTube Shorts, IG Reels และ Facebook Page
-วิเคราะห์ลิงก์สินค้าและข้อมูลต่อไปนี้เพื่อสร้างบทพากย์ไทย (Voiceover) สคริปต์แบ่งซีน และแคปชันแยกตามแพลตฟอร์ม:
-- ลิงก์สินค้า: ${product_link}
-- แพลตฟอร์มสินค้า: ${marketplace}
-- ชื่อสินค้า/คำใบ้เพิ่มเติม: ${product_name_hint || "สกัดจาก URL และบริบทสินค้า"}
-- มุมการนำเสนอ (Angle): ${angle}
-- โทนเสียง (Tone): ${tone}
-- กลุ่มเป้าหมาย: ${target_audience}
+  const allowedChannels = new Set(["tiktok", "youtube", "instagram", "facebook"]);
+  const safeChannels = Array.isArray(channels)
+    ? channels.filter((channel: unknown): channel is "tiktok" | "youtube" | "instagram" | "facebook" =>
+        typeof channel === "string" && allowedChannels.has(channel),
+      )
+    : [];
+  let generated: any;
+  try {
+    const prompt = `คุณคือผู้ช่วยเขียนร่างสคริปต์วิดีโอ Affiliate เท่านั้น
+ข้อจำกัดสำคัญ:
+- คุณไม่ได้เปิดอ่านหรือดึงข้อมูลจาก URL
+- ใช้เฉพาะชื่อสินค้าและข้อเท็จจริงที่ผู้ใช้ให้ไว้ด้านล่าง
+- ห้ามแต่งแบรนด์ ราคา ส่วนลด โปรโมชัน ค่าจัดส่ง จำนวนรีวิว ยอดขาย การรับประกัน ใบรับรอง หรือผลลัพธ์การใช้งาน
+- ห้ามใช้คำกล่าวอ้าง "ขายดี", "ยอดนิยม", "รีวิวเยอะ", "ของแท้", "ส่งฟรี", "ลดราคา" เว้นแต่ข้อความดังกล่าวอยู่ในข้อเท็จจริงที่ผู้ใช้ให้มา
+- เมื่อข้อมูลไม่พอ ให้ใช้ข้อความกลาง เช่น "ตรวจสอบรายละเอียดกับผู้ขายก่อนสั่งซื้อ"
+- ส่งกลับเฉพาะ JSON ตาม schema
 
-สร้างข้อมูล JSON สำหรับ VideoProject ให้ครบถ้วน เป็นภาษาไทยที่เป็นธรรมชาติ ทันสมัย ดึงดูดความสนใจใน 3 วินาทีแรก`;
+Product name: ${product_name_hint.trim()}
+Brand provided by user: ${typeof brand_hint === "string" ? brand_hint.trim() : ""}
+Price provided by user: ${typeof price_hint === "string" ? price_hint.trim() : ""}
+Verified facts supplied by user: ${JSON.stringify(verifiedFacts)}
+Angle: ${String(angle)}
+Tone: ${String(tone)}
+Audience: ${String(target_audience)}
+Marketplace reference only: ${marketplace}
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              product_name: { type: Type.STRING },
-              brand: { type: Type.STRING },
-              price: { type: Type.STRING },
-              key_benefits: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              target_audience: { type: Type.STRING },
-              tone: { type: Type.STRING },
-              hook: { type: Type.STRING },
-              voiceover_text: { type: Type.STRING },
-              video_prompt: { type: Type.STRING },
-              script_scenes: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    scene_number: { type: Type.INTEGER },
-                    duration_seconds: { type: Type.INTEGER },
-                    visual_description: { type: Type.STRING },
-                    voiceover_line: { type: Type.STRING },
-                    on_screen_text: { type: Type.STRING },
-                  },
+Create a reviewable script draft. Do not claim a video file was rendered and do not create/publish posts.`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            hook: { type: Type.STRING },
+            voiceover_text: { type: Type.STRING },
+            video_prompt: { type: Type.STRING },
+            script_scenes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  scene_number: { type: Type.INTEGER },
+                  duration_seconds: { type: Type.INTEGER },
+                  visual_description: { type: Type.STRING },
+                  voiceover_line: { type: Type.STRING },
+                  on_screen_text: { type: Type.STRING },
                 },
               },
-              caption_tiktok: { type: Type.STRING },
-              caption_youtube: { type: Type.STRING },
-              caption_instagram: { type: Type.STRING },
-              caption_facebook: { type: Type.STRING },
-              hashtags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
             },
+            caption_tiktok: { type: Type.STRING },
+            caption_youtube: { type: Type.STRING },
+            caption_instagram: { type: Type.STRING },
+            caption_facebook: { type: Type.STRING },
+            hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
           },
         },
-      });
-
-      const parsed = JSON.parse((response.text ?? "{}").trim());
-      analysisData = parsed;
-    } catch (err: any) {
-      console.error("Gemini analyzeProduct error:", err?.message || err);
-    }
+      },
+    });
+    generated = JSON.parse((response.text ?? "{}").trim());
+  } catch (error) {
+    console.error("Gemini script draft failed:", error instanceof Error ? error.message : "unknown error");
+    return res.status(502).json({
+      ok: false,
+      code: "AI_SCRIPT_GENERATION_FAILED",
+      error: "AI provider could not create a valid script draft.",
+      execution_implemented: false,
+    });
   }
 
-  if (!analysisData.product_name) {
-    const cleanSlug =
-      product_name_hint ||
-      product_link
-        ?.split("/")
-        .pop()
-        ?.replace(/\?.*$/, "")
-        ?.replace(/[-_]/g, " ") ||
-      "สินค้าขายดีประจำสัปดาห์";
-    analysisData = {
-      product_name:
-        cleanSlug.length > 5
-          ? cleanSlug
-          : "เครื่องชงกาแฟแคปซูลแรงดันสูง 19 บาร์ ขนาดมินิมอล",
-      brand: marketplace === "lazada" ? "Lazada Mall Official" : "Shopee Preferred+",
-      price: "฿1,290",
-      key_benefits: [
-        "ใช้งานง่ายในปุ่มเดียว ได้ผลลัพธ์ระดับมืออาชีพภายใน 30 วินาที",
-        "วัสดุเกรดพรีเมียม แข็งแรงทนทาน ดีไซน์มินิมอลวางมุมไหนก็สวย",
-        "คุ้มค่าราคาโปรโมชั่น พร้อมประกันศูนย์ไทย 1 ปีเต็ม",
-      ],
-      target_audience,
-      tone,
-      hook: "หยุดเลื่อนก่อน! นี่คือไอเท็มที่คนรีวิวเยอะที่สุดในสัปดาห์นี้ เพราะมันช่วยประหยัดเวลาไปได้เยอะมาก!",
-      voiceover_text:
-        "ใครกำลังมองหาตัวช่วยดีๆ ที่คุ้มราคาต้องดูคลิปนี้เลย ใช้งานง่ายมาก ได้งานคุณภาพพรีเมียมแบบไม่ต้องจ่ายแพง ตอนนี้มีโปรลดพิเศษเฉพาะในคลิปนี้ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยก่อนโค้ดส่วนลดหมด!",
-      video_prompt:
-        "High-converting vertical 9:16 TikTok affiliate product showcase in a bright modern room, Thai creator demonstrating product features with crisp lighting.",
-      script_scenes: [
-        {
-          scene_number: 1,
-          duration_seconds: 2,
-          visual_description: "เปิดคลิปด้วยการโชว์สินค้าหน้ากล้องชัดๆ ดึงสายตาภายใน 2 วินาทีแรก",
-          voiceover_line: "หยุดเลื่อนก่อน! นี่คือไอเท็มที่คนถามหาพิกัดเยอะที่สุดในตอนนี้",
-          on_screen_text: "ไอเท็มฮิต ยอดขายทะลุเป้า!",
-        },
-        {
-          scene_number: 2,
-          duration_seconds: 2,
-          visual_description: "สาธิตการใช้งานจริงให้เห็นจุดเด่นและผลลัพธ์ที่ชัดเจน",
-          voiceover_line: "ใช้งานง่ายมาก วัสดุพรีเมียมสุดๆ ช่วยประหยัดเวลาในชีวิตประจำวันไปได้เยอะเลย",
-          on_screen_text: "ใช้งานง่าย คุณภาพเกินราคา",
-        },
-        {
-          scene_number: 3,
-          duration_seconds: 2,
-          visual_description: "ชี้ไปที่ปุ่มตะกร้าเหลืองด้านล่างซ้ายเพื่อกระตุ้นการตัดสินใจซื้อ",
-          voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ มีโปรส่งฟรีเฉพาะวันนี้ รีบกดเลย!",
-          on_screen_text: "กดตะกร้าเหลืองซ้ายมือ ส่งฟรี!",
-        },
-      ],
-      caption_tiktok: `${cleanSlug} ใช้ดีมากจนต้องมารีวิว พิกัดในตะกร้าเหลืองเลย! #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`,
-      caption_youtube: `รีวิว ${cleanSlug} คุ้มไหมในงบหลักพัน? #Shorts #ป้ายยา`,
-      caption_instagram: `ป้ายยาไอเท็มเด็ดประจำบ้าน ${cleanSlug} ดีไซน์สวยใช้งานคุ้ม`,
-      caption_facebook: `บอกต่อของดี ${cleanSlug} โปรโมชั่นพิเศษวันนี้เท่านั้น`,
-      hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#รีวิวของดีบอกต่อ"],
-    };
+  if (
+    typeof generated?.voiceover_text !== "string" ||
+    !Array.isArray(generated?.script_scenes) ||
+    generated.script_scenes.length === 0
+  ) {
+    return res.status(502).json({
+      ok: false,
+      code: "AI_SCRIPT_RESPONSE_INCOMPLETE",
+      error: "AI provider returned an incomplete script draft.",
+      execution_implemented: false,
+    });
   }
 
-  // Enrich script_scenes with { time, visual, voiceover } aliases for Studio Detail view
+  const safeName = product_name_hint.trim();
+  const safeBrand = typeof brand_hint === "string" ? brand_hint.trim().slice(0, 100) : "";
+  const safePrice = typeof price_hint === "string" ? price_hint.trim().slice(0, 100) : "";
+  const safeAngle = typeof angle === "string" ? angle.slice(0, 160) : "";
+  const safeTone = typeof tone === "string" ? tone.slice(0, 160) : "";
+  const safeAudience = typeof target_audience === "string" ? target_audience.slice(0, 160) : "";
   let elapsed = 0;
-  const enrichedScenes = (analysisData.script_scenes || []).map((s: any, idx: number) => {
-    const dur = Number(s.duration_seconds) || 2;
-    const startSec = elapsed;
-    const endSec = elapsed + dur;
-    elapsed = endSec;
+  const enrichedScenes = generated.script_scenes.slice(0, 12).map((scene: any, index: number) => {
+    const duration = Math.min(Math.max(Number(scene.duration_seconds) || 2, 1), 30);
+    const startSeconds = elapsed;
+    elapsed += duration;
     return {
-      scene_number: s.scene_number || idx + 1,
-      duration_seconds: dur,
-      time: `0:${String(startSec).padStart(2, "0")} - 0:${String(endSec).padStart(2, "0")}`,
-      visual: s.visual_description || s.visual || "",
-      voiceover: s.voiceover_line || s.voiceover || "",
-      visual_description: s.visual_description || s.visual || "",
-      voiceover_line: s.voiceover_line || s.voiceover || "",
-      on_screen_text: s.on_screen_text || "",
+      scene_number: index + 1,
+      duration_seconds: duration,
+      time: `0:${String(startSeconds).padStart(2, "0")} - 0:${String(elapsed).padStart(2, "0")}`,
+      visual: String(scene.visual_description || ""),
+      voiceover: String(scene.voiceover_line || ""),
+      visual_description: String(scene.visual_description || ""),
+      voiceover_line: String(scene.voiceover_line || ""),
+      on_screen_text: String(scene.on_screen_text || ""),
     };
   });
 
   const now = new Date().toISOString();
-  const existingIdx = project_id ? videoProjects.findIndex((p) => p.id === project_id) : -1;
+  const safeDraft: Partial<VideoProject> = {
+    product_link: productUrl.toString(),
+    marketplace,
+    product_name: safeName,
+    brand: safeBrand,
+    price: safePrice,
+    key_benefits: verifiedFacts,
+    target_audience: safeAudience,
+    tone: safeTone,
+    hook: String(generated.hook || ""),
+    voiceover_text: generated.voiceover_text,
+    video_prompt: String(generated.video_prompt || ""),
+    script_scenes: enrichedScenes,
+    caption_tiktok: String(generated.caption_tiktok || ""),
+    caption_youtube: String(generated.caption_youtube || ""),
+    caption_instagram: String(generated.caption_instagram || ""),
+    caption_facebook: String(generated.caption_facebook || ""),
+    hashtags: Array.isArray(generated.hashtags)
+      ? generated.hashtags.filter((tag: unknown): tag is string => typeof tag === "string").slice(0, 20)
+      : [],
+    channels: safeChannels,
+    auto_post: false,
+    status: "script_ready",
+    video_url: undefined,
+    created_by_id: ownerId,
+    updated_date: now,
+  };
 
-  if (existingIdx !== -1) {
-    videoProjects[existingIdx] = {
-      ...videoProjects[existingIdx],
-      ...analysisData,
-      script_scenes: enrichedScenes,
-      product_link: product_link || videoProjects[existingIdx].product_link,
-      marketplace,
-      channels,
-      auto_post,
-      status: "script_ready",
-      updated_date: now,
+  if (typeof project_id === "string" && project_id.trim()) {
+    const existingIndex = videoProjects.findIndex((project) => project.id === project_id);
+    if (
+      existingIndex < 0 ||
+      videoProjects[existingIndex].created_by_id !== ownerId
+    ) {
+      return res.status(404).json({ ok: false, code: "PROJECT_NOT_FOUND" });
+    }
+    videoProjects[existingIndex] = {
+      ...videoProjects[existingIndex],
+      ...safeDraft,
+      id: project_id,
+      angle: safeAngle,
     };
-    return res.json(videoProjects[existingIdx]);
-  } else {
-    const createdProject: VideoProject & { angle?: string; duration?: number } = {
-      id: `vp_${Math.random().toString(36).substring(2, 10)}`,
-      product_link,
-      marketplace,
-      product_name: analysisData.product_name,
-      brand: analysisData.brand,
-      price: analysisData.price,
-      key_benefits: analysisData.key_benefits,
-      target_audience: analysisData.target_audience || target_audience,
-      tone: analysisData.tone || tone,
-      angle,
-      hook: analysisData.hook,
-      voiceover_text: analysisData.voiceover_text,
-      video_prompt: analysisData.video_prompt,
-      script_scenes: enrichedScenes,
-      caption_tiktok: analysisData.caption_tiktok,
-      caption_youtube: analysisData.caption_youtube,
-      caption_instagram: analysisData.caption_instagram,
-      caption_facebook: analysisData.caption_facebook,
-      hashtags: analysisData.hashtags,
-      channels,
-      auto_post,
-      duration: elapsed || 6,
-      status: "script_ready",
-      created_date: now,
-      updated_date: now,
-      created_by_id: "usr_01",
-    };
-    videoProjects.unshift(createdProject);
-    return res.json(createdProject);
+    return res.json(videoProjects[existingIndex]);
   }
+
+  const createdProject: VideoProject & { angle?: string; duration?: number } = {
+    id: `vp_${crypto.randomUUID()}`,
+    ...safeDraft,
+    angle: safeAngle,
+    duration: elapsed,
+    created_date: now,
+  } as VideoProject & { angle?: string; duration?: number };
+  videoProjects.unshift(createdProject);
+  return res.status(201).json(createdProject);
 });
 
 // 2. POST /api/functions/renderProjectVideo
