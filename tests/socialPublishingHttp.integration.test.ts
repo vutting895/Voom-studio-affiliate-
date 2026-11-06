@@ -110,6 +110,47 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     const setupStatusUnauthenticated = await request("/api/system/setup-status", undefined, null);
     assert.equal(setupStatusUnauthenticated.status, 401);
 
+    const projectsBeforeAnalysisResponse = await request("/api/entities/VideoProject");
+    assert.equal(projectsBeforeAnalysisResponse.status, 200);
+    const projectsBeforeAnalysis = await projectsBeforeAnalysisResponse.json() as unknown[];
+
+    const analyzeWithoutProvider = await request("/api/functions/analyzeProduct", {
+      method: "POST",
+      body: JSON.stringify({
+        product_link: "https://shopee.co.th/product/test",
+        marketplace: "shopee",
+        product_name_hint: "Integration test product",
+        verified_product_facts: ["ข้อมูลตัวอย่างจากผู้ทดสอบ"],
+        auto_post: true,
+      }),
+    });
+    assert.equal(analyzeWithoutProvider.status, 503);
+    const analyzeUnavailablePayload = await analyzeWithoutProvider.json() as Record<string, any>;
+    assert.equal(analyzeUnavailablePayload.code, "AI_PROVIDER_UNAVAILABLE");
+    assert.equal(analyzeUnavailablePayload.execution_implemented, false);
+
+    const foreignAnalyze = await request(
+      "/api/functions/analyzeProduct",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          product_link: "https://shopee.co.th/product/test",
+          product_name_hint: "Foreign owner test",
+          verified_product_facts: ["test fact"],
+        }),
+      },
+      "foreign-test-token",
+    );
+    assert.equal(foreignAnalyze.status, 403);
+
+    const projectsAfterAnalysisResponse = await request("/api/entities/VideoProject");
+    const projectsAfterAnalysis = await projectsAfterAnalysisResponse.json() as unknown[];
+    assert.equal(
+      projectsAfterAnalysis.length,
+      projectsBeforeAnalysis.length,
+      "unavailable AI must not create a fallback/demo project",
+    );
+
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
       body: JSON.stringify([{
