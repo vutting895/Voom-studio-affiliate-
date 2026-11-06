@@ -163,6 +163,12 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
       }]),
     });
     assert.equal(createProject.status, 201);
+    const createdProjects = await createProject.json() as Array<Record<string, any>>;
+    assert.equal(createdProjects.length, 1);
+    assert.equal(createdProjects[0].created_by_id, ownerId, "entity owner must come from verified auth, never the client");
+    assert.equal(createdProjects[0].auto_post, false, "entity APIs cannot enable automatic publishing");
+    assert.equal(createdProjects[0].video_url, undefined, "entity APIs cannot attach unverified sample media");
+
     const beforePostsResponse = await request("/api/entities/ScheduledPost");
     assert.equal(beforePostsResponse.status, 200);
     const beforePosts = await beforePostsResponse.json() as unknown[];
