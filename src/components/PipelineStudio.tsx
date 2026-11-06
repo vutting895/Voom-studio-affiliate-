@@ -133,9 +133,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       await apiClient.functions.channelStatus({ action: "connect_all" });
       setSelectedChannels(["tiktok", "youtube", "instagram", "facebook"]);
       await onRefresh();
-      onNotify(
-        "เชื่อมต่อครบทั้ง 4 บัญชี (TikTok, YouTube Shorts, IG Reels, Facebook Page) พร้อมเปิดระบบโพสต์อัตโนมัติทันทีที่สร้างคลิปเสร็จ!"
-      );
+      onNotify("บัญชีโซเชียลยังไม่สามารถเชื่อมต่อได้จนกว่าจะเปิดใช้ OAuth Provider ที่ตรวจสอบแล้ว");
     } catch (err: any) {
       onNotify(`เชื่อมต่อไม่สำเร็จ: ${err.message}`);
     } finally {
@@ -508,6 +506,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   </div>
                   <button
                     type="button"
+                    disabled
                     onClick={() =>
                       onOpenLoginModal
                         ? onOpenLoginModal(plat)
@@ -538,7 +537,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                 </span>
               </div>
               <p className="text-xs text-zinc-300 mt-0.5">
-                ล็อกอินบัญชีนายหน้า Shopee & Lazada เพื่อดึงรายการสินค้าค่าคอมมิชชันสูงผ่าน Link Affiliate อัตโนมัติ (พร้อมฝังรหัส Sub-ID ปักตะกร้า)
+                การเชื่อม Marketplace API และการดึงข้อมูลสินค้าอย่างเป็นทางการยังไม่พร้อมใช้งาน ข้อมูลตัวอย่างจะไม่ถูกแสดงเป็นข้อมูลจริง
               </p>
             </div>
 
@@ -610,7 +609,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-400 font-mono mt-1 truncate">
-                      Sub-ID ฝังลิงก์:{" "}
+                      Sub-ID:{" "}
                       <span className="text-[#06B6D4] font-bold">
                         {acc?.sub_id_tag || "ยังไม่ตั้งค่า"}
                       </span>{" "}
@@ -621,7 +620,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleOpenMpModal(mp)}
-                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-[#06B6D4] text-[11px] font-bold text-zinc-200 shrink-0 cursor-pointer"
+                    disabled
+                className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-500 shrink-0 cursor-not-allowed opacity-50"
                   >
                     {isConn ? "ตั้งค่าบัญชี / Sub-ID" : "เข้าสู่ระบบ"}
                   </button>
@@ -726,7 +726,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           className="py-1.5 px-2 rounded-lg bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-[11px] font-extrabold flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                         >
                           <Wand2 className="w-3 h-3" />
-                          <span>สร้างคลิปทันที</span>
+                          <span>เตรียมข้อมูล (ยังไม่ดึงสินค้า)</span>
                         </button>
                       </div>
                     </div>
@@ -934,18 +934,17 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               },
               {
                 key: "rendering",
-                title: "2. เรนเดอร์คลิปแนวตั้ง 9:16",
-                desc: "สร้างวิดีโอสั้นพร้อมเสียงพากย์ไทยตามซีน",
-                done:
-                  generationStep === "publishing" || generationStep === "done",
-                active: generationStep === "rendering",
+                title: "2. เรนเดอร์วิดีโอ — ยังไม่พร้อม",
+                desc: "ต้องเชื่อม Renderer จริงและตรวจสอบไฟล์ผลลัพธ์ก่อน",
+                done: false,
+                active: false,
               },
               {
                 key: "publishing",
-                title: "3. ส่งเข้าคิว & โพสต์อัตโนมัติ",
-                desc: "เผยแพร่ไปยัง TikTok / Shorts / Reels / FB Page",
-                done: generationStep === "done",
-                active: generationStep === "publishing",
+                title: "3. เผยแพร่ — ปิดใช้งาน",
+                desc: "รอ OAuth, token vault และการทดสอบ Provider จริง",
+                done: false,
+                active: false,
               },
             ].map((st) => (
               <div
