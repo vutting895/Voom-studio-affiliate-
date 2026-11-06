@@ -59,6 +59,66 @@ app.use("/api", (req, res, next) => {
 app.use("/oauth/login", ownerApiGate);
 
 app.use(express.json({ limit: "10mb" }));
+
+// Normalize all entity mutations from the verified Supabase identity.
+// The current runtime is single-owner and has no verified media renderer,
+// so client-supplied owner IDs, publication flags, and media URLs are not trusted.
+app.use("/api/entities", (req, res, nextMiddleware) => {
+  const method = req.method.toUpperCase();
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    return nextMiddleware();
+  }
+
+  let authenticatedOwnerId: string;
+  try {
+    authenticatedOwnerId = resolveAuthenticatedOwnerId(
+      req as express.Request & { tenantId?: string },
+    );
+  } catch {
+    return res.status(401).json({ ok: false, code: "AUTH_REQUIRED" });
+  }
+
+  const isVideoProject = req.path.includes("/VideoProject");
+  const isScheduledPost = req.path.includes("/ScheduledPost");
+  const normalizeRecord = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const record = { ...(value as Record<string, unknown>), created_by_id: authenticatedOwnerId };
+    if (isVideoProject) {
+      record.auto_post = false;
+      delete record.video_url;
+      if (record.status === "ready") record.status = "script_ready";
+    }
+    if (isScheduledPost) {
+      delete record.video_url;
+      delete record.published_url;
+      if (record.status === "posted") record.status = "needs_connection";
+    }
+    return record;
+  };
+
+  if (method === "DELETE") {
+    if (req.body && typeof req.body === "object" && !Array.isArray(req.body)) {
+      req.body = { ...req.body, created_by_id: authenticatedOwnerId };
+    }
+    return nextMiddleware();
+  }
+
+  if (Array.isArray(req.body)) {
+    req.body = req.body.map(normalizeRecord);
+  } else if (req.body && typeof req.body === "object" && "data" in req.body) {
+    const body = req.body as { q?: Record<string, unknown>; data?: unknown };
+    req.body = {
+      ...body,
+      q: { ...(body.q || {}), created_by_id: authenticatedOwnerId },
+      data: normalizeRecord(body.data),
+    };
+  } else {
+    req.body = normalizeRecord(req.body);
+  }
+
+  return nextMiddleware();
+});
+
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
 // Gemini SDK Initialization (Server-Side Only)
@@ -665,18 +725,10 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
   }
   const archived = deletedVideoProjects.get(id);
   const now = new Date().toISOString();
-  const restored: VideoProject = archived
-    ? { ...archived, updated_date: now }
-    : {
-        id,
-        product_link: "https://shopee.co.th/restored-affiliate-product",
-        marketplace: "shopee",
-        product_name: `โปรเจกต์ที่กู้คืน (${id})`,
-        status: "script_ready",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) {
+    return res.status(404).json({ ok: false, code: "ARCHIVED_PROJECT_NOT_FOUND" });
+  }
+  const restored: VideoProject = { ...archived, updated_date: now };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
   res.json(restored);
@@ -856,19 +908,13 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
   }
   const archived = deletedScheduledPosts.get(id);
   const now = new Date().toISOString();
-  const restored: ScheduledPost = archived
-    ? { ...normalizeUnverifiedScheduledPost(archived), updated_date: now }
-    : {
-        id,
-        project_id: videoProjects[0]?.id || "vp_01",
-        product_name: `โพสต์ที่กู้คืน (${id})`,
-        platform: "tiktok",
-        scheduled_at: "20:30",
-        status: "queued",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) {
+    return res.status(404).json({ ok: false, code: "ARCHIVED_POST_NOT_FOUND" });
+  }
+  const restored: ScheduledPost = {
+    ...normalizeUnverifiedScheduledPost(archived),
+    updated_date: now,
+  };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
   res.json(restored);
@@ -885,7 +931,7 @@ app.get(["/api/entities/User", "/entities/User"], (req, res) => {
 app.post(["/api/entities/User", "/entities/User"], (req, res) => {
   const now = new Date().toISOString();
   const newUser: UserRecord = {
-    id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
+    id: resolveAuthenticatedOwnerId(req as express.Request & { tenantId?: string }),
     email: req.body.email || "operator@paktakra.com",
     full_name: req.body.full_name || "Operator",
     role: req.body.role || "user",
