@@ -235,8 +235,8 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-3"
               style={{ textWrap: "balance" }}
             >
-              Everything you need.{" "}
-              <span className="text-slate-400 block mt-1">Built for infinite scale.</span>
+              Affiliate workspace preview.{" "}
+              <span className="text-slate-400 block mt-1">Capabilities are enabled in stages.</span>
             </h2>
             <p className="text-sm md:text-base text-slate-400 leading-relaxed">
               แสดงความสามารถตามสถานะที่ตรวจสอบได้ โดยยังไม่เปิดการเชื่อมต่อ Provider ภายนอกหรือระบบเผยแพร่อัตโนมัติ
@@ -263,7 +263,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
 
               <div>
                 <h3 className="text-xl font-bold text-white mb-2">
-                  End-to-End Video Pipeline
+                  Affiliate Script Workspace
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed mb-4">
                   ผู้ใช้กรอกชื่อสินค้าและข้อเท็จจริงที่ตรวจสอบแล้ว → AI สร้างร่างสคริปต์ → ผู้ใช้ตรวจทานก่อนนำไปใช้ ยังไม่มีการดึงข้อมูล Marketplace การเรนเดอร์ หรือการโพสต์จริง
@@ -291,7 +291,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xl font-bold text-white">Veo 3.1 Voice</h3>
+                  <h3 className="text-xl font-bold text-white">Voiceover Script Draft</h3>
                   <Volume2 className="w-4 h-4 text-sky-400" />
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
@@ -373,7 +373,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 onClick={() => onEnterWorkspace("pipeline")}
                 className="px-5 py-3 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>เริ่มรัน Pipeline แรกของคุณ</span>
+                <span>เปิดพื้นที่เตรียมสคริปต์</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
