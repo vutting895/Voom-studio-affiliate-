@@ -872,7 +872,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <div>
                       <h4 className="text-sm font-bold text-white flex items-center gap-2">
                         <Send className="w-4 h-4 text-[#06B6D4]" />
-                        <span>แผงควบคุมการโพสต์อัตโนมัติ (Multi-Channel Publisher)</span>
+                        <span>การเผยแพร่ — ปิดใช้งานจนกว่าจะผ่าน Provider E2E</span>
                       </h4>
                       <p className="text-xs text-zinc-400 mt-0.5">
                         เลือกแพลตฟอร์มปลายทางเพื่อโพสต์คลิปทันที หรือตั้งเวลาเข้าคิวอัตโนมัติ
