@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import express, { type RequestHandler } from "express";
 import { test } from "node:test";
 import { registerActiveV2DomainRoutes } from "../server/activeV2Routes.ts";
-import { buildSecretConnectionsMetadata } from "../server/v2DomainRoutes.ts";
+import { buildSecretConnectionsMetadata, registerV2DomainRoutes } from "../server/v2DomainRoutes.ts";
 import { createWorkspaceOwnerGate } from "../server/workspaceOwnerGate.ts";
 
 const ownerId = "11111111-1111-4111-8111-111111111111";
@@ -109,3 +109,68 @@ test("active V2 routes enforce verified workspace owner access and exclude unrev
     else process.env.SUPABASE_OWNER_USER_ID = originalOwnerId;
   }
 });
+
+test("full V2 ideation route fails closed before invoking the legacy sample-data callback", async () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalOwnerId = process.env.SUPABASE_OWNER_USER_ID;
+  process.env.NODE_ENV = "test";
+  process.env.SUPABASE_OWNER_USER_ID = ownerId;
+
+  const verifiedTestAuth: RequestHandler = (req, res, next) => {
+    if (req.header("authorization") === "Bearer owner-test-token") {
+      (req as typeof req & { tenantId?: string }).tenantId = ownerId;
+      return next();
+    }
+    return res.status(401).json({ code: "AUTH_REQUIRED" });
+  };
+
+  let ideationExecutionCalls = 0;
+  const app = express();
+  app.use("/api", createWorkspaceOwnerGate(verifiedTestAuth));
+  app.use(express.json());
+  registerV2DomainRoutes(app, {
+    getVideoProjects: () => [],
+    getScheduledPosts: () => [],
+    getUsers: () => [],
+    getMarketplaceAccounts: () => ({}),
+    getPulledAffiliateProducts: () => [],
+    getAutoPilotState: () => ({ enabled: false }),
+    getIdeationScheduleState: () => ({ enabled: false }),
+    executeContentIdeationBatch: async () => {
+      ideationExecutionCalls += 1;
+      return { created_projects: [{ id: "must-not-be-created" }], created_posts: [] };
+    },
+  });
+
+  const server = createServer(app);
+  try {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("Full V2 route test server failed to bind");
+    }
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/automation/ideate`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer owner-test-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ batch_size: 1 }),
+    });
+    assert.equal(response.status, 503);
+    const payload = await response.json() as Record<string, any>;
+    assert.equal(payload.code, "IDEATION_VERIFIED_SOURCE_UNAVAILABLE");
+    assert.equal(payload.execution_implemented, false);
+    assert.equal(payload.auto_publishing_enabled, false);
+    assert.equal(ideationExecutionCalls, 0, "legacy sample trend/media callback must not execute");
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
+    if (originalOwnerId === undefined) delete process.env.SUPABASE_OWNER_USER_ID;
+    else process.env.SUPABASE_OWNER_USER_ID = originalOwnerId;
+  }
+});
+
