@@ -185,9 +185,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             >
               <Power className="w-3.5 h-3.5" />
               <span>
-                {false
-                  ? `Workflow: ACTIVE (${workflowStatus?.cron_expression || "*/3 * * * *"})`
-                  : "Workflow: PAUSED"}
+                {"Workflow: DISABLED — provider verification required"}
               </span>
             </button>
           </div>
@@ -415,8 +413,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
           <div className="mt-6 pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400 font-mono-tabular">
             <span>คิวรอโพสต์: {queuedCount} รายการ</span>
             <span>
-              โพสต์สำเร็จแล้ว:{" "}
-              {posts.filter((p) => p.status === "posted").length} รายการ
+              ผลเผยแพร่ที่ยืนยันจาก Provider: 0 รายการ
             </span>
           </div>
         </div>
@@ -502,7 +499,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-6">
                 <label className="block text-xs text-zinc-400 mb-1.5">
-                  เลือก VideoProject (project_id)
+                  เลือก Script Draft (ยังไม่มีวิดีโอจริง)
                 </label>
                 <select
                   value={selectedProjectId}
@@ -511,7 +508,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.product_name} ({p.price || "฿990"})
+                      {p.product_name} ({p.price || "ราคาไม่ระบุ"})
                     </option>
                   ))}
                 </select>
@@ -553,7 +550,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
             <div>
               <label className="block text-xs text-zinc-400 mb-1.5">
-                แคปชันโพสต์ (เว้นว่างเพื่อใช้แคปชันแยกแพลตฟอร์มจากโปรเจกต์อัตโนมัติ)
+                ร่างแคปชันสำหรับตรวจทานเท่านั้น
               </label>
               <input
                 type="text"
