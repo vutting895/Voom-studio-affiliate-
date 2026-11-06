@@ -444,13 +444,8 @@ export function registerV2DomainRoutes(
     try {
       ownerId = resolveRequestOwnerId(req);
     } catch {
-      return res.status(401).json({
-        ok: false,
-        authenticated: false,
-        code: "AUTH_REQUIRED",
-      });
+      return res.status(401).json({ ok: false, authenticated: false, code: "AUTH_REQUIRED" });
     }
-
     if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
@@ -459,7 +454,6 @@ export function registerV2DomainRoutes(
       status: "allowed",
       metadata: { identity_source: "supabase_auth" },
     }))) return auditPersistenceUnavailable(res);
-
     return res.json({
       ok: true,
       authenticated: true,
