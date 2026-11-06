@@ -1048,100 +1048,50 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     });
   }
 
-  const ai = getGenAI();
-  if (!ai) {
-    return res.status(503).json({
-      ok: false,
-      code: "AI_PROVIDER_UNAVAILABLE",
-      error: "AI script generation is unavailable because no provider is configured.",
-      execution_implemented: false,
-    });
-  }
-
-  const allowedChannels = new Set(["tiktok", "youtube", "instagram", "facebook"]);
-  const safeChannels = Array.isArray(channels)
-    ? channels.filter((channel: unknown): channel is "tiktok" | "youtube" | "instagram" | "facebook" =>
-        typeof channel === "string" && allowedChannels.has(channel),
-      )
-    : [];
-  let generated: any;
-  try {
-    const prompt = `คุณคือผู้ช่วยเขียนร่างสคริปต์วิดีโอ Affiliate เท่านั้น
-ข้อจำกัดสำคัญ:
-- คุณไม่ได้เปิดอ่านหรือดึงข้อมูลจาก URL
-- ใช้เฉพาะชื่อสินค้าและข้อเท็จจริงที่ผู้ใช้ให้ไว้ด้านล่าง
-- ห้ามแต่งแบรนด์ ราคา ส่วนลด โปรโมชัน ค่าจัดส่ง จำนวนรีวิว ยอดขาย การรับประกัน ใบรับรอง หรือผลลัพธ์การใช้งาน
-- ห้ามใช้คำกล่าวอ้าง "ขายดี", "ยอดนิยม", "รีวิวเยอะ", "ของแท้", "ส่งฟรี", "ลดราคา" เว้นแต่ข้อความดังกล่าวอยู่ในข้อเท็จจริงที่ผู้ใช้ให้มา
-- เมื่อข้อมูลไม่พอ ให้ใช้ข้อความกลาง เช่น "ตรวจสอบรายละเอียดกับผู้ขายก่อนสั่งซื้อ"
-- ส่งกลับเฉพาะ JSON ตาม schema
-
-Product name: ${product_name_hint.trim()}
-Brand provided by user: ${typeof brand_hint === "string" ? brand_hint.trim() : ""}
-Price provided by user: ${typeof price_hint === "string" ? price_hint.trim() : ""}
-Verified facts supplied by user: ${JSON.stringify(verifiedFacts)}
-Angle: ${String(angle)}
-Tone: ${String(tone)}
-Audience: ${String(target_audience)}
-Marketplace reference only: ${marketplace}
-
-Create a reviewable script draft. Do not claim a video file was rendered and do not create/publish posts.`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            hook: { type: Type.STRING },
-            voiceover_text: { type: Type.STRING },
-            video_prompt: { type: Type.STRING },
-            script_scenes: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  scene_number: { type: Type.INTEGER },
-                  duration_seconds: { type: Type.INTEGER },
-                  visual_description: { type: Type.STRING },
-                  voiceover_line: { type: Type.STRING },
-                  on_screen_text: { type: Type.STRING },
-                },
-              },
-            },
-            caption_tiktok: { type: Type.STRING },
-            caption_youtube: { type: Type.STRING },
-            caption_instagram: { type: Type.STRING },
-            caption_facebook: { type: Type.STRING },
-            hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
-          },
-        },
+  const safeNameInput = product_name_hint.trim().slice(0, 140);
+  const safeBrandInput = typeof brand_hint === "string" ? brand_hint.trim().slice(0, 100) : "";
+  const safePriceInput = typeof price_hint === "string" ? price_hint.trim().slice(0, 100) : "";
+  const factSummary = verifiedFacts.map((fact, index) => `${index + 1}) ${fact}`).join("\n");
+  const generated = {
+    hook: `ข้อมูลที่ควรรู้ก่อนเลือก ${safeNameInput}`,
+    voiceover_text: [
+      `วันนี้เรามาทำความรู้จักกับ ${safeNameInput}`,
+      safeBrandInput ? `แบรนด์ที่ผู้ใช้ระบุคือ ${safeBrandInput}` : "",
+      safePriceInput ? `ราคาที่ผู้ใช้ระบุคือ ${safePriceInput} โปรดตรวจสอบราคาล่าสุดกับผู้ขายอีกครั้ง` : "",
+      "ข้อมูลที่ได้รับการยืนยันมีดังนี้",
+      factSummary,
+      "ก่อนตัดสินใจซื้อ โปรดตรวจสอบรายละเอียด ราคา เงื่อนไข และข้อมูลล่าสุดจากผู้ขายโดยตรง",
+    ].filter(Boolean).join("\n"),
+    video_prompt: "",
+    script_scenes: [
+      {
+        scene_number: 1,
+        duration_seconds: 4,
+        visual_description: `แสดงชื่อสินค้า ${safeNameInput} เป็นข้อความบนฉากเรียบ โดยไม่สร้างภาพสินค้าจำลอง`,
+        voiceover_line: `วันนี้เรามาทำความรู้จักกับ ${safeNameInput}`,
+        on_screen_text: safeNameInput,
       },
-    });
-    generated = JSON.parse((response.text ?? "{}").trim());
-  } catch (error) {
-    console.error("Gemini script draft failed:", error instanceof Error ? error.message : "unknown error");
-    return res.status(502).json({
-      ok: false,
-      code: "AI_SCRIPT_GENERATION_FAILED",
-      error: "AI provider could not create a valid script draft.",
-      execution_implemented: false,
-    });
-  }
-
-  if (
-    typeof generated?.voiceover_text !== "string" ||
-    !Array.isArray(generated?.script_scenes) ||
-    generated.script_scenes.length === 0
-  ) {
-    return res.status(502).json({
-      ok: false,
-      code: "AI_SCRIPT_RESPONSE_INCOMPLETE",
-      error: "AI provider returned an incomplete script draft.",
-      execution_implemented: false,
-    });
-  }
+      {
+        scene_number: 2,
+        duration_seconds: 8,
+        visual_description: "แสดงข้อเท็จจริงที่ผู้ใช้ให้มาเป็นข้อความทีละข้อ",
+        voiceover_line: factSummary,
+        on_screen_text: "ข้อมูลจากผู้ใช้ — โปรดตรวจสอบแหล่งที่มา",
+      },
+      {
+        scene_number: 3,
+        duration_seconds: 5,
+        visual_description: "แสดงข้อความเตือนให้ตรวจสอบข้อมูลกับผู้ขาย",
+        voiceover_line: "ก่อนตัดสินใจซื้อ โปรดตรวจสอบรายละเอียดและเงื่อนไขล่าสุดกับผู้ขายโดยตรง",
+        on_screen_text: "ตรวจสอบข้อมูลกับผู้ขายก่อนสั่งซื้อ",
+      },
+    ],
+    caption_tiktok: `ข้อมูลสินค้า ${safeNameInput} — ตรวจสอบรายละเอียดล่าสุดกับผู้ขายก่อนสั่งซื้อ`,
+    caption_youtube: `ข้อมูลเบื้องต้นเกี่ยวกับ ${safeNameInput} — โปรดตรวจสอบข้อมูลล่าสุดกับผู้ขาย`,
+    caption_instagram: `ทำความรู้จัก ${safeNameInput} จากข้อมูลที่ได้รับ โปรดตรวจสอบรายละเอียดก่อนตัดสินใจ`,
+    caption_facebook: `ข้อมูลประกอบการตัดสินใจเกี่ยวกับ ${safeNameInput} ตรวจสอบข้อมูลล่าสุดกับผู้ขายโดยตรง`,
+    hashtags: ["#ข้อมูลสินค้า", "#Affiliate", "#ตรวจสอบก่อนซื้อ"],
+  };
 
   const safeName = product_name_hint.trim();
   const safeBrand = typeof brand_hint === "string" ? brand_hint.trim().slice(0, 100) : "";
@@ -1178,7 +1128,10 @@ Create a reviewable script draft. Do not claim a video file was rendered and do 
     tone: safeTone,
     hook: String(generated.hook || ""),
     voiceover_text: generated.voiceover_text,
-    video_prompt: String(generated.video_prompt || ""),
+    video_prompt: "",
+    script_draft_engine: "verified_fact_template",
+    provider_invoked: false,
+    cost_incurred: false,
     script_scenes: enrichedScenes,
     caption_tiktok: String(generated.caption_tiktok || ""),
     caption_youtube: String(generated.caption_youtube || ""),
