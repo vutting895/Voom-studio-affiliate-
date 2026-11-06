@@ -79,6 +79,7 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
   let failReads = false;
   let failWrites = false;
   let failWriteTable: string | null = null;
+  let missingEntityTable: string | null = null;
 
   const supabaseServer = createServer((req, res) => {
     const url = new URL(req.url || "/", supabaseUrl);
@@ -141,6 +142,10 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
     if (method === "GET") {
       if (failReads) {
         res.writeHead(503).end("read unavailable");
+        return;
+      }
+      if (missingEntityTable === table) {
+        res.writeHead(404).end("relation does not exist");
         return;
       }
       const ownerFilter = url.searchParams.get("owner_id")?.replace(/^eq\./, "");
@@ -229,6 +234,41 @@ test("active server exposes owner-gated durable V2 persistence routes only", asy
 
   try {
     await startApp();
+
+    const healthyReadinessResponse = await request(
+      "/api/health/readiness",
+      {},
+      "owner-test-token",
+    );
+    assert.equal(healthyReadinessResponse.status, 200);
+    const healthyReadiness = await healthyReadinessResponse.json() as Record<string, any>;
+    assert.equal(healthyReadiness.status, "healthy");
+    assert.equal(healthyReadiness.readiness_matrix.entity_table_verification.status, "verified");
+    assert.equal(healthyReadiness.readiness_matrix.entity_table_verification.verified, true);
+    assert.equal(healthyReadiness.readiness_matrix.entity_table_verification.table_count, 10);
+
+    missingEntityTable = "ai_jobs";
+    const missingTableReadinessResponse = await request(
+      "/api/health/readiness",
+      {},
+      "owner-test-token",
+    );
+    assert.equal(missingTableReadinessResponse.status, 200);
+    const missingTableReadiness = await missingTableReadinessResponse.json() as Record<string, any>;
+    assert.equal(missingTableReadiness.status, "degraded");
+    assert.equal(missingTableReadiness.readiness_matrix.entity_table_verification.status, "unavailable");
+    assert.equal(missingTableReadiness.readiness_matrix.entity_table_verification.verified, false);
+    assert.match(missingTableReadiness.readiness_matrix.entity_table_verification.error, /ai_jobs.*HTTP 404/);
+
+    missingEntityTable = null;
+    const recoveredReadinessResponse = await request(
+      "/api/health/readiness",
+      {},
+      "owner-test-token",
+    );
+    const recoveredReadiness = await recoveredReadinessResponse.json() as Record<string, any>;
+    assert.equal(recoveredReadiness.status, "healthy");
+    assert.equal(recoveredReadiness.readiness_matrix.entity_table_verification.status, "verified");
 
     const anonymous = await request("/api/ai/jobs");
     assert.equal(anonymous.status, 401);
