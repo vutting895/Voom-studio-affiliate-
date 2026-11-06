@@ -256,7 +256,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
         </div>
 
         {/* Recent Workflow Execution History & Platform API Dispatch Logs */}
-        {workflowStatus?.recent_runs && workflowStatus.recent_runs.length > 0 && (
+        {false && workflowStatus?.recent_runs && workflowStatus.recent_runs.length > 0 && (
           <div className="pt-3 border-t border-zinc-800/80 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="block text-[11px] font-mono-tabular text-zinc-400">
@@ -479,16 +479,16 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 <div className="sm:col-span-6">
                   <input
                     type="password"
-                    value={connectorToken}
-                    onChange={(e) => setConnectorToken(e.target.value)}
-                    placeholder="วาง OAuth Access Token ของแพลตฟอร์ม (หรือเว้นว่างเพื่อใช้ Chrome Fleet)"
+                    value=""
+                    disabled
+                    placeholder="ไม่รับ token ผ่านหน้าเว็บ"
                     className="w-full px-3 py-2 rounded-lg bg-[#141419] border border-zinc-800 text-xs text-white placeholder:text-zinc-600"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <button
                     type="submit"
-                    disabled={isSavingToken}
+                    disabled
                     className="w-full py-2 px-3 rounded-lg bg-[#06B6D4] text-[#0E0E11] font-bold text-xs cursor-pointer"
                   >
                     บันทึก
@@ -692,7 +692,8 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                       {post.status !== "queued" && (
                         <button
                           type="button"
-                          onClick={() => handleRequeuePost(post)}
+                          disabled
+                           onClick={() => handleRequeuePost(post)}
                           className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
                           title="ส่งกลับเข้าคิว queued (เวลา 12:00 น.) เพื่อทดสอบ publishDuePosts"
                         >
