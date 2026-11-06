@@ -149,6 +149,21 @@ test("full V2 ideation route fails closed before invoking the legacy sample-data
     if (!address || typeof address === "string") {
       throw new Error("Full V2 route test server failed to bind");
     }
+    const unauthenticatedSession = await fetch(`http://127.0.0.1:${address.port}/api/auth/session`);
+    assert.equal(unauthenticatedSession.status, 401);
+
+    const authenticatedSession = await fetch(`http://127.0.0.1:${address.port}/api/auth/session`, {
+      headers: { Authorization: "Bearer owner-test-token" },
+    });
+    assert.equal(authenticatedSession.status, 200);
+    const sessionPayload = await authenticatedSession.json() as Record<string, any>;
+    assert.equal(sessionPayload.authenticated, true);
+    assert.equal(sessionPayload.session.owner_id, ownerId);
+    assert.equal(sessionPayload.session.role, "workspace_owner");
+    assert.equal(sessionPayload.session.identity_source, "supabase_auth");
+    assert.equal(sessionPayload.session.multi_tenant_isolation, "not_verified");
+    assert.equal(sessionPayload.session.owner_email, undefined);
+
     const response = await fetch(`http://127.0.0.1:${address.port}/api/automation/ideate`, {
       method: "POST",
       headers: {
