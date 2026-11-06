@@ -288,7 +288,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       await onRefresh();
       setGenerationStep("done");
       onNotify(
-        `บันทึกร่างสคริปต์ "${created.product_name}" แล้ว (ยังไม่ได้เรนเดอร์วิดีโอหรือเผยแพร่)`
+        `บันทึกร่างสคริปต์แบบ Template "${created.product_name}" แล้ว (ไม่มีการเรียก AI Provider, ยังไม่ได้เรนเดอร์หรือเผยแพร่)`
       );
       setTimeout(() => setGenerationStep("idle"), 2500);
     } catch (err: any) {
