@@ -112,7 +112,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const [generationStep, setGenerationStep] = useState<
     "idle" | "analyzing" | "rendering" | "publishing" | "done"
   >("idle");
-  const [renderingId, setRenderingId] = useState<string | null>(null);
+  const renderingId: string | null = null;
   const publishingId: string | null = null;
 
   // ProjectDetail Inspector State
@@ -748,7 +748,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     {generationStep === "analyzing"
                       ? "กำลังเขียนสคริปต์..."
                       : generationStep === "rendering"
-                      ? "กำลังเรนเดอร์ 9:16..."
+                      ? "Renderer ยังไม่พร้อม"
                       : "Publishing disabled"}
                   </span>
                 </>
@@ -1163,7 +1163,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     {generatingImageId === activeProject.id ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>กำลังสร้างรูป AI ฟรี...</span>
+                        <span>ระบบสร้างภาพยังไม่พร้อม</span>
                       </>
                     ) : (
                       <>
@@ -1176,7 +1176,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRenderVideo(activeProject)}
-                    disabled={renderingId === activeProject.id}
+                    disabled
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {renderingId === activeProject.id ? (
@@ -1417,6 +1417,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     <button
                       type="button"
                       disabled
+                       disabled
                        onClick={() => setPublishMode("now")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "now"
@@ -1429,6 +1430,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     <button
                       type="button"
                       disabled
+                       disabled
                        onClick={() => setPublishMode("schedule")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "schedule"
@@ -1452,6 +1454,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           key={ch}
                           type="button"
                           disabled
+                           disabled
                            onClick={() => togglePublishChannel(ch)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                             selected
@@ -1472,6 +1475,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <select
                           value={scheduleTime}
                           disabled
+                           disabled
                            onChange={(e) => setScheduleTime(e.target.value)}
                           className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                         >
@@ -1503,7 +1507,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       {publishingId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>กำลังส่งโพสต์...</span>
+                          <span>การเผยแพร่ปิดใช้งาน</span>
                         </>
                       ) : (
                         <>
@@ -1557,10 +1561,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                             ) : sp.status === "needs_connection" ? (
                               <span className="text-rose-400 inline-flex items-center gap-1">
                                 <AlertCircle className="w-3.5 h-3.5" />
-                                <span>รอเชื่อมบัญชี</span>
+                                <span>สถานะบัญชีเดิม — ยังไม่ยืนยันจาก Provider</span>
                               </span>
                             ) : (
-                              <span className="text-amber-400 font-medium">อยู่ในคิว</span>
+                              <span className="text-amber-400 font-medium">แถวคิวเดิม — ยังไม่ยืนยันการเผยแพร่</span>
                             )}
                           </div>
                         </div>
