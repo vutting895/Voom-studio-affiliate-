@@ -236,24 +236,31 @@ export async function verifyAffiliateEntityTables(): Promise<void> {
     throw new Error("Supabase persistence is not configured.");
   }
 
-  for (const table of AFFILIATE_ENTITY_TABLES) {
-    const response = await fetch(
-      `${config.restBaseUrl}/${table}?select=id&limit=0`,
-      {
-        method: "GET",
-        headers: headers(config.serviceRoleKey),
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-      }
-      throw new Error(
-        `Supabase entity table (${table}) verification failed (HTTP ${response.status})`
+  const results = await Promise.all(
+    AFFILIATE_ENTITY_TABLES.map(async (table) => {
+      const response = await fetch(
+        `${config.restBaseUrl}/${table}?select=id&limit=0`,
+        {
+          method: "GET",
+          headers: headers(config.serviceRoleKey),
+          cache: "no-store",
+        }
       );
-    }
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          unauthorizedConfigSignature = config.signature;
+        }
+        throw new Error(
+          `Supabase entity table (${table}) verification failed (HTTP ${response.status})`
+        );
+      }
+      return table;
+    })
+  );
+
+  if (results.length !== AFFILIATE_ENTITY_TABLES.length) {
+    throw new Error("Supabase entity table verification was incomplete.");
   }
 }
 
