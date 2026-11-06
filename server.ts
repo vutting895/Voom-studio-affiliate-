@@ -1050,7 +1050,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
 
   const allowedChannels = new Set(["tiktok", "youtube", "instagram", "facebook"]);
   const safeChannels = Array.isArray(channels)
-    ? channels.filter((channel: unknown): channel is PlatformType =>
+    ? channels.filter((channel: unknown): channel is "tiktok" | "youtube" | "instagram" | "facebook" =>
         typeof channel === "string" && allowedChannels.has(channel),
       )
     : [];
@@ -1169,6 +1169,11 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       id: project_id,
       angle: safeAngle,
     };
+    try {
+      await saveAffiliateCoreState({ videoProjects, scheduledPosts, users });
+    } catch {
+      return res.status(503).json({ ok: false, code: "CORE_PERSISTENCE_UNAVAILABLE" });
+    }
     return res.json(videoProjects[existingIndex]);
   }
 
@@ -1180,6 +1185,11 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     created_date: now,
   } as VideoProject & { angle?: string; duration?: number };
   videoProjects.unshift(createdProject);
+  try {
+    await saveAffiliateCoreState({ videoProjects, scheduledPosts, users });
+  } catch {
+    return res.status(503).json({ ok: false, code: "CORE_PERSISTENCE_UNAVAILABLE" });
+  }
   return res.status(201).json(createdProject);
 });
 
