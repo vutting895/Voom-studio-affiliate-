@@ -124,27 +124,78 @@ export function getSupabaseStorageObjectUrl(
   return `${config.storageBaseUrl}/object/public/${SUPABASE_MEDIA_BUCKET}/${scopedPath}`;
 }
 
+const SENSITIVE_PERSISTENCE_FIELD_MARKERS = [
+  "token",
+  "secret",
+  "password",
+  "authorization",
+  "credential",
+  "privatekey",
+  "apikey",
+  "appkey",
+  "clientkey",
+  "servicekey",
+  "servicerolekey",
+  "signingkey",
+  "partnerkey",
+  "webhooksecret",
+  "bearer",
+  "cookie",
+  "jwt",
+] as const;
+
+const SAFE_SECRET_METADATA_FIELD_NAMES = new Set([
+  "secretname",
+  "secretkeyname",
+  "secretidentifier",
+]);
+
+function isSensitivePersistenceFieldName(name: string): boolean {
+  const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (SAFE_SECRET_METADATA_FIELD_NAMES.has(normalized)) return false;
+  return SENSITIVE_PERSISTENCE_FIELD_MARKERS.some((marker) =>
+    normalized.includes(marker)
+  );
+}
+
+/**
+ * Remove credential-shaped properties recursively before writing user-controlled
+ * JSON into business tables. Supabase service_role bypasses RLS, so this is a
+ * server-side data-minimization boundary, not a replacement for owner checks.
+ */
+function stripSensitivePersistenceFields(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(stripSensitivePersistenceFields);
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, nestedValue] of Object.entries(
+    value as Record<string, unknown>
+  )) {
+    if (isSensitivePersistenceFieldName(key)) continue;
+    sanitized[key] = stripSensitivePersistenceFields(nestedValue);
+  }
+  return sanitized;
+}
+
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
   authenticatedOwnerId: string
 ): Record<string, unknown> {
   const ownerId = requireOwnerId(authenticatedOwnerId);
+  const sanitizedRow = stripSensitivePersistenceFields(row) as Record<
+    string,
+    unknown
+  >;
   const base: Record<string, unknown> = {
-    ...row,
+    ...sanitizedRow,
     // Authenticated request context always wins over caller-supplied row fields.
     owner_id: ownerId,
   };
-
-  // Never persist raw tokens or secrets in any database table
-  delete base.access_token;
-  delete base.refresh_token;
-  delete base.oauth_token;
-  delete base.client_secret;
-  delete base.raw_secret;
-  delete base.secret_value;
-  delete base.api_key;
-  delete base.app_key;
 
   if (table === "video_projects") {
     base.auto_post = false;
