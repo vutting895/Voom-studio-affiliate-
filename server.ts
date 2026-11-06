@@ -80,6 +80,31 @@ app.use("/api/entities", (req, res, nextMiddleware) => {
 
   const isVideoProject = req.path.includes("/VideoProject");
   const isScheduledPost = req.path.includes("/ScheduledPost");
+  if (isScheduledPost && method === "POST") {
+    return res.status(503).json({
+      ok: false,
+      code: "MEDIA_ARTIFACT_REQUIRED",
+      error: "Post scheduling is unavailable until a verified rendered media artifact exists.",
+      publishing_enabled: false,
+    });
+  }
+  if (isScheduledPost && (method === "PUT" || method === "PATCH")) {
+    const requestedRecords = Array.isArray(req.body)
+      ? req.body
+      : req.body && typeof req.body === "object" && "data" in req.body
+        ? [(req.body as { data?: unknown }).data]
+        : [req.body];
+    if (requestedRecords.some((record) =>
+      Boolean(record && typeof record === "object" && (record as Record<string, unknown>).status === "queued"),
+    )) {
+      return res.status(503).json({
+        ok: false,
+        code: "MEDIA_ARTIFACT_REQUIRED",
+        error: "Queue activation is unavailable until a verified rendered media artifact exists.",
+        publishing_enabled: false,
+      });
+    }
+  }
   const normalizeRecord = (value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const record = { ...(value as Record<string, unknown>), created_by_id: authenticatedOwnerId };
