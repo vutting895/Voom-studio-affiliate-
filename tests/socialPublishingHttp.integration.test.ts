@@ -173,6 +173,19 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     assert.equal(beforePostsResponse.status, 200);
     const beforePosts = await beforePostsResponse.json() as unknown[];
 
+    const imageGenerationResponse = await request("/api/ai/generate-image", {
+      method: "POST",
+      body: JSON.stringify({
+        prompt: "Integration test image",
+        engine: "free",
+      }),
+    });
+    assert.equal(imageGenerationResponse.status, 503);
+    const imageGenerationPayload = await imageGenerationResponse.json() as Record<string, any>;
+    assert.equal(imageGenerationPayload.code, "IMAGE_GENERATION_UNAVAILABLE");
+    assert.equal(imageGenerationPayload.execution_implemented, false);
+    assert.equal(imageGenerationPayload.image_url, undefined);
+
     const renderResponse = await request("/api/functions/renderProjectVideo", {
       method: "POST",
       body: JSON.stringify({ project_id: "http-integration-render-project" }),
