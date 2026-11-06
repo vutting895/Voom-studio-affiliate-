@@ -177,7 +177,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                   enabled: !(workflowStatus?.enabled ?? false),
                 })
               }
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-not-allowed transition-colors ${
                 workflowStatus?.enabled ?? false
                   ? "bg-[#06B6D4] text-[#0E0E11]"
                   : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
@@ -576,7 +576,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                 ) : (
                   <PlayCircle className="w-4 h-4 text-[#06B6D4]" />
                 )}
-                <span>ตรวจคิวและโพสต์ที่ถึงเวลา ({queuedCount})</span>
+                <span>ปิดการตรวจคิวและเผยแพร่</span>
               </button>
 
               <button
@@ -695,7 +695,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                           disabled
                            onClick={() => handleRequeuePost(post)}
                           className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-zinc-300 inline-flex items-center gap-1 cursor-pointer"
-                          title="ส่งกลับเข้าคิว queued (เวลา 12:00 น.) เพื่อทดสอบ publishDuePosts"
+                          title="ปิดการเข้าคิว"
                         >
                           <RefreshCw className="w-3 h-3 text-[#06B6D4]" />
                           <span>การเข้าคิวปิดใช้งาน</span>
