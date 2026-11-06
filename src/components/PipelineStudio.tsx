@@ -1417,7 +1417,6 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     <button
                       type="button"
                       disabled
-                       disabled
                        onClick={() => setPublishMode("now")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "now"
@@ -1425,12 +1424,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      โพสต์ทันที
+                      เผยแพร่ปิดใช้งาน
                     </button>
                     <button
                       type="button"
                       disabled
-                       disabled
                        onClick={() => setPublishMode("schedule")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "schedule"
@@ -1438,7 +1436,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      ตั้งเวลาโพสต์
+                      จัดคิวปิดใช้งาน
                     </button>
                   </div>
                 </div>
@@ -1454,7 +1452,6 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           key={ch}
                           type="button"
                           disabled
-                           disabled
                            onClick={() => togglePublishChannel(ch)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                             selected
@@ -1475,7 +1472,6 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <select
                           value={scheduleTime}
                           disabled
-                           disabled
                            onChange={(e) => setScheduleTime(e.target.value)}
                           className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                         >
