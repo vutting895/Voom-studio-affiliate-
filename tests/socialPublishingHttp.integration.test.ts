@@ -124,10 +124,20 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
         auto_post: true,
       }),
     });
-    assert.equal(analyzeWithoutProvider.status, 503);
-    const analyzeUnavailablePayload = await analyzeWithoutProvider.json() as Record<string, any>;
-    assert.equal(analyzeUnavailablePayload.code, "AI_PROVIDER_UNAVAILABLE");
-    assert.equal(analyzeUnavailablePayload.execution_implemented, false);
+    assert.equal(analyzeWithoutProvider.status, 201);
+    const scriptDraftPayload = await analyzeWithoutProvider.json() as Record<string, any>;
+    assert.equal(scriptDraftPayload.script_draft_engine, "verified_fact_template");
+    assert.equal(scriptDraftPayload.provider_invoked, false);
+    assert.equal(scriptDraftPayload.cost_incurred, false);
+    assert.equal(scriptDraftPayload.created_by_id, ownerId);
+    assert.equal(scriptDraftPayload.auto_post, false);
+    assert.equal(scriptDraftPayload.video_url, undefined);
+    assert.ok(Array.isArray(scriptDraftPayload.script_scenes));
+    assert.equal(
+      scriptDraftPayload.voiceover_text.includes("ข้อมูลตัวอย่างจากผู้ทดสอบ"),
+      true,
+      "template output must include only the supplied verified fact",
+    );
 
     const foreignAnalyze = await request(
       "/api/functions/analyzeProduct",
@@ -147,8 +157,8 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     const projectsAfterAnalysis = await projectsAfterAnalysisResponse.json() as unknown[];
     assert.equal(
       projectsAfterAnalysis.length,
-      projectsBeforeAnalysis.length,
-      "unavailable AI must not create a fallback/demo project",
+      projectsBeforeAnalysis.length + 1,
+      "the deterministic, zero-cost script template creates one authenticated draft",
     );
 
     const createProject = await request("/api/entities/VideoProject/bulk", {
