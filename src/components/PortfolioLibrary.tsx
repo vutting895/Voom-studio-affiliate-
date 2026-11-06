@@ -639,21 +639,21 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRenderVideo(activeProject)}
-                      disabled={renderingId === activeProject.id}
+                      disabled
                       className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {renderingId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#06B6D4]" />
-                          <span>กำลังเรนเดอร์ 9:16...</span>
+                          <span>Renderer ยังไม่พร้อม</span>
                         </>
                       ) : (
                         <>
                           <Film className="w-3.5 h-3.5 text-[#06B6D4]" />
                           <span>
                             {activeProject.status === "ready"
-                              ? "เรนเดอร์คลิปใหม่ (9:16)"
-                              : "สร้างวิดีโอ 9:16"}
+                              ? "วิดีโอยังไม่พร้อม"
+                              : "Renderer ยังไม่พร้อม"}
                           </span>
                         </>
                       )}
@@ -747,10 +747,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                         <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center">
                           <Video className="w-8 h-8 text-zinc-600 mb-2" />
                           <p className="text-xs font-semibold text-zinc-300 mb-1">
-                            รอการเรนเดอร์คลิป 9:16
+                            ยังไม่มีไฟล์วิดีโอที่เรนเดอร์จริง
                           </p>
                           <p className="text-[11px] text-zinc-500">
-                            กดปุ่ม &ldquo;สร้างวิดีโอ 9:16&rdquo; ด้านบนเพื่อสร้างคลิปแนวตั้ง
+                            ระบบยังไม่เชื่อมต่อ Renderer ที่สร้างไฟล์วิดีโอจริงได้
                           </p>
                         </div>
                       )}
@@ -875,13 +875,14 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                         <span>การเผยแพร่ — ปิดใช้งานจนกว่าจะผ่าน Provider E2E</span>
                       </h4>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        เลือกแพลตฟอร์มปลายทางเพื่อโพสต์คลิปทันที หรือตั้งเวลาเข้าคิวอัตโนมัติ
+                        ระบบยังไม่มี Media Artifact และ OAuth Provider ที่ตรวจสอบแล้ว จึงยังเผยแพร่หรือตั้งคิวไม่ได้
                       </p>
                     </div>
 
                     <div className="flex items-center gap-1 bg-[#141419] p-1 rounded-lg border border-zinc-800">
                       <button
                         type="button"
+                        disabled
                         onClick={() => setPublishMode("now")}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           publishMode === "now"
@@ -893,6 +894,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       </button>
                       <button
                         type="button"
+                        disabled
                         onClick={() => setPublishMode("schedule")}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           publishMode === "schedule"
@@ -915,6 +917,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           <button
                             key={ch}
                             type="button"
+                            disabled
                             onClick={() => togglePublishChannel(ch)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                               selected
@@ -934,6 +937,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           <CalendarClock className="w-3.5 h-3.5 text-[#06B6D4]" />
                           <select
                             value={scheduleTime}
+                            disabled
                             onChange={(e) => setScheduleTime(e.target.value)}
                             className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                           >
@@ -959,7 +963,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       <button
                         type="button"
                         onClick={() => handlePublishPanelSubmit(activeProject)}
-                        disabled={publishingId === activeProject.id}
+                        disabled
                         className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {publishingId === activeProject.id ? (
@@ -972,8 +976,8 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                             <Send className="w-3.5 h-3.5" />
                             <span>
                               {publishMode === "now"
-                                ? `โพสต์เลย (${publishChannels.length} ช่องทาง)`
-                                : `เข้าคิวเวลา ${scheduleTime} น.`}
+                                ? "การเผยแพร่ปิดใช้งาน"
+                                : "การจัดคิวปิดใช้งาน"}
                             </span>
                           </>
                         )}
