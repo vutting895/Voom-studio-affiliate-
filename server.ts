@@ -2417,167 +2417,12 @@ function buildFreeStudioSvgDataUri(
 }
 
 // B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
-app.post("/api/ai/generate-image", async (req, res) => {
-  const {
-    prompt = "Studio product photography of a luxury golden brass cooking pot on travertine stone",
-    aspect_ratio = "1:1",
-    style_preset = "Photorealistic Commercial Studio",
-    engine = "free",
-    image_size = "1K",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const ai = getGenAI();
-  const seed = Math.floor(100000 + Math.random() * 900000);
-
-  // 1. Try Free Default Gemini Image Model (gemini-nano-banana-1.5) when API key is available
-  if (ai && (engine === "gemini-nano-banana-1.5" || engine === "free" || image_base64)) {
-    try {
-      const parts: any[] = [];
-      if (image_base64) {
-        parts.push({
-          inlineData: {
-            data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            mimeType: image_mime_type,
-          },
-        });
-      }
-      parts.push({
-        text: `${prompt}. Style: ${style_preset}. High-converting commercial product photography.`,
-      });
-
-      const response = await ai.models.generateContent({
-        model: "gemini-nano-banana-1.5",
-        contents: { parts },
-        config: {
-          imageConfig: {
-            aspectRatio: aspect_ratio as any,
-          },
-        },
-      });
-
-      for (const part of response.candidates?.[0]?.content?.parts || []) {
-        if (part.inlineData?.data) {
-          const mime = part.inlineData.mimeType || "image/png";
-          return res.json({
-            image_url: `data:${mime};base64,${part.inlineData.data}`,
-            model: "gemini-nano-banana-1.5 (สร้างรูปฟรี)",
-            aspect_ratio,
-            is_free: true,
-          });
-        }
-      }
-    } catch {
-      // Fall through to Free Flux / Studio Generator
-    }
-  }
-
-  // 2. If user explicitly selected gemini-nano-banana-2.1, attempt it first
-  if (ai && engine === "gemini-nano-banana-2.1") {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-              mime_type: image_mime_type,
-            },
-            {
-              type: "text" as const,
-              text: `${prompt} (${style_preset})`,
-            },
-          ]
-        : `${prompt} (${style_preset})`;
-
-      const interaction = await ai.interactions.create({
-        model: "gemini-nano-banana-2.1",
-        input: inputPayload as any,
-        response_modalities: ["image", "text"],
-        generation_config: {
-          image_config: {
-            aspect_ratio,
-            image_size,
-          },
-        } as any,
-      });
-
-      for (const step of (interaction as any).steps || []) {
-        if (step.type === "model_output") {
-          const imageContent = step.content?.find((c: any) => c.type === "image");
-          if (imageContent?.data) {
-            const mime = imageContent.mime_type || "image/png";
-            return res.json({
-              image_url: `data:${mime};base64,${imageContent.data}`,
-              model: "gemini-nano-banana-2.1",
-              aspect_ratio,
-              is_free: false,
-            });
-          }
-        }
-      }
-    } catch {
-      // Automatically fall back to Free AI Image Engine so the user still gets a generated image!
-    }
-  }
-
-  // 3. Free Unlimited AI Image Engine (Pollinations Flux Server-Side Fetch -> Base64)
-  try {
-    let englishPrompt = `${prompt}, ${style_preset}, commercial product photography, studio lighting, ultra detailed, 8k`;
-    if (ai) {
-      try {
-        const trans = await ai.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: `Translate and expand this product image prompt into a concise English studio photography prompt (max 35 words, plain text only): "${prompt}" with style "${style_preset}"`,
-        });
-        if (trans.text) {
-          englishPrompt = trans.text.trim();
-        }
-      } catch {
-        // keep original prompt
-      }
-    }
-
-    const dims: Record<string, { w: number; h: number }> = {
-      "1:1": { w: 768, h: 768 },
-      "9:16": { w: 576, h: 1024 },
-      "16:9": { w: 1024, h: 576 },
-      "3:4": { w: 768, h: 1024 },
-    };
-    const { w, h } = dims[aspect_ratio] || dims["1:1"];
-    const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-      englishPrompt
-    )}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const imgResp = await fetch(fluxUrl, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (imgResp.ok) {
-      const contentType = imgResp.headers.get("content-type") || "";
-      if (!contentType.toLowerCase().startsWith("image/")) {
-        throw new Error("Image provider returned a non-image response.");
-      }
-      const arrayBuf = await imgResp.arrayBuffer();
-      if (arrayBuf.byteLength === 0) throw new Error("Image provider returned an empty response.");
-      const base64 = Buffer.from(arrayBuf).toString("base64");
-      return res.json({
-        image_url: `data:${contentType};base64,${base64}`,
-        model: "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)",
-        aspect_ratio,
-        is_free: true,
-      });
-    }
-  } catch {
-    // Fall through to Instant Studio SVG synthesizer
-  }
-
+app.post("/api/ai/generate-image", (_req, res) => {
   return res.status(503).json({
     ok: false,
-    error: "No image provider returned a generated image. A local illustration is not presented as AI-generated output.",
+    error: "Image generation is unavailable until a verified zero-cost or approved provider returns a real image artifact.",
     code: "IMAGE_GENERATION_UNAVAILABLE",
-    aspect_ratio,
+    execution_implemented: false,
   });
 });
 
@@ -4417,14 +4262,6 @@ app.post("/api/git/sync", async (_req, res) => {
 // ============================================================================
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
-
-app.post("/api/ai/generate-image", (_req, res) => {
-  return res.status(503).json({
-    ok: false,
-    error: "Image generation is unavailable because no configured provider returned a real image.",
-    code: "IMAGE_GENERATION_UNAVAILABLE",
-  });
-});
 
 app.post("/api/ai/generate-video", (_req, res) => {
   return res.status(503).json({
