@@ -146,7 +146,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             <p className="text-xs text-zinc-400 mt-0.5">
               ตรวจสอบรายการ <code className="text-[#06B6D4]">ScheduledPost</code> ที่มีสถานะ{" "}
               <code className="text-amber-400">queued</code> และถึงกำหนดเวลา{" "}
-              <code className="text-zinc-300">scheduled_at</code> เพื่อเผยแพร่ลง TikTok, YouTube Shorts, IG Reels และ Facebook Page อัตโนมัติ
+              <code className="text-zinc-300">scheduled_at</code> (ระบบยังไม่เปิดเผยแพร่ และไม่มี Provider ที่ได้รับการยืนยัน)
             </p>
           </div>
 
