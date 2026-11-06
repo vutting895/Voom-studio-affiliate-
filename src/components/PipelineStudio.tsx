@@ -255,7 +255,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       return;
     }
     const verifiedFacts = verifiedFactsText
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .map((fact) => fact.trim())
       .filter(Boolean)
       .slice(0, 12);
@@ -690,7 +690,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                             {prod.marketplace}
                           </span>
                           <span className="text-[11px] font-mono font-bold text-[#06B6D4]">
-                            คอมมิชชัน {prod.commission_rate} ({prod.estimated_commission})
+                            ค่าคอมมิชชันยังไม่ยืนยันจาก Official API
                           </span>
                         </div>
                         <p className="text-xs font-bold text-white line-clamp-2 leading-snug">
