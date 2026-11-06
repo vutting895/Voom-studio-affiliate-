@@ -196,8 +196,16 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
         status: "queued",
       }),
     });
-    assert.equal(createPostResponse.status, 201);
-    const createdPost = await createPostResponse.json();
+    assert.equal(createPostResponse.status, 503);
+    const createPostPayload = await createPostResponse.json() as Record<string, any>;
+    assert.equal(createPostPayload.code, "MEDIA_ARTIFACT_REQUIRED");
+    assert.equal(createPostPayload.publishing_enabled, false);
+
+    const requeueResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post", {
+      method: "PATCH",
+      body: JSON.stringify({ status: "queued" }),
+    });
+    assert.equal(requeueResponse.status, 503);
 
     const publishResponse = await request("/api/functions/publishPost", {
       method: "POST",
@@ -212,13 +220,7 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     assert.equal(publishPayload.publishing_enabled, false);
 
     const persistedPostResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post");
-    assert.equal(persistedPostResponse.status, 200);
-    const persistedPost = await persistedPostResponse.json();
-    assert.deepEqual(
-      persistedPost,
-      createdPost,
-      "rejected publishing must leave every persisted post field unchanged",
-    );
+    assert.equal(persistedPostResponse.status, 404);
 
     const enableWorkflowResponse = await request("/api/workflows/publishDuePosts", {
       method: "POST",
