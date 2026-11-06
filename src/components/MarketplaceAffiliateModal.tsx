@@ -79,8 +79,8 @@ const MARKETPLACE_CONFIG: Record<
     label: "Shopee Affiliate Program Thailand",
     shortLabel: "Shopee Affiliate",
     providerName: "Shopee Open Platform / Affiliate GraphQL API v2",
-    defaultAffiliateId: "SHP_TH_9948201",
-    defaultSubId: "voom_nova_suwapat",
+    defaultAffiliateId: "",
+    defaultSubId: "",
     scopes: [
       "affiliate.product_feed.read (ดึงรายการสินค้าค่าคอมสูงอัตโนมัติ)",
       "affiliate.shortlink.generate (แปลงลิงก์ปักตะกร้าพร้อม Sub-ID)",
@@ -92,8 +92,8 @@ const MARKETPLACE_CONFIG: Record<
     label: "Lazada LazAffiliate Thailand",
     shortLabel: "Lazada Affiliate",
     providerName: "Lazada Open Platform / LazAffiliate Open API",
-    defaultAffiliateId: "LAZ_TH_5581920",
-    defaultSubId: "laz_nova_suwapat",
+    defaultAffiliateId: "",
+    defaultSubId: "",
     scopes: [
       "lazaffiliate.offer.list (ดึงสินค้า LazMall Super Commission)",
       "lazaffiliate.tracking_link.create (สร้างลิงก์ s.lazada.co.th อัตโนมัติ)",
@@ -116,7 +116,7 @@ export const MarketplaceAffiliateModal: React.FC<
   onNotify,
 }) => {
   const [activeMp, setActiveMp] = useState<MarketplaceType>(initialMarketplace);
-  const [emailInput, setEmailInput] = useState("suwapat787@gmail.com");
+  const [emailInput, setEmailInput] = useState("");
   const [affiliateIdInput, setAffiliateIdInput] = useState(
     MARKETPLACE_CONFIG[initialMarketplace].defaultAffiliateId
   );
@@ -141,7 +141,7 @@ export const MarketplaceAffiliateModal: React.FC<
     setSubIdInput(
       existing?.sub_id_tag || MARKETPLACE_CONFIG[activeMp].defaultSubId
     );
-    setEmailInput(existing?.logged_in_email || "suwapat787@gmail.com");
+    setEmailInput("");
   }, [activeMp, accounts]);
 
   // Listen for OAuth popup completion
@@ -171,10 +171,17 @@ export const MarketplaceAffiliateModal: React.FC<
   if (!isOpen) return null;
 
   const currentAccount = accounts.find((a) => a.marketplace === activeMp);
-  const isConnected = currentAccount?.status === "connected";
+  const isConnected = false; // No live Provider E2E evidence is available.
   const cfg = MARKETPLACE_CONFIG[activeMp];
 
   const handleDirectLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    onNotify("Marketplace login is disabled until the official API/OAuth flow is reviewed and verified.");
+    setAppKeyInput("");
+    return;
+  };
+  /* disabled legacy implementation
+  const __handleDirectLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
@@ -202,9 +209,14 @@ export const MarketplaceAffiliateModal: React.FC<
     } finally {
       setSubmitting(false);
     }
-  };
+  */
 
-  const handleOpenOAuthPopup = async (mp: MarketplaceType) => {
+  const handleOpenOAuthPopup = async (_mp: MarketplaceType) => {
+    onNotify("Marketplace OAuth is not enabled.");
+    return;
+  };
+  /* disabled legacy OAuth
+  const __handleOpenOAuthPopup = async (mp: MarketplaceType) => {
     try {
       const resp = await authenticatedFetch(`/api/marketplace/oauth/url?marketplace=${mp}`);
       const data = await resp.json();
@@ -232,15 +244,20 @@ export const MarketplaceAffiliateModal: React.FC<
         }
       } else {
         onNotify(
-          `เปิดหน้าต่าง OAuth สำหรับ ${MARKETPLACE_CONFIG[mp].shortLabel} แล้ว`
+          "OAuth is not enabled"
         );
       }
     } catch (err: any) {
       onNotify(`ไม่สามารถเปิดหน้าต่าง OAuth ได้: ${err.message}`);
     }
-  };
+  */
 
   const handleConnectBothAndPull = async () => {
+    onNotify("Marketplace connections are not enabled until provider verification is complete.");
+    return;
+  };
+  /* disabled legacy connect-both
+  const __handleConnectBothAndPull = async () => {
     setSubmitting(true);
     try {
       const resp = await authenticatedFetch("/api/marketplace/login", {
@@ -249,7 +266,7 @@ export const MarketplaceAffiliateModal: React.FC<
         body: JSON.stringify({
           action: "connect_both",
           logged_in_email: emailInput.trim() || "suwapat787@gmail.com",
-          sub_id_tag: subIdInput.trim() || "voom_nova_suwapat",
+          sub_id_tag: subIdInput.trim() || "",
         }),
       });
       const data = await resp.json();
@@ -264,9 +281,14 @@ export const MarketplaceAffiliateModal: React.FC<
     } finally {
       setSubmitting(false);
     }
-  };
+  */
 
-  const handleLogoutMarketplace = async (mp: MarketplaceType) => {
+  const handleLogoutMarketplace = async (_mp: MarketplaceType) => {
+    onNotify("Marketplace account management is unavailable until provider verification.");
+    return;
+  };
+  /* disabled legacy logout
+  const __handleLogoutMarketplace = async (mp: MarketplaceType) => {
     setSubmitting(true);
     try {
       const resp = await authenticatedFetch("/api/marketplace/logout", {
@@ -284,9 +306,15 @@ export const MarketplaceAffiliateModal: React.FC<
     } finally {
       setSubmitting(false);
     }
-  };
+  */
 
   const handlePullFromAffiliateLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    onNotify("Marketplace product import is not enabled until the official provider API is verified.");
+    return;
+  };
+  /* disabled legacy product pull
+  const __handlePullFromAffiliateLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setPulling(true);
     try {
@@ -315,7 +343,7 @@ export const MarketplaceAffiliateModal: React.FC<
     } finally {
       setPulling(false);
     }
-  };
+  */
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -325,13 +353,13 @@ export const MarketplaceAffiliateModal: React.FC<
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] mb-1">
               <ShoppingBag className="w-4 h-4" />
-              <span>SHOPEE & LAZADA AFFILIATE OPEN PLATFORM · AUTO PRODUCT PULLER</span>
+              <span>MARKETPLACE INTEGRATION · NOT ACTIVATED</span>
             </div>
             <h2 className="text-lg font-extrabold text-white">
-              ล็อกอินบัญชีนายหน้า Shopee & Lazada เพื่อดึงรายการสินค้าผ่าน Link Affiliate อัตโนมัติ
+              การเชื่อมต่อ Marketplace ยังไม่พร้อมใช้งาน
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              เชื่อมต่อบัญชี Shopee Affiliate และ Lazada LazAffiliate เพื่อซิงค์สินค้าค่าคอมมิชชันสูง แปลงลิงก์ปักตะกร้าพร้อมฝัง Sub-ID และส่งเข้าสตูดิโอสร้างคลิป 9:16 ทันที
+              ต้องผ่านการอนุมัติ Official API, OAuth scopes และการทดสอบกับบัญชีจริงก่อนเปิดใช้
             </p>
           </div>
           <button
@@ -349,7 +377,7 @@ export const MarketplaceAffiliateModal: React.FC<
             <span className="w-2 h-2 rounded-full bg-[#06B6D4]" />
             <span className="text-zinc-400">บัญชีนายหน้าหลัก:</span>
             <span className="text-white font-bold font-mono-tabular">
-              {emailInput || "suwapat787@gmail.com"}
+              {"ยังไม่เชื่อมต่อ"}
             </span>
           </div>
 
@@ -409,7 +437,7 @@ export const MarketplaceAffiliateModal: React.FC<
                   </span>
                 </p>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  {acc?.commission_tier || "Extra Commission Ready"}
+                  {acc?.commission_tier || "Not verified from official provider"}
                 </p>
               </button>
             );
@@ -439,6 +467,7 @@ export const MarketplaceAffiliateModal: React.FC<
             <button
               type="button"
               onClick={() => handleOpenOAuthPopup(activeMp)}
+              disabled
               className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-[#06B6D4]/40 text-xs font-bold text-[#06B6D4] flex items-center gap-1.5 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -457,9 +486,9 @@ export const MarketplaceAffiliateModal: React.FC<
                   <input
                     type="text"
                     required
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="suwapat787@gmail.com"
+                    value=""
+                    disabled
+                    placeholder="Marketplace integration not enabled"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
                   />
                 </div>
@@ -472,9 +501,7 @@ export const MarketplaceAffiliateModal: React.FC<
                 <input
                   type="text"
                   required
-                  value={affiliateIdInput}
-                  onChange={(e) => setAffiliateIdInput(e.target.value)}
-                  placeholder={cfg.defaultAffiliateId}
+                  value="" disabled placeholder="Not configured"
                   className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white font-mono focus:outline-none focus:border-[#06B6D4]"
                 />
               </div>
@@ -490,9 +517,7 @@ export const MarketplaceAffiliateModal: React.FC<
                   <input
                     type="text"
                     required
-                    value={subIdInput}
-                    onChange={(e) => setSubIdInput(e.target.value)}
-                    placeholder={cfg.defaultSubId}
+                    value="" disabled placeholder="Not configured"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-[#06B6D4] font-mono focus:outline-none focus:border-[#06B6D4]"
                   />
                 </div>
@@ -506,8 +531,7 @@ export const MarketplaceAffiliateModal: React.FC<
                   <KeyRound className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
-                    value={appKeyInput}
-                    onChange={(e) => setAppKeyInput(e.target.value)}
+                    value="" disabled
                     placeholder="เว้นว่างได้หากล็อกอินผ่านบัญชีนายหน้าปกติ"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
                   />
@@ -535,8 +559,8 @@ export const MarketplaceAffiliateModal: React.FC<
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                  disabled
+                  className="px-5 py-2 rounded-xl bg-zinc-900 hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   {submitting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -577,8 +601,7 @@ export const MarketplaceAffiliateModal: React.FC<
             <div className="sm:col-span-6">
               <input
                 type="url"
-                value={customLinkInput}
-                onChange={(e) => setCustomLinkInput(e.target.value)}
+                value="" disabled
                 placeholder="วางลิงก์ https://s.shopee.co.th/... หรือ https://s.lazada.co.th/..."
                 className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
@@ -586,8 +609,7 @@ export const MarketplaceAffiliateModal: React.FC<
             <div className="sm:col-span-3">
               <input
                 type="text"
-                value={customNameInput}
-                onChange={(e) => setCustomNameInput(e.target.value)}
+                value="" disabled
                 placeholder="ชื่อสินค้า (ถ้ามี)"
                 className="w-full px-3.5 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
               />
@@ -622,7 +644,7 @@ export const MarketplaceAffiliateModal: React.FC<
                       {prod.marketplace}
                     </span>
                     <span className="text-[#06B6D4] font-bold">
-                      คอมมิชชัน {prod.commission_rate} ({prod.estimated_commission})
+                      ค่าคอมมิชชันยังไม่ยืนยันจาก Official API
                     </span>
                   </div>
                   <p className="text-xs font-bold text-white truncate mt-1">
