@@ -351,11 +351,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const renderStatusText = (status: ProjectStatus) => {
     switch (status) {
       case "ready":
-        return <span className="text-[#06B6D4] font-semibold">พร้อมโพสต์ (Ready)</span>;
+        return <span className="text-[#06B6D4] font-semibold">สถานะเดิม — ยังไม่ยืนยันไฟล์วิดีโอ</span>;
       case "script_ready":
         return <span className="text-sky-400 font-medium">สคริปต์พร้อม (Script Ready)</span>;
       case "rendering":
-        return <span className="text-amber-400 font-medium">กำลังเรนเดอร์ (Rendering)</span>;
+        return <span className="text-amber-400 font-medium">ไม่มี Renderer ที่ยืนยันสถานะได้</span>;
       case "analyzing":
         return <span className="text-indigo-400 font-medium">กำลังวิเคราะห์ (Analyzing)</span>;
       case "failed":
@@ -749,7 +749,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       ? "กำลังเขียนสคริปต์..."
                       : generationStep === "rendering"
                       ? "กำลังเรนเดอร์ 9:16..."
-                      : "กำลังโพสต์อัตโนมัติ..."}
+                      : "Publishing disabled"}
                   </span>
                 </>
               ) : (
@@ -1406,17 +1406,18 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <Send className="w-4 h-4 text-[#06B6D4]" />
-                      <span>แผงควบคุมการโพสต์อัตโนมัติ (Multi-Channel Publisher)</span>
+                      <span>การเผยแพร่ — ปิดใช้งาน</span>
                     </h4>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      เลือกแพลตฟอร์มปลายทางเพื่อโพสต์คลิปทันที หรือตั้งเวลาเข้าคิวอัตโนมัติ
+                      ยังไม่มี Media Artifact และ OAuth Provider ที่ตรวจสอบแล้ว จึงยังเผยแพร่หรือตั้งคิวไม่ได้
                     </p>
                   </div>
 
                   <div className="flex items-center gap-1 bg-[#141419] p-1 rounded-lg border border-zinc-800">
                     <button
                       type="button"
-                      onClick={() => setPublishMode("now")}
+                      disabled
+                       onClick={() => setPublishMode("now")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "now"
                           ? "bg-[#06B6D4] text-[#0E0E11]"
@@ -1427,7 +1428,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPublishMode("schedule")}
+                      disabled
+                       onClick={() => setPublishMode("schedule")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "schedule"
                           ? "bg-[#06B6D4] text-[#0E0E11]"
@@ -1449,7 +1451,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <button
                           key={ch}
                           type="button"
-                          onClick={() => togglePublishChannel(ch)}
+                          disabled
+                           onClick={() => togglePublishChannel(ch)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                             selected
                               ? PLATFORM_META[ch].badgeClass
@@ -1468,7 +1471,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <CalendarClock className="w-3.5 h-3.5 text-[#06B6D4]" />
                         <select
                           value={scheduleTime}
-                          onChange={(e) => setScheduleTime(e.target.value)}
+                          disabled
+                           onChange={(e) => setScheduleTime(e.target.value)}
                           className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                         >
                           <option value="08:00" className="bg-zinc-900">
@@ -1493,7 +1497,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => handlePublishPanelSubmit(activeProject)}
-                      disabled={publishingId === activeProject.id}
+                      disabled
                       className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {publishingId === activeProject.id ? (
@@ -1546,15 +1550,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
                           <div className="shrink-0">
                             {sp.status === "posted" && sp.published_url ? (
-                              <a
-                                href={sp.published_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[#06B6D4] hover:underline inline-flex items-center gap-1 font-medium"
-                              >
-                                <span>โพสต์แล้ว</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
+                              <span className="text-amber-400 inline-flex items-center gap-1 font-medium">
+                                <AlertCircle className="w-3 h-3" />
+                                <span>สถานะเดิม — ยังไม่ยืนยันจาก Provider</span>
+                              </span>
                             ) : sp.status === "needs_connection" ? (
                               <span className="text-rose-400 inline-flex items-center gap-1">
                                 <AlertCircle className="w-3.5 h-3.5" />
