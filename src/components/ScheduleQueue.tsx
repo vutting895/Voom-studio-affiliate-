@@ -84,152 +84,32 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
   const queuedCount = posts.filter((p) => p.status === "queued").length;
 
-  // Create a new ScheduledPost record (POST /entities/ScheduledPost)
+  // Queue creation is disabled until a verified rendered media artifact exists.
   const handleCreateScheduledPost = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetProject =
-      projects.find((p) => p.id === selectedProjectId) || projects[0];
-    if (!targetProject) {
-      onNotify("กรุณาสร้าง VideoProject อย่างน้อย 1 รายการก่อนตั้งเวลาโพสต์");
-      return;
-    }
-
-    setIsCreating(true);
-    try {
-      const defaultCaption =
-        platform === "youtube"
-          ? targetProject.caption_youtube
-          : platform === "instagram"
-          ? targetProject.caption_instagram
-          : platform === "facebook"
-          ? targetProject.caption_facebook
-          : targetProject.caption_tiktok;
-
-      await apiClient.entities.ScheduledPost.create({
-        project_id: targetProject.id,
-        product_name: targetProject.product_name,
-        platform,
-        caption:
-          customCaption.trim() ||
-          defaultCaption ||
-          `พิกัดปักตะกร้า ${targetProject.product_name}`,
-        video_url: targetProject.video_url,
-        scheduled_at: scheduledAt,
-        status: "queued",
-      });
-      await onRefresh();
-      setCustomCaption("");
-      onNotify(
-        `ตั้งเวลาโพสต์ลง ${platform.toUpperCase()} เวลา ${scheduledAt} น. เรียบร้อย`
-      );
-    } catch (err: any) {
-      onNotify(`ตั้งเวลาไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setIsCreating(false);
-    }
+    onNotify("ยังจัดคิวโพสต์ไม่ได้: ระบบยังไม่มีไฟล์วิดีโอจริงที่ผ่านการตรวจสอบ");
   };
 
-  // Trigger immediate publish for single post (POST /functions/publishPost)
-  const handlePublishNow = async (post: ScheduledPost) => {
-    setPublishingId(post.id);
-    try {
-      const updated = (await apiClient.functions.publishPost({
-        post_id: post.id,
-      })) as ScheduledPost;
-      await onRefresh();
-      await loadWorkflowStatus();
-      if (updated.status === "needs_connection") {
-        onNotify(
-          updated.error ||
-            `บัญชี ${post.platform.toUpperCase()} ยังไม่ได้เชื่อมต่อ กรุณาเชื่อมบัญชีในแท็บ Fleet หรือตั้งค่า Connector`
-        );
-      } else {
-        onNotify(
-          `โพสต์คลิป "${post.product_name}" ลง ${post.platform.toUpperCase()} สำเร็จ!`
-        );
-      }
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishNow = async (_post: ScheduledPost) => {
+    onNotify("ปิดการเผยแพร่ไว้จนกว่าจะผ่าน OAuth และ Provider end-to-end");
   };
 
-  // Invoke backend function `publishDuePosts` (due only or force all queued)
-  const handleRunPublishDuePosts = async (forceAllQueued = false) => {
-    if (forceAllQueued) {
-      setIsForcingAllQueued(true);
-    } else {
-      setIsRunningDue(true);
-    }
-    try {
-      const res = await apiClient.functions.publishDuePosts({
-        force_all_queued: forceAllQueued,
-      });
-      await onRefresh();
-      await loadWorkflowStatus();
-      if (res.posted_count > 0) {
-        onNotify(
-          `ฟังก์ชัน publishDuePosts ทำงานสำเร็จ: โพสต์แล้ว ${res.posted_count} รายการ (ตรวจคิว ${res.checked_queued_count} รายการ)`
-        );
-      } else if (res.needs_connection_count > 0) {
-        onNotify(
-          `พบคิวถึงเวลา ${res.due_count} รายการ แต่มี ${res.needs_connection_count} รายการที่ต้องเชื่อมต่อบัญชีก่อนโพสต์`
-        );
-      } else {
-        onNotify(
-          `ฟังก์ชัน publishDuePosts ตรวจสอบ ${res.checked_queued_count} คิวแล้ว (ถึงกำหนดเวลา ${res.due_count} คิว)`
-        );
-      }
-    } catch (err: any) {
-      onNotify(`เรียกใช้ publishDuePosts ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setIsRunningDue(false);
-      setIsForcingAllQueued(false);
-    }
+  const handleRunPublishDuePosts = async (_forceAllQueued = false) => {
+    onNotify("ปิดการรัน publishDuePosts ไว้จนกว่าจะผ่าน Provider end-to-end");
   };
 
-  // Toggle or update Scheduled Workflow interval
-  const handleConfigureWorkflow = async (updates: {
+  const handleConfigureWorkflow = async (_updates: {
     enabled?: boolean;
     interval_seconds?: number;
   }) => {
-    setIsUpdatingWorkflow(true);
-    try {
-      const res = await apiClient.workflows.configurePublishDuePosts(updates);
-      setWorkflowStatus(res.workflow);
-      onNotify(
-        res.workflow.enabled
-          ? `ตั้งค่า Scheduled Workflow (publishDuePosts) ทำงานอัตโนมัติ (${res.workflow.cron_expression}) เรียบร้อย`
-          : "หยุดการทำงานอัตโนมัติของ Scheduled Workflow ชั่วคราวแล้ว"
-      );
-    } catch (err: any) {
-      onNotify(`อัปเดต Scheduled Workflow ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setIsUpdatingWorkflow(false);
-    }
+    onNotify("Scheduled Workflow ถูกปิดใช้งานไว้เพื่อป้องกันการโพสต์ที่ยังไม่ได้ตรวจสอบ");
   };
 
   const handleSaveConnectorToken = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSavingToken(true);
-    try {
-      await apiClient.functions.channelStatus({
-        action: "set_oauth_token",
-        platform: connectorPlatform,
-        oauth_token: connectorToken,
-      });
-      await onRefresh();
-      setConnectorToken("");
-      setShowConnectorModal(false);
-      onNotify(
-        `บันทึก OAuth Access Token สำหรับ ${connectorPlatform.toUpperCase()} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`บันทึก Token ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setIsSavingToken(false);
-    }
+    onNotify("ไม่รับ OAuth token ผ่านหน้าเว็บ กรุณารอการตั้งค่า server-side secret flow ที่ตรวจสอบแล้ว");
+    setConnectorToken("");
+    setShowConnectorModal(false);
   };
 
   const handleDeletePost = async (id: string) => {
@@ -242,22 +122,8 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
     }
   };
 
-  // Re-queue a post back to 'queued' status so `publishDuePosts` can process it again
-  const handleRequeuePost = async (post: ScheduledPost) => {
-    try {
-      await apiClient.entities.ScheduledPost.update(post.id, {
-        status: "queued",
-        scheduled_at: "12:00",
-        published_url: undefined,
-        error: undefined,
-      });
-      await onRefresh();
-      onNotify(
-        `นำ "${post.product_name}" (${post.platform.toUpperCase()}) กลับเข้าคิว 'queued' (เวลา 12:00 น.) พร้อมให้ publishDuePosts ประมวลผลแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`ส่งเข้าคิวใหม่ไม่สำเร็จ: ${err.message}`);
-    }
+  const handleRequeuePost = async (_post: ScheduledPost) => {
+    onNotify("ปิดการนำกลับเข้าคิวไว้จนกว่าจะมี Media Artifact และ Publishing Provider ที่ยืนยันแล้ว");
   };
 
   return (
@@ -288,7 +154,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             {/* Schedule Interval Selector */}
             <select
               value={workflowStatus?.interval_seconds || 180}
-              disabled={isUpdatingWorkflow}
+              disabled
               onChange={(e) =>
                 handleConfigureWorkflow({
                   interval_seconds: Number(e.target.value),
@@ -305,14 +171,14 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             {/* Enable / Pause Scheduled Workflow */}
             <button
               type="button"
-              disabled={isUpdatingWorkflow}
+              disabled
               onClick={() =>
                 handleConfigureWorkflow({
-                  enabled: !(workflowStatus?.enabled ?? true),
+                  enabled: !(workflowStatus?.enabled ?? false),
                 })
               }
               className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                workflowStatus?.enabled ?? true
+                workflowStatus?.enabled ?? false
                   ? "bg-[#06B6D4] text-[#0E0E11]"
                   : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
               }`}
@@ -339,13 +205,13 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             <div className="p-3 rounded-xl bg-[#0E0E11] border border-zinc-800/80">
               <span className="block text-[11px] text-zinc-400">รอบรันสะสม</span>
               <span className="text-lg font-bold font-mono-tabular text-white">
-                {workflowStatus?.total_runs ?? 6} รอบ
+                0 รอบ
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[#0E0E11] border border-zinc-800/80">
               <span className="block text-[11px] text-zinc-400">โพสต์สำเร็จผ่าน Workflow</span>
               <span className="text-lg font-bold font-mono-tabular text-[#06B6D4]">
-                {workflowStatus?.total_posted ?? 12} คลิป
+                0 คลิป
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[#0E0E11] border border-zinc-800/80">
@@ -353,7 +219,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               <span className="text-xs font-semibold font-mono-tabular text-zinc-200 block mt-1">
                 {workflowStatus?.next_run_at
                   ? new Date(workflowStatus.next_run_at).toLocaleTimeString("th-TH")
-                  : "อัตโนมัติ"}
+                  : "ปิดใช้งาน"}
               </span>
             </div>
           </div>
@@ -362,7 +228,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
             <button
               type="button"
               onClick={() => handleRunPublishDuePosts(false)}
-              disabled={isRunningDue || isForcingAllQueued}
+              disabled
               className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white flex items-center gap-2 cursor-pointer"
             >
               {isRunningDue ? (
@@ -569,6 +435,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
             <button
               type="button"
+              disabled
               onClick={() => setShowConnectorModal(!showConnectorModal)}
               className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 cursor-pointer"
             >
@@ -701,7 +568,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
               <button
                 type="button"
                 onClick={() => handleRunPublishDuePosts(false)}
-                disabled={isRunningDue}
+                disabled
                 className="px-4 py-2.5 rounded-xl font-semibold text-xs text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 {isRunningDue ? (
@@ -714,11 +581,11 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
 
               <button
                 type="submit"
-                disabled={isCreating}
+                disabled
                 className="px-5 py-2.5 rounded-xl font-bold text-sm text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>เพิ่มลงตารางโพสต์อัตโนมัติ</span>
+                <span>จัดคิวไม่ได้ — รอวิดีโอจริง</span>
               </button>
             </div>
           </form>
@@ -847,7 +714,7 @@ export const ScheduleQueue: React.FC<ScheduleQueueProps> = ({
                       ) : (
                         <button
                           onClick={() => handlePublishNow(post)}
-                          disabled={publishingId === post.id}
+                          disabled
                           className="px-3 py-1 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-xs font-semibold text-[#06B6D4] inline-flex items-center gap-1 cursor-pointer"
                         >
                           {publishingId === post.id ? (
