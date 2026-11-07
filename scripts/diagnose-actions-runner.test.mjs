@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyJob, classifyLogArchive, parseArgs } from './diagnose-actions-runner.mjs';
+import { classifyJob, classifyLogArchive, parseArgs, sanitizeAnnotationText } from './diagnose-actions-runner.mjs';
 
 test('classifies empty job without runner identity as pre-runner failure', () => {
   assert.equal(classifyJob({ runner_id: 0, runner_name: null, steps: [] }), 'PRE_RUNNER_FAILURE');
@@ -31,4 +31,15 @@ test('parses a repository and multiple run IDs', () => {
 test('rejects missing or non-numeric run IDs', () => {
   assert.throws(() => parseArgs(['--repo', 'owner/repo']), /numeric run IDs/);
   assert.throws(() => parseArgs(['--repo', 'owner/repo', '--runs', '12,abc']), /numeric run IDs/);
+});
+
+test('redacts credentials and caps annotation text before display', () => {
+  const value = sanitizeAnnotationText('Authorization: secret=supersecret Bearer ghp_abcdefghijklmnopqrstuvwxyz123456');
+  assert.doesNotMatch(value, /supersecret|ghp_abcdefghijklmnopqrstuvwxyz123456/);
+  assert.match(value, /\\[REDACTED\\]/);
+  assert.equal(sanitizeAnnotationText('x'.repeat(700)).length, 500);
+});
+
+test('does not expose arbitrary non-string annotation values', () => {
+  assert.equal(sanitizeAnnotationText({ secret: 'hidden' }), '');
 });
