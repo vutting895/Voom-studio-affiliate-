@@ -32,9 +32,9 @@ export function classifyLogArchive(status, body = '') {
 export function sanitizeAnnotationText(value) {
   if (typeof value !== 'string') return '';
   return value
-    .replace(/\\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\\b/gi, '[REDACTED]')
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
-    .replace(/((?:token|secret|password|api[_ -]?key|authorization)\\s*[:=]\\s*)[^\\s,;]+/gi, '$1[REDACTED]')
+    .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/gi, '[REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/((?:token|secret|password|api[_ -]?key|authorization)\s*[:=]\s*)[^\s,;]+/gi, '$1[REDACTED]')
     .slice(0, 500);
 }
 
@@ -166,7 +166,7 @@ function printHelp() {
   process.stdout.write(
     'Read-only GitHub Actions runner diagnostic\n' +
     'Usage: GH_TOKEN=<read-only-token> node scripts/diagnose-actions-runner.mjs --repo OWNER/REPO --runs RUN_ID[,RUN_ID...] [--json]\n' +
-    'Required token access: repository Actions read. This command never reruns or changes workflows.\n',
+    'Required token access: repository Actions read and Checks read. This command never reruns or changes workflows.\n',
   );
 }
 
@@ -203,12 +203,20 @@ async function main() {
         process.stdout.write(
           `  Job ${job.id} ${job.name}: ${job.conclusion}; ${job.classification}; ` +
           `runner=${job.runner_name ?? 'none'} (#${job.runner_id ?? 0}); ` +
-          `steps=${job.step_count}; logs=${job.log_archive}\n`,
+          `steps=${job.step_count}; logs=${job.log_archive}; ` +
+          `annotations=${job.check_annotations.status}(${job.check_annotations.count ?? 'unknown'})\n`,
         );
+        for (const annotation of job.check_annotations.items) {
+          process.stdout.write(
+            `    [${annotation.level ?? 'notice'}] ${annotation.path ?? '(workflow)'}:${annotation.start_line ?? '?'} ` +
+            `${annotation.title || annotation.message || '(no annotation text)'}\n`,
+          );
+        }
       }
     }
     process.stdout.write('\nInterpretation: PRE_RUNNER_FAILURE means no runner identity and no recorded steps. ' +
-      'BLOB_NOT_FOUND means no log archive is available; it is not a source-code test result.\n');
+      'BLOB_NOT_FOUND means no log archive is available; it is not a source-code test result. ' +
+      'HTTP_403 for annotations usually means the token lacks Checks read permission.\n');
   } catch (error) {
     process.stderr.write(`Diagnostic request failed: ${error.message}\n`);
     process.exitCode = 1;
