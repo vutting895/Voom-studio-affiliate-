@@ -40,11 +40,11 @@ For a repeated owner + idempotency key, the same canonical request fingerprint r
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | /internal/v1/jobs/claim | Claim the oldest eligible job |
+| POST | /internal/v1/jobs/claim | Claim the oldest eligible job; optional `?task_type=<allowlisted-type>` filter |
 | POST | /internal/v1/jobs/{job_id}/heartbeat | Extend the current lease |
 | POST | /internal/v1/jobs/{job_id}/result | Submit a validated result |
 
-Claim requires the JOB_WORKER_TOKEN secret. A successful claim returns a one-time lease token; only its SHA-256 hash is stored in D1. Heartbeat and result calls require the raw lease in X-Job-Lease; never log it or include it in notebook output.
+Claim requires the JOB_WORKER_TOKEN secret. A Kaggle worker may pass one allowlisted `task_type` query parameter so it claims only work supported by that notebook version. Without the filter, any eligible task may be claimed. A successful claim returns a one-time lease token; only its SHA-256 hash is stored in D1. Heartbeat and result calls require the raw lease in X-Job-Lease; never log it or include it in notebook output.
 
 Leases expire after 10 minutes and each attempt has an absolute 12-hour deadline. Heartbeats can extend the short lease but never beyond that deadline. A crashed or disconnected notebook does not make the job permanently stuck: an expired lease can be reclaimed while attempts remain. The claim operation is a single conditional SQL UPDATE with RETURNING so concurrent workers cannot successfully claim the same row.
 
