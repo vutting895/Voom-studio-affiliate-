@@ -863,6 +863,10 @@ export default function App() {
         initialPlatform={loginModalPlatform}
         channels={channels}
         onClose={() => setLoginModalOpen(false)}
+        onOpenDashboard={() => {
+          setLoginModalOpen(false);
+          setActiveView("social_accounts");
+        }}
         onRefresh={loadAllData}
         onNotify={notify}
       />
