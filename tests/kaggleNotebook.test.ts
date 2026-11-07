@@ -38,6 +38,7 @@ test("dataset resolver confines inputs to Kaggle input mount", () => {
   assert.match(code, /candidate\.relative_to\(input_root\)/);
   assert.match(code, /MAX_INPUT_BYTES\s*=\s*512\s*\*\s*1024\s*\*\s*1024/);
   assert.match(code, /MAX_ROWS\s*=\s*1_000_000/);
+  assert.match(code, /DATASET_ROW_SCHEMA_INVALID/);
 });
 
 test("worker is disabled by default and uses Kaggle Secrets", () => {
