@@ -623,6 +623,26 @@ export default {
         return jsonResponse(request, env, 200, { ok: true, service: "affiliate-job-api" });
       }
 
+      if (request.method === "GET" && path === "/readyz") {
+        const db = requireDatabase(env);
+        try {
+          const table = await db.prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1",
+          ).bind("affiliate_jobs").first();
+          if (!table || table.name !== "affiliate_jobs") {
+            throwHttp(503, "DATABASE_SCHEMA_NOT_READY", "The Affiliate job schema is not ready.");
+          }
+          return jsonResponse(request, env, 200, {
+            ok: true,
+            service: "affiliate-job-api",
+            dependencies: { database: "ready", schema: "affiliate_jobs" },
+          });
+        } catch (error) {
+          if (error instanceof HttpError) throw error;
+          throwHttp(503, "DATABASE_UNAVAILABLE", "The Affiliate job database is temporarily unavailable.");
+        }
+      }
+
       if (request.method === "POST" && path === "/v1/jobs") {
         return await createJob(request, env);
       }
