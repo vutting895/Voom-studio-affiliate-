@@ -29,6 +29,26 @@ export function classifyLogArchive(status, body = '') {
   return `HTTP_${status}`;
 }
 
+export function extractCheckRunId(checkRunUrl, repository) {
+  if (typeof checkRunUrl !== 'string' || typeof repository !== 'string') return null;
+  try {
+    const parsed = new URL(checkRunUrl);
+    if (
+      parsed.origin !== API_ROOT ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) return null;
+    const prefix = `/repos/${repository}/check-runs/`;
+    if (!parsed.pathname.startsWith(prefix)) return null;
+    const id = parsed.pathname.slice(prefix.length);
+    return /^\\d+$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function sanitizeAnnotationText(value) {
   if (typeof value !== 'string') return '';
   return value
@@ -142,7 +162,10 @@ async function inspectRun(repo, runId, token) {
     step_count: Array.isArray(job.steps) ? job.steps.length : 0,
     classification: classifyJob(job),
     log_archive: await inspectLogArchive(repo, job.id, token),
-    check_annotations: await inspectCheckRunAnnotations(repo, job.id, token),
+    check_run_id: extractCheckRunId(job.check_run_url, repo),
+    check_annotations: extractCheckRunId(job.check_run_url, repo)
+      ? await inspectCheckRunAnnotations(repo, extractCheckRunId(job.check_run_url, repo), token)
+      : { status: 'CHECK_RUN_URL_MISSING_OR_INVALID', count: null, items: [] },
   })));
 
   return {
