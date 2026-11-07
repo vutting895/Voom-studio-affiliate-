@@ -937,44 +937,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           ) : (
             (() => {
               const proj = activeProject;
-              const projChannels = proj.channels || ["tiktok"];
-              const connectedChannelCount = channels.filter(
-                (c) => projChannels.includes(c.platform) && c.status === "connected"
-              ).length;
-              const perfMultiplier =
-                1.0 +
-                connectedChannelCount * 0.25 +
-                ((proj.id.charCodeAt(2) % 5) * 0.1);
-
-              const historyData = [
-                {
-                  day: "D1",
-                  views: Math.round(1500 * perfMultiplier),
-                  engagement: Math.round(350 * perfMultiplier),
-                },
-                {
-                  day: "D2",
-                  views: Math.round(4200 * perfMultiplier),
-                  engagement: Math.round(980 * perfMultiplier),
-                },
-                {
-                  day: "D3",
-                  views: Math.round(9800 * perfMultiplier),
-                  engagement: Math.round(2400 * perfMultiplier),
-                },
-                {
-                  day: "D4",
-                  views: Math.round(16500 * perfMultiplier),
-                  engagement: Math.round(4100 * perfMultiplier),
-                },
-                {
-                  day: "D5",
-                  views: Math.round(28900 * perfMultiplier),
-                  engagement: Math.round(8200 * perfMultiplier),
-                },
-              ];
-              const latestViews =
-                historyData[historyData.length - 1].views.toLocaleString();
+              const historyData: Array<{ day: string; views: number; engagement: number }> = [];
+              const latestViews = "—";
 
               return (
                 <div className="space-y-3">
@@ -989,11 +953,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mt-1 font-mono-tabular">
                           <span className="uppercase text-zinc-300">
-                            {proj.marketplace || "shopee"}
+                            {proj.marketplace || "ไม่ระบุตลาด"}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="text-[#06B6D4] font-semibold">
-                            {proj.price || "฿990"}
+                            {proj.price || "ราคาไม่ระบุ"}
                           </span>
                           <span aria-hidden="true">·</span>
                           {renderStatusText(proj.status)}
@@ -1022,7 +986,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       </button>
                     </div>
 
-                    {/* Mini Chart for Views & Engagement pulling channel data */}
+                    {/* Mini Chart for Views & Engagement (ยังไม่มีข้อมูลจากแพลตฟอร์มจริง) pulling channel data */}
                     <div className="mt-3.5 pt-2.5 border-t border-zinc-800/80 bg-[#0E0E11]/60 rounded-xl p-2.5">
                       <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
                         <span className="font-medium text-zinc-300 flex items-center gap-1">

@@ -278,7 +278,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
             คลังผลงานทั้งหมด (VideoProject Library & Cloud Firestore AI Vault)
           </h2>
           <p className="text-xs text-zinc-400 mt-1">
-            รวมคลังคลิป Affiliate 9:16 พร้อมกราฟวิเคราะห์ Views & Engagement และคลังผลงาน AI ที่บันทึกบน Cloud Firestore แยกเป็นหน้าจัดการโดยเฉพาะ
+            รวมคลังคลิป Affiliate 9:16 พร้อมกราฟวิเคราะห์ Views & Engagement (ยังไม่มีข้อมูลจากแพลตฟอร์มจริง) และคลังผลงาน AI ที่บันทึกบน Cloud Firestore แยกเป็นหน้าจัดการโดยเฉพาะ
           </p>
         </div>
 
@@ -385,44 +385,8 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
               <div className="divide-y divide-zinc-800/70">
                 {filteredProjects.map((proj) => {
                   const isSelected = activeProject?.id === proj.id;
-                  const projChannels = proj.channels || ["tiktok"];
-                  const connectedChannelCount = channels.filter(
-                    (c) => projChannels.includes(c.platform) && c.status === "connected"
-                  ).length;
-                  const perfMultiplier =
-                    1.0 +
-                    connectedChannelCount * 0.25 +
-                    ((proj.id.charCodeAt(2) % 5) * 0.1);
-
-                  const historyData = [
-                    {
-                      day: "D1",
-                      views: Math.round(1500 * perfMultiplier),
-                      engagement: Math.round(350 * perfMultiplier),
-                    },
-                    {
-                      day: "D2",
-                      views: Math.round(4200 * perfMultiplier),
-                      engagement: Math.round(980 * perfMultiplier),
-                    },
-                    {
-                      day: "D3",
-                      views: Math.round(9800 * perfMultiplier),
-                      engagement: Math.round(2400 * perfMultiplier),
-                    },
-                    {
-                      day: "D4",
-                      views: Math.round(16500 * perfMultiplier),
-                      engagement: Math.round(4100 * perfMultiplier),
-                    },
-                    {
-                      day: "D5",
-                      views: Math.round(28900 * perfMultiplier),
-                      engagement: Math.round(8200 * perfMultiplier),
-                    },
-                  ];
-                  const latestViews =
-                    historyData[historyData.length - 1].views.toLocaleString();
+                  const historyData: Array<{ day: string; views: number; engagement: number }> = [];
+                  const latestViews = "—";
 
                   return (
                     <div
@@ -441,11 +405,11 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mt-1 font-mono-tabular">
                             <span className="uppercase text-zinc-300">
-                              {proj.marketplace || "shopee"}
+                              {proj.marketplace || "ไม่ระบุตลาด"}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span className="text-[#06B6D4] font-semibold">
-                              {proj.price || "฿990"}
+                              {proj.price || "ราคาไม่ระบุ"}
                             </span>
                             <span aria-hidden="true">·</span>
                             {renderStatusText(proj.status)}
@@ -571,10 +535,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular mb-1">
                       <span>ID: {activeProject.id}</span>
                       <span aria-hidden="true">·</span>
-                      <span>แบรนด์: {activeProject.brand || "Official Store"}</span>
+                      <span>แบรนด์: {activeProject.brand || "ไม่ระบุแบรนด์"}</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-[#06B6D4] font-semibold">
-                        ราคา: {activeProject.price || "฿1,990"}
+                        ราคา: {activeProject.price || "ราคาไม่ระบุ"}
                       </span>
                     </div>
                     <h3 className="text-xl font-bold text-white leading-snug">

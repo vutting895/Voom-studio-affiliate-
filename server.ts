@@ -16,7 +16,6 @@ import {
 } from "./server/affiliatePersistence.ts";
 import { resolveAuthenticatedOwnerId } from "./server/authenticatedOwner.ts";
 import { registerActiveV2DomainRoutes } from "./server/activeV2Routes.ts";
-import { GoogleGenAI, Type, Modality } from "@google/genai";
 import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
 import {
@@ -146,24 +145,8 @@ app.use("/api/entities", (req, res, nextMiddleware) => {
 
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
-// Gemini SDK Initialization (Server-Side Only)
-function getGenAI() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
-  });
-}
-
 // ============================================================================
-// In-Memory Synchronized Store (Seeded with authentic Thai TikTok Affiliate data)
+// In-memory caches start empty; only verified owner-scoped records may be added.
 // ============================================================================
 
 interface ScriptScene {
@@ -230,165 +213,7 @@ interface UserRecord {
   created_by_id?: string;
 }
 
-let videoProjects: VideoProject[] = [
-  {
-    id: "vp_8849201a",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    marketplace: "shopee",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    tone: "อบอุ่น น่าเชื่อถือ ป้ายยาของใช้ในครัวคุณภาพพรีเมียม",
-    hook: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองใบนี้เลย กระจายความร้อนดีมาก!",
-    voiceover_text:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี!",
-    video_prompt:
-      "Close-up cinematic shot of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a sunlit modern kitchen, warm steam rising, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ครีเอเตอร์ถือหม้อทองเหลืองโชว์หน้ากล้องในครัวแสงธรรมชาติ",
-        voiceover_line: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองแท้ตีมือใบนี้เลย!",
-        on_screen_text: "หม้อทองเหลืองแท้ ตีมือช่างไทย",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "ซูมเนื้อทองเหลืองหนาเงางาม ขณะตั้งไฟอ่อนๆ",
-        voiceover_line: "กระจายความร้อนไวและสม่ำเสมอมาก ทำขนมไม่ติดก้นหม้อ ล้างทำความสะอาดง่ายสุดๆ",
-        on_screen_text: "ร้อนไว ไม่ติดหม้อ ทนทาน 10 ปี+",
-      },
-      {
-        scene_number: 3,
-        duration_seconds: 4,
-        visual_description: "ชี้ไปที่ปุ่มปักตะกร้าด้านล่างซ้ายพร้อมรอยยิ้ม",
-        voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ ราคาพิเศษ 1,990 บาท รีบกดก่อนของหมดนะ!",
-        on_screen_text: "กดตะกร้าเหลือง ฿1,990 ส่งฟรี",
-      },
-    ],
-    caption_tiktok:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    caption_youtube:
-      "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ เหมาะกับครัวไทยยุคใหม่ #Shorts #ครัวไทย",
-    caption_instagram:
-      "ยกระดับห้องครัวด้วยหม้อทองเหลืองแท้ตีมือ เงางาม กระจายความร้อนดีเยี่ยม พิกัดในลิงก์หน้าโปรไฟล์",
-    caption_facebook:
-      "หม้อทองเหลืองแท้ 2 หู งานช่างไทย หนาพิเศษ ร้อนไว ทำแกงและขนมไทยอร่อยขึ้นทันตา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-30T08:15:00Z",
-    updated_date: "2026-10-30T08:18:22Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_7721904b",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    marketplace: "lazada",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    tone: "กระชับ ทันสมัย แก้ปัญหาปวดหลังตรงจุด",
-    hook: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม? เปลี่ยนเก้าอี้ตัวเดียวจบ!",
-    voiceover_text:
-      "ชาวออฟฟิศที่นั่งหน้าคอมนานๆ จนปวดเอว ต้องลองเก้าอี้ Ergonomic ตัวนี้เลย มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง เอนนอนพักสายตาได้ถึง 135 องศา กดตะกร้าซ้ายมือได้เลย!",
-    video_prompt:
-      "Modern home office setup with an ergonomic mesh chair, smooth camera pan highlighting adjustable lumbar support and breathable mesh back, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ภาพคนนั่งทำงานจับหลังตัวเองด้วยอาการเมื่อยล้า ก่อนสลับมาที่เก้าอี้ตัวใหม่",
-        voiceover_line: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม?",
-        on_screen_text: "บอกลาอาการปวดหลังออฟฟิศซินโดรม",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "สาธิตการปรับพนักพิงหลัง 135 องศา และพนักพิงศีรษะ",
-        voiceover_line: "ตัวนี้มี Lumbar Support รับสรีระเอวเป๊ะ ตาข่ายโปร่งสบาย ไม่เก็บความร้อน",
-        on_screen_text: "รองรับสรีระ ระบายอากาศดีเยี่ยม",
-      },
-    ],
-    caption_tiktok:
-      "ชาว WFH ต้องมี! เก้าอี้เพื่อสุขภาพนั่งสบายไม่ปวดเอว เอนนอนได้ 135 องศา #เก้าอี้สุขภาพ #จัดโต๊ะคอม #ปักตะกร้า",
-    caption_youtube: "รีวิวเก้าอี้ Ergonomic งบ 3 พันต้นๆ คุ้มไหมสำหรับคนนั่งทำงานนาน #Shorts",
-    caption_instagram: "ไอเท็มช่วยชีวิตชาวออฟฟิศ เก้าอี้ Ergonomic ดีไซน์มินิมอล นั่งสบายตลอดวัน",
-    caption_facebook: "ลดอาการปวดหลังจากการทำงานด้วยเก้าอี้สุขภาพ ErgoWork ปรับได้ทุกสัดส่วน",
-    hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-    channels: ["tiktok", "facebook"],
-    auto_post: true,
-    status: "script_ready",
-    created_date: "2026-10-30T14:20:00Z",
-    updated_date: "2026-10-30T14:21:10Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_5510398c",
-    product_link: "https://shopee.co.th/wireless-lavalier-mic-typec-noise-cancel-i.88312.11902",
-    marketplace: "shopee",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    brand: "SoundFlow Studio",
-    price: "฿590",
-    key_benefits: [
-      "ชิปตัดเสียงรบกวนรอบข้างอัตโนมัติ เสียงคมชัดระดับสตูดิโอ",
-      "เสียบตัวรับสัญญาณเข้ามือถือใช้ได้ทันที ไม่ต้องลงแอป",
-      "ระยะรับส่งสัญญาณไกล 30 เมตร แบตอึดพร้อมกล่องชาร์จ",
-    ],
-    target_audience: "แม่ค้าไลฟ์สด นายหน้า TikTok และครีเอเตอร์สายรีวิว",
-    tone: "ตื่นเต้น เทียบเสียงก่อน-หลังชัดเจน ปิดการขายไว",
-    hook: "ลองฟังเสียงตอนยังไม่เปิดโหมดตัดเสียงรบกวน กับตอนเปิดแล้ว ต่างกันขนาดนี้ในงบหลักร้อย!",
-    voiceover_text:
-      "ใครอัดคลิปขายของนอกบ้านแล้วเสียงลมเข้าฟังไม่รู้เรื่อง แนะนำไมค์ไร้สายตัวนี้เลย เสียบปุ๊บใช้ได้ปั๊บ ตัดเสียงรบกวนเนียนกริบ เสียงพูดชัดใสเหมือนอัดในห้องส่ง กดสั่งที่ตะกร้าเหลืองได้เลย!",
-    video_prompt:
-      "Creator testing a sleek compact wireless lavalier microphone clipped to collar outdoors, clean audio waveform overlay, 9:16 vertical format.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 4,
-        visual_description: "ทดสอบเสียงพูดกลางแจ้งเปรียบเทียบตอนเปิดโหมดตัดเสียงรบกวน",
-        voiceover_line: "ลองฟังความต่างของเสียงตอนเปิดโหมด AI Noise Cancel ดูสิ ชัดกริบ!",
-        on_screen_text: "ทดสอบไมค์ไร้สาย งบ 590.-",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 4,
-        visual_description: "โชว์เคสชาร์จขนาดพกพาและหัวเสียบ Type-C",
-        voiceover_line: "เสียบตูดชาร์จมือถือปุ๊บ อัดคลิปปักตะกร้าได้ทันที แบตอึด 24 ชั่วโมง",
-        on_screen_text: "เสียบใช้ได้ทันที ไม่ต้องเชื่อมบลูทูธ",
-      },
-    ],
-    caption_tiktok:
-      "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #อุปกรณ์ไลฟ์สด #นายหน้าTikTok",
-    caption_youtube: "ทดสอบไมค์ไร้สายงบ 590 บาท ตัดเสียงรบกวนได้จริงไหม? #Shorts",
-    caption_instagram: "พกตัวเดียวจบ อัดรีวิวคาเฟ่หรือกลางแจ้งเสียงก็ใสกริบ",
-    caption_facebook: "ไมค์ไร้สายหนีบปกเสื้อพร้อมกล่องชาร์จ ตัดเสียงรบกวนอัตโนมัติ",
-    hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    channels: ["tiktok", "youtube"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-31T01:05:00Z",
-    updated_date: "2026-10-31T01:09:45Z",
-    created_by_id: "usr_01",
-  },
-];
+let videoProjects: VideoProject[] = [];
 
 let scheduledPosts: ScheduledPost[] = [];
 
@@ -406,32 +231,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
 }
 
 
-let users: UserRecord[] = [
-  {
-    id: "usr_01",
-    email: process.env.ADMIN_EMAIL || "",
-    full_name: "Suwapat Affiliate Lead",
-    role: "admin",
-    created_date: "2026-09-01T00:00:00Z",
-    updated_date: "2026-10-31T00:00:00Z",
-  },
-  {
-    id: "usr_02",
-    email: "ops.alpha@paktakra.com",
-    full_name: "Nattapong Fleet Operator",
-    role: "user",
-    created_date: "2026-09-14T10:30:00Z",
-    updated_date: "2026-10-29T16:15:00Z",
-  },
-  {
-    id: "usr_03",
-    email: "content.beta@paktakra.com",
-    full_name: "Pimchanok Script Specialist",
-    role: "user",
-    created_date: "2026-10-02T09:00:00Z",
-    updated_date: "2026-10-30T11:45:00Z",
-  },
-];
+let users: UserRecord[] = [];
 
 let channelsState: Array<{
   id: string;
@@ -586,9 +386,9 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
     product_link: req.body.product_link || "",
     marketplace: req.body.marketplace || (req.body.product_link?.includes("lazada") ? "lazada" : "shopee"),
-    product_name: req.body.product_name || "สินค้าใหม่จากลิงก์",
-    brand: req.body.brand || "Affiliate Partner",
-    price: req.body.price || "฿990",
+    product_name: typeof req.body.product_name === "string" ? req.body.product_name.trim() : "",
+    brand: typeof req.body.brand === "string" ? req.body.brand.trim() : "",
+    price: typeof req.body.price === "string" ? req.body.price.trim() : "",
     key_benefits: req.body.key_benefits || [],
     target_audience: req.body.target_audience || "ลูกค้าทั่วไป",
     tone: req.body.tone || "ป้ายยา กระชับ น่าสนใจ",
@@ -608,7 +408,7 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: resolveAuthenticatedOwnerId(req as express.Request & { tenantId?: string }),
   };
 
   videoProjects.unshift(newRecord);
@@ -1468,68 +1268,7 @@ interface ContentIdeationSchedule {
   recent_ideas: ContentIdeaRecord[];
 }
 
-const dailyTrendIdeationPool = [
-  {
-    trend_keyword: "#พัดลมไอเย็นพกพา #ไอเท็มหน้าร้อนTikTok",
-    product_link: "https://shopee.co.th/ice-cooling-handheld-fan-turbo-100-speed-i.88102.44192",
-    marketplace: "shopee" as const,
-    product_name: "พัดลมพกพาแผ่นทำความเย็น 반도체 ปรับความแรง 100 ระดับ ลมเทอร์โบเย็นเฉียบใน 3 วินาที",
-    brand: "CoolJet Thailand",
-    price: "฿359",
-    tone: "ป้ายยาของใช้พกพา ทดสอบความเย็นจริง ปิดการขายไว",
-    target_audience: "คนเดินทาง BTS/MRT นักศึกษา พนักงานออฟฟิศที่ต้องการคลายร้อนทันที",
-    viral_hook: "เดินตากแดดเมืองไทยยังไงให้หน้าไม่เยิ้ม? ดูแผ่นทำความเย็นพัดลมตัวนี้ขึ้นฝ้าไอน้ำใน 3 วิ!",
-    angle_rationale: "กำลังติดอันดับ 1 สินค้าขายดีหมวด Gadget พกพาบน Shopee และ TikTok Shop ยอดค้นหาพุ่ง +340% ในสัปดาห์นี้",
-  },
-  {
-    trend_keyword: "#เครื่องชงกาแฟแคปซูลมินิ #โฮมคาเฟ่คอนโด",
-    product_link: "https://www.lazada.co.th/products/espresso-capsule-coffee-maker-20bar-mini-i994812.html",
-    marketplace: "lazada" as const,
-    product_name: "เครื่องชงกาแฟสดแรงดัน 20 บาร์ ใช้ได้ทั้งกาแฟบดและแคปซูล ขนาดมินิวางมุมโต๊ะทำงานได้",
-    brand: "BrewCraft Studio",
-    price: "฿1,590",
-    tone: "รีวิวโฮมคาเฟ่ มู้ดอบอุ่น ประหยัดค่ากาแฟรายเดือน",
-    target_audience: "สายดื่มกาแฟทุกเช้า คนทำงาน WFH และชาวคอนโดที่อยากประหยัดค่ากาแฟแก้วละร้อย",
-    viral_hook: "เลิกซื้อกาแฟแก้วละ 120 ไปได้เลย! เครื่องชง 20 บาร์ตัวนี้กดปุ่มเดียวได้ครีม่าหนาฟูเหมือนคาเฟ่ดัง",
-    angle_rationale: "เทรนด์ประหยัดค่าใช้จ่ายสายออฟฟิศ (Cost-per-Cup Angle) สร้างยอดแชร์และยอดกดตะกร้าสูงมากในช่วงเช้า 08:00–10:30 น.",
-  },
-  {
-    trend_keyword: "#เซรั่มวิตซีเกาหลี #กู้ผิวโทรมข้ามคืน",
-    product_link: "https://shopee.co.th/pure-vitamin-c20-glow-ampoule-korea-i.55129.88310",
-    marketplace: "shopee" as const,
-    product_name: "แอมพูลวิตามินซีเข้มข้น 20% ผสานกลูต้าไธโอนและไฮยาลูรอน ลดรอยดำผิวกระจ่างใส",
-    brand: "Lumiere Skin Seoul",
-    price: "฿490",
-    tone: "บิวตี้สายวิทย์ โชว์เนื้อสัมผัสจริง เปรียบเทียบก่อน-หลังใช้",
-    target_audience: "คนนอนดึก ผิวหมองคล้ำ มีรอยสิวที่ต้องการเห็นผลลัพธ์ผิวโกลว์ไว",
-    viral_hook: "นอนตีสองทุกวันแต่ทำไมผิวยังฉ่ำเหมือนนอนเต็มอิ่ม 8 ชั่วโมง? ความลับอยู่ที่แอมพูลขวดสีชาขวดนี้!",
-    angle_rationale: "หมวดสกินแคร์กู้ผิวเร่งด่วนมียอด Conversion สูงสุดในช่วงเวลา 20:30–23:00 น. โดยเฉพาะคลิปโชว์เนื้อเซรั่มซูมใกล้",
-  },
-  {
-    trend_keyword: "#หม้อทอดไร้น้ำมันกระจกใส #เมนูคลีนทำง่าย",
-    product_link: "https://www.lazada.co.th/products/glass-air-fryer-55l-360-view-digital-i773190.html",
-    marketplace: "lazada" as const,
-    product_name: "หม้อทอดไร้น้ำมันโถแก้วใส Borosilicate 5.5 ลิตร มองเห็นอาหารสุกกรอบแบบ 360 องศา",
-    brand: "KitchPro Official",
-    price: "฿1,190",
-    tone: "ทำอาหารยั่วน้ำลาย เสียงกรอบ ASMR ป้ายยาของแต่งครัว",
-    target_audience: "คนทำอาหารกินเองที่หอพัก/คอนโด สายคลีน และแม่บ้านยุคใหม่",
-    viral_hook: "ฟังเสียงหมูกรอบชิ้นนี้! ไม่ใช้น้ำมันสักหยดแถมมองเห็นตอนหนังพองฟูคาตาแบบ 360 องศา!",
-    angle_rationale: "คลิปแนว ASMR เสียงอาหารกรอบคู่กับโถแก้วใสมองเห็นข้างใน ดึงอัตราดูจบคลิป (Watch Time) สูงกว่าหม้อทึบทั่วไป 2.4 เท่า",
-  },
-  {
-    trend_keyword: "#ขาตั้งกล้องตามใบหน้าAI #ถ่ายคลิปคนเดียวไม่ง้อช่าง",
-    product_link: "https://shopee.co.th/ai-auto-face-tracking-tripod-360-rotation-i.61209.11902",
-    marketplace: "shopee" as const,
-    product_name: "ไม้เซลฟี่และขาตั้งกล้อง AI หมุนตามใบหน้าอัตโนมัติ 360 องศา ไม่ต้องง้อแอปพร้อมไฟอ่านหน้า",
-    brand: "CreatorGear TH",
-    price: "฿550",
-    tone: "สาธิตฟีเจอร์ล้ำๆ สำหรับแม่ค้าออนไลน์และสายถ่ายคลิป",
-    target_audience: "ครีเอเตอร์มือใหม่ แม่ค้าไลฟ์สด และคนชอบถ่ายคลิปเต้น/ทำอาหารคนเดียว",
-    viral_hook: "ถ่ายรีวิวขายของคนเดียวยังไงให้กล้องแพนตามเหมือนมีตากล้องส่วนตัว? แค่ยกมือสั่งงานแบบนี้!",
-    angle_rationale: "สินค้ากลุ่มอุปกรณ์ช่วยไลฟ์สดและทำคลิปขายดีต่อเนื่องในกลุ่มนายหน้า TikTok และครีเอเตอร์สายรีวิว",
-  },
-];
+
 
 let ideationScheduleState: ContentIdeationSchedule = {
   enabled: false,
@@ -1729,336 +1468,16 @@ function computeNextDailyRunLabel(dailyTimes: string[], enabled = false): string
   return `พรุ่งนี้ ${sorted[0]} น. (เวลาไทย)`;
 }
 
-async function executeContentIdeationBatch(options: {
+async function executeContentIdeationBatch(_options: {
   batch_size?: number;
   sources?: IdeationSourceType[];
   custom_niche_keyword?: string;
   target_channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
   auto_publish_immediately?: boolean;
-}) {
-  const batchSize = Math.min(Math.max(Number(options.batch_size) || 3, 1), 5);
-  const activeSources: IdeationSourceType[] =
-    Array.isArray(options.sources) && options.sources.length > 0
-      ? options.sources
-      : ideationScheduleState.sources_enabled;
-  const targetChannels: ("tiktok" | "youtube" | "instagram" | "facebook")[] =
-    Array.isArray(options.target_channels) && options.target_channels.length > 0
-      ? options.target_channels
-      : ["tiktok", "youtube", "instagram", "facebook"];
-  const autoPublish = false;
-  const nicheHint = (
-    options.custom_niche_keyword ?? ideationScheduleState.custom_niche_keyword
-  ).trim();
-
-  const generatedIdeas: ContentIdeaRecord[] = [];
-  const createdProjects: VideoProject[] = [];
-  const createdPosts: ScheduledPost[] = [];
-  const ai = getGenAI();
-
-  const sampleVideos = [
-    "/src/assets/videos/brass-pot-demo.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-
-  const primeTimeSlots = ["12:00", "18:30", "20:30", "21:45", "22:30", "08:30"];
-
-  for (let i = 0; i < batchSize; i++) {
-    const nowIso = new Date().toISOString();
-    const sourceType = activeSources[i % activeSources.length];
-    const poolIdx = (ideationScheduleState.total_ideas_generated + i) % dailyTrendIdeationPool.length;
-    const baseTrendItem = dailyTrendIdeationPool[poolIdx];
-
-    let sourceLabel = "เทรนด์ขายดี Shopee / Lazada / TikTok รายวัน";
-    let trendKeyword = nicheHint ? `#${nicheHint.replace(/\s+/g, "")} ${baseTrendItem.trend_keyword}` : baseTrendItem.trend_keyword;
-    let productName = nicheHint
-      ? `${nicheHint} รุ่นขายดี (${baseTrendItem.product_name.slice(0, 38)})`
-      : baseTrendItem.product_name;
-    let productLink = baseTrendItem.product_link;
-    let marketplace: "shopee" | "lazada" = baseTrendItem.marketplace;
-    let price = baseTrendItem.price;
-    let viralHook = baseTrendItem.viral_hook;
-    let angleRationale = baseTrendItem.angle_rationale;
-    let remixedFromId: string | undefined;
-    let remixedFromName: string | undefined;
-    let groundingUrls: string[] = [];
-
-    if (sourceType === "project_remix" && videoProjects.length > 0) {
-      sourceLabel = "วิเคราะห์ต่อยอดจากโปรเจกต์เดิมที่ทำยอดวิวได้ดี";
-      const sourceProj = videoProjects[i % videoProjects.length];
-      remixedFromId = sourceProj.id;
-      remixedFromName = sourceProj.product_name || "โปรเจกต์ขายดีในระบบ";
-      marketplace = sourceProj.marketplace || "shopee";
-      productLink = sourceProj.product_link;
-      price = sourceProj.price || "฿990";
-      const remixAngles = [
-        "เปรียบเทียบชัดๆ ทำไมรุ่นนี้คุ้มกว่าของทั่วไปในตลาด 3 เท่า",
-        "ทดสอบใช้งานจริงแบบไม่ตัดต่อ พิสูจน์จุดที่คนถามเข้ามาเยอะที่สุด",
-        "คำนวณความคุ้มค่าต่อวัน ซื้อครั้งเดียวประหยัดงบไปได้เป็นปี",
-      ];
-      const chosenAngle = remixAngles[i % remixAngles.length];
-      productName = `${sourceProj.product_name} — [มุมคอนเทนต์ใหม่: ${chosenAngle}]`;
-      trendKeyword = `#รีวิวพลิกมุม #ต่อยอดคลิปไวรัล ${sourceProj.hashtags?.[0] || "#ปักตะกร้า"}`;
-      viralHook = `คนถามมาเยอะมากจากคลิปที่แล้ว! วันนี้มาพิสูจน์ "${sourceProj.product_name?.slice(0, 32)}" ให้ดูชัดๆ คาตา!`;
-      angleRationale = `ต่อยอดจากโปรเจกต์ ${sourceProj.id} โดยปรับมุมขายเป็น "${chosenAngle}" เพื่อเก็บตกกลุ่มลูกค้าที่ยังลังเลและขยายฐานผู้ชมใหม่`;
-    } else if (sourceType === "google_search") {
-      sourceLabel = "ค้นหาเทรนด์ไวรัลเรียลไทม์ด้วย Google Search Grounding";
-      trendKeyword = nicheHint
-        ? `#เทรนด์ไวรัลวันนี้ #${nicheHint.replace(/\s+/g, "")}`
-        : `#เทรนด์ไวรัลTikTokไทย ${baseTrendItem.trend_keyword}`;
-
-      if (ai) {
-        try {
-          const searchPrompt = `ค้นหาเทรนด์สินค้าขายดีหรือไอเท็มไวรัลในไทยวันนี้ ${
-            nicheHint ? `เกี่ยวกับ "${nicheHint}"` : "บน Shopee Lazada และ TikTok Shop"
-          } แล้วสรุปไอเดียทำคลิปสั้นปักตะกร้า 1 รายการ ตอบเป็นภาษาไทยสั้นๆ พร้อมชื่อสินค้า จุดขาย และประโยคเปิดคลิป 3 วินาทีแรก`;
-          const searchRes = await ai.models.generateContent({
-            model: "gemini-3.8-flash",
-            contents: searchPrompt,
-            config: {
-              tools: [{ googleSearch: {} }],
-            },
-          });
-          const chunks =
-            searchRes.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-          groundingUrls = chunks
-            .map((c: any) => c.web?.uri)
-            .filter((u: any): u is string => typeof u === "string")
-            .slice(0, 3);
-        } catch {
-          // Fallback URLs if search tool is unavailable
-        }
-      }
-      if (groundingUrls.length === 0) {
-        groundingUrls = [
-          "https://shopee.co.th/campaigns/top-trending",
-          "https://www.lazada.co.th/shop-bestsellers/",
-        ];
-      }
-      angleRationale = `สังเคราะห์จากคำค้นหายอดนิยมแบบเรียลไทม์ผ่าน Google Search Grounding (${
-        nicheHint || "หมวดสินค้าขายดีประจำวัน"
-      }) พร้อมผูกมุกเปิดคลิปให้ตรงกับความสนใจของผู้ซื้อวันนี้`;
-    }
-
-    // Generate full 4-scene script & 4-platform captions via Gemini 3.8 Flash (with instant structured fallback)
-    let scriptScenes: ScriptScene[] = [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "เปิดคลิป 3 วินาทีแรก โชว์ผลลัพธ์การใช้สินค้าแบบซูมชัดๆ ดึงสายตาหยุดนิ้วคนเลื่อนผ่าน",
-        voiceover_line: viralHook,
-        on_screen_text: "หยุดดู 3 วิ! ไอเท็มกำลังไวรัล",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 4,
-        visual_description: "สาธิตการแก้ปัญหาด้วยฟีเจอร์เด่นของสินค้า เปรียบเทียบก่อนและหลังใช้งาน",
-        voiceover_line: `ใครที่เคยเจอปัญหาเดิมๆ บอกเลยว่า ${productName.slice(0, 30)} ตัวนี้เข้ามาช่วยชีวิตได้จริง`,
-        on_screen_text: "แก้ตรงจุด เห็นผลตั้งแต่ครั้งแรก",
-      },
-      {
-        scene_number: 3,
-        duration_seconds: 4,
-        visual_description: "ซูมดีเทลวัสดุและโชว์รีวิวความประทับใจจริงในแสงสตูดิโอคมชัด",
-        voiceover_line: "งานประกอบเนี๊ยบ วัสดุเกรดพรีเมียม คุ้มเกินราคาที่จ่ายไปหลายเท่าตัว",
-        on_screen_text: `คุ้มราคาเพียง ${price}`,
-      },
-      {
-        scene_number: 4,
-        duration_seconds: 4,
-        visual_description: "ครีเอเตอร์ชี้ไปที่ปุ่มตะกร้าเหลืองมุมซ้ายล่าง พร้อมขึ้นป้ายโปรโมชั่นส่งฟรี",
-        voiceover_line: "ตอนนี้มีโปรลดพิเศษจำนวนจำกัด กดสั่งที่พิกัดตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!",
-        on_screen_text: `พิกัดตะกร้าเหลือง ${price} ส่งฟรี!`,
-      },
-    ];
-
-    let voiceoverText = scriptScenes.map((s) => s.voiceover_line).join(" ");
-    let captionTiktok = `${viralHook} พิกัดในตะกร้าเหลืองซ้ายมือเลย! ${trendKeyword} #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`;
-    let captionYoutube = `${viralHook} รีวิวจัดเต็มคุ้มไหมต้องดู! #Shorts ${trendKeyword} #ปักตะกร้า`;
-    let captionInstagram = `ป้ายยาไอเท็มเด็ดวันนี้: ${productName} (${price}) พิกัดลิงก์หน้าโปรไฟล์เลย ${trendKeyword}`;
-    let captionFacebook = `บอกต่อของดีที่กำลังฮิตสุดๆ: ${productName} ราคาพิเศษ ${price} พิกัดสั่งซื้อในคอมเมนต์แรกครับ ${trendKeyword}`;
-
-    if (ai) {
-      try {
-        const scriptRes = await ai.models.generateContent({
-          model: "gemini-3.8-flash",
-          contents: `สร้างสคริปต์คลิปสั้นปักตะกร้า 4 ฉาก สำหรับสินค้า "${productName}" (ราคา ${price}, แหล่งไอเดีย: ${sourceLabel}, คำค้นหาเทรนด์: ${trendKeyword}) ตอบเป็น JSON`,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                viral_hook: { type: Type.STRING },
-                angle_rationale: { type: Type.STRING },
-                voiceover_text: { type: Type.STRING },
-                script_scenes: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      scene_number: { type: Type.INTEGER },
-                      duration_seconds: { type: Type.INTEGER },
-                      visual_description: { type: Type.STRING },
-                      voiceover_line: { type: Type.STRING },
-                      on_screen_text: { type: Type.STRING },
-                    },
-                  },
-                },
-                caption_tiktok: { type: Type.STRING },
-                caption_youtube: { type: Type.STRING },
-                caption_instagram: { type: Type.STRING },
-                caption_facebook: { type: Type.STRING },
-              },
-            },
-          },
-        });
-        const parsed = JSON.parse((scriptRes.text ?? "{}").trim());
-        if (parsed.viral_hook) viralHook = parsed.viral_hook;
-        if (parsed.angle_rationale) angleRationale = parsed.angle_rationale;
-        if (parsed.voiceover_text) voiceoverText = parsed.voiceover_text;
-        if (Array.isArray(parsed.script_scenes) && parsed.script_scenes.length > 0) {
-          scriptScenes = parsed.script_scenes;
-        }
-        if (parsed.caption_tiktok) captionTiktok = parsed.caption_tiktok;
-        if (parsed.caption_youtube) captionYoutube = parsed.caption_youtube;
-        if (parsed.caption_instagram) captionInstagram = parsed.caption_instagram;
-        if (parsed.caption_facebook) captionFacebook = parsed.caption_facebook;
-      } catch {
-        // Keep high-converting structured script fallback
-      }
-    }
-
-    const renderedVideoUrl =
-      sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
-
-    const newProject: VideoProject = {
-      id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
-      product_link: productLink,
-      marketplace,
-      product_name: productName,
-      brand: baseTrendItem.brand,
-      price,
-      key_benefits: [
-        `คิดคอนเทนต์อัตโนมัติจาก: ${sourceLabel}`,
-        angleRationale,
-        "สคริปต์ 4 ฉากพร้อมพากย์ไทยและจัดคิวโพสต์ 4 ช่องทางครบวงจร",
-      ],
-      target_audience: baseTrendItem.target_audience,
-      tone: baseTrendItem.tone,
-      hook: viralHook,
-      voiceover_text: voiceoverText,
-      video_prompt: `9:16 vertical commercial video showcasing ${productName}, crisp studio lighting, dynamic creator presentation.`,
-      script_scenes: scriptScenes,
-      caption_tiktok: captionTiktok,
-      caption_youtube: captionYoutube,
-      caption_instagram: captionInstagram,
-      caption_facebook: captionFacebook,
-      hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
-      video_url: renderedVideoUrl,
-      channels: targetChannels,
-      auto_post: true,
-      status: "ready",
-      created_date: nowIso,
-      updated_date: nowIso,
-      created_by_id: "usr_01",
-    };
-
-    videoProjects.unshift(newProject);
-    createdProjects.push(newProject);
-
-    const queuedPostIds: string[] = [];
-    const scheduledSlots: string[] = [];
-
-    targetChannels.forEach((plat, chIdx) => {
-      const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
-      scheduledSlots.push(slot);
-      const postRecord: ScheduledPost = {
-        id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
-        project_id: newProject.id,
-        product_name: newProject.product_name,
-        platform: plat,
-        caption:
-          plat === "youtube"
-            ? newProject.caption_youtube
-            : plat === "instagram"
-            ? newProject.caption_instagram
-            : plat === "facebook"
-            ? newProject.caption_facebook
-            : newProject.caption_tiktok,
-        video_url: newProject.video_url,
-        scheduled_at: slot,
-        status: "queued",
-        published_url: undefined,
-        created_date: nowIso,
-        updated_date: nowIso,
-        created_by_id: "usr_01",
-      };
-      scheduledPosts.unshift(postRecord);
-      createdPosts.push(postRecord);
-      queuedPostIds.push(postRecord.id);
-    });
-
-    const ideaRecord: ContentIdeaRecord = {
-      id: `idea_${Math.random().toString(36).substring(2, 9)}`,
-      source_type: sourceType,
-      source_label: sourceLabel,
-      trend_keyword: trendKeyword,
-      product_name: productName,
-      product_link: productLink,
-      marketplace,
-      price,
-      viral_hook: viralHook,
-      angle_rationale: angleRationale,
-      remixed_from_project_id: remixedFromId,
-      remixed_from_product_name: remixedFromName,
-      search_grounding_urls: groundingUrls.length > 0 ? groundingUrls : undefined,
-      project_id: newProject.id,
-      video_url: renderedVideoUrl,
-      queued_post_ids: queuedPostIds,
-      target_channels: targetChannels,
-      scheduled_slots: scheduledSlots,
-      auto_published: autoPublish,
-      created_at: nowIso,
-    };
-
-    generatedIdeas.push(ideaRecord);
-  }
-
-  const finishedIso = new Date().toISOString();
-  ideationScheduleState.total_ideas_generated += generatedIdeas.length;
-  ideationScheduleState.total_batches_completed += 1;
-  ideationScheduleState.last_run_at = finishedIso;
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
+}): Promise<never> {
+  throw new Error(
+    "IDEATION_EXECUTION_UNAVAILABLE: live product sourcing and a verified zero-cost media worker are not configured."
   );
-  ideationScheduleState.recent_ideas = [
-    ...generatedIdeas,
-    ...ideationScheduleState.recent_ideas,
-  ].slice(0, 24);
-
-  autoPilotState.total_cycles_completed += 1;
-  autoPilotState.total_videos_rendered += createdProjects.length;
-  autoPilotState.last_run_at = finishedIso;
-  autoPilotState.recent_logs = [
-    {
-      id: `log_idea_${Math.random().toString(36).substring(2, 9)}`,
-      timestamp: finishedIso,
-      stage: "publish" as const,
-      title: `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${generatedIdeas.length} โปรเจกต์ (${createdPosts.length} คิวโพสต์)`,
-      detail: `ดึงไอเดียจาก ${activeSources.join(", ")} พร้อมเรนเดอร์และส่งเข้าคิวโพสต์ ${targetChannels.join(", ").toUpperCase()}`,
-      status: "completed" as const,
-    },
-    ...autoPilotState.recent_logs,
-  ].slice(0, 16);
-
-  return {
-    generated_ideas: generatedIdeas,
-    created_projects: createdProjects,
-    created_posts: createdPosts,
-    schedule: ideationScheduleState,
-    auto_pilot: autoPilotState,
-  };
 }
 
 const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
@@ -2227,166 +1646,17 @@ app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
 // 6. Gemini Interactions API Creative Suite & Multi-Turn Chatbot Endpoints
 // ============================================================================
 
-// A. Generate Video from Text OR Animate Image into Video (gemini-omni-1.1-flash via Interactions API)
-app.post("/api/ai/generate-video", async (req, res) => {
-  const {
-    prompt = "A cinematic close-up of a Thai creator showcasing a handcrafted golden brass cooking pot in a sunlit modern kitchen.",
-    aspect_ratio = "9:16",
-    duration = "5s",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interaction = await ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 300000 }
-      );
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (error: any) {
-      console.error("Video generation provider failed:", error?.message || error);
-      return res.status(503).json({
-        ok: false,
-        error: "Video generation provider failed or is not configured. No sample clip is returned as generated output.",
-        code: "VIDEO_GENERATION_UNAVAILABLE",
-      });
-    }
-  }
-
+// A. Video generation remains disabled until a verified zero-cost or separately approved renderer is available.
+app.post("/api/ai/generate-video", (_req, res) => {
   return res.status(503).json({
     ok: false,
-    error: "Video generation provider is not configured. No sample clip is returned as generated output.",
     code: "VIDEO_GENERATION_UNAVAILABLE",
-    aspect_ratio: validAspectRatio,
+    execution_implemented: false,
+    error: "No verified zero-cost video renderer is configured.",
   });
 });
 
-// Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
-function buildFreeStudioSvgDataUri(
-  promptText: string,
-  stylePreset: string,
-  aspectRatio: string,
-  seed: number
-): string {
-  const dims: Record<string, { w: number; h: number }> = {
-    "1:1": { w: 1024, h: 1024 },
-    "9:16": { w: 768, h: 1365 },
-    "16:9": { w: 1365, h: 768 },
-    "3:4": { w: 864, h: 1152 },
-  };
-  const { w, h } = dims[aspectRatio] || dims["1:1"];
-
-  const palettes = [
-    { bg1: "#0E0E11", bg2: "#1E2235", accent: "#C6F24E", glow: "#38BDF8" },
-    { bg1: "#120D1D", bg2: "#2A1842", accent: "#F472B6", glow: "#C084FC" },
-    { bg1: "#0B1614", bg2: "#13332C", accent: "#34D399", glow: "#FBBF24" },
-    { bg1: "#18110B", bg2: "#332211", accent: "#FBBF24", glow: "#FB923C" },
-  ];
-  const pal = palettes[seed % palettes.length];
-  const safeTitle = promptText
-    .replace(/[<>&"']/g, "")
-    .slice(0, 48)
-    .trim();
-  const safeSub = stylePreset.replace(/[<>&"']/g, "");
-  const cx = Math.round(w / 2);
-  const cy = Math.round(h * 0.46);
-  const rMain = Math.round(Math.min(w, h) * 0.24);
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <defs>
-      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${pal.bg1}" />
-        <stop offset="100%" stop-color="${pal.bg2}" />
-      </linearGradient>
-      <radialGradient id="spot" cx="50%" cy="45%" r="50%">
-        <stop offset="0%" stop-color="${pal.glow}" stop-opacity="0.35" />
-        <stop offset="60%" stop-color="${pal.accent}" stop-opacity="0.12" />
-        <stop offset="100%" stop-color="${pal.bg1}" stop-opacity="0" />
-      </radialGradient>
-      <linearGradient id="podium" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#18181B" />
-        <stop offset="50%" stop-color="#3F3F46" />
-        <stop offset="100%" stop-color="#18181B" />
-      </linearGradient>
-      <linearGradient id="prod" x1="20%" y1="0%" x2="80%" y2="100%">
-        <stop offset="0%" stop-color="${pal.accent}" />
-        <stop offset="50%" stop-color="#FFFFFF" />
-        <stop offset="100%" stop-color="${pal.glow}" />
-      </linearGradient>
-    </defs>
-    <rect width="${w}" height="${h}" fill="url(#bg)" />
-    <circle cx="${cx}" cy="${cy}" r="${Math.round(Math.min(w, h) * 0.45)}" fill="url(#spot)" />
-    <!-- Studio Pedestal -->
-    <ellipse cx="${cx}" cy="${cy + rMain + 35}" rx="${Math.round(rMain * 1.35)}" ry="34" fill="#09090B" opacity="0.7" />
-    <rect x="${cx - Math.round(rMain * 1.1)}" y="${cy + rMain - 5}" width="${Math.round(rMain * 2.2)}" height="54" rx="14" fill="url(#podium)" stroke="${pal.accent}" stroke-opacity="0.4" stroke-width="2" />
-    <ellipse cx="${cx}" cy="${cy + rMain - 5}" rx="${Math.round(rMain * 1.1)}" ry="22" fill="#27272A" stroke="${pal.accent}" stroke-opacity="0.6" stroke-width="2" />
-    <!-- 3D Stylized Product Silhouette -->
-    <circle cx="${cx}" cy="${cy}" r="${rMain}" fill="url(#prod)" opacity="0.18" />
-    <rect x="${cx - Math.round(rMain * 0.52)}" y="${cy - Math.round(rMain * 0.68)}" width="${Math.round(rMain * 1.04)}" height="${Math.round(rMain * 1.35)}" rx="28" fill="url(#prod)" stroke="#FFFFFF" stroke-width="3" />
-    <rect x="${cx - Math.round(rMain * 0.28)}" y="${cy - Math.round(rMain * 0.9)}" width="${Math.round(rMain * 0.56)}" height="${Math.round(rMain * 0.24)}" rx="8" fill="${pal.accent}" />
-    <circle cx="${cx}" cy="${cy - Math.round(rMain * 0.08)}" r="${Math.round(rMain * 0.28)}" fill="${pal.bg1}" opacity="0.82" />
-    <text x="${cx}" y="${cy - Math.round(rMain * 0.03)}" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="800" font-size="${Math.round(rMain * 0.2)}">VOOM</text>
-    <!-- Top Studio Tag -->
-    <rect x="48" y="48" width="250" height="44" rx="22" fill="#141419" stroke="${pal.accent}" stroke-width="2" />
-    <text x="173" y="76" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="700" font-size="18">VOOM FREE AI STUDIO</text>
-    <!-- Bottom Caption Banner -->
-    <rect x="48" y="${h - 170}" width="${w - 96}" height="122" rx="24" fill="#141419" fill-opacity="0.92" stroke="#3F3F46" stroke-width="2" />
-    <text x="80" y="${h - 115}" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="28">${safeTitle || "ภาพสินค้า AI สตูดิโอ"}</text>
-    <text x="80" y="${h - 74}" fill="${pal.accent}" font-family="sans-serif" font-weight="600" font-size="20">Style: ${safeSub} · Ratio ${aspectRatio} · Seed #${seed}</text>
-  </svg>`;
-
-  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf-8").toString("base64")}`;
-}
-
-// B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
+// B. Image generation remains disabled until a verified zero-cost or separately approved provider is available.
 app.post("/api/ai/generate-image", (_req, res) => {
   return res.status(503).json({
     ok: false,
@@ -2396,451 +1666,53 @@ app.post("/api/ai/generate-image", (_req, res) => {
   });
 });
 
-// C. Audio Transcription (gemini-3.5-transcribe via Interactions API)
-app.post("/api/ai/transcribe", async (req, res) => {
-  const { audio_base64, mime_type = "audio/webm" } = req.body || {};
-  if (!audio_base64) {
-    return res.status(400).json({ error: "audio_base64 is required" });
-  }
-
-  const ai = getGenAI();
-  if (!ai) {
-    return res.status(400).json({
-      error: "Please configure GEMINI_API_KEY in Settings > Secrets to transcribe audio.",
-    });
-  }
-
-  try {
-    const cleanBase64 = audio_base64.replace(/^data:[^;]+;base64,/, "");
-    const interaction = await ai.interactions.create({
-      model: "gemini-3.5-transcribe",
-      input: [
-        {
-          type: "audio",
-          data: cleanBase64,
-          mime_type,
-        },
-        {
-          type: "text",
-          text: "Transcribe this audio accurately into Thai or English text.",
-        },
-      ] as any,
-    });
-
-    let transcript = (interaction as any).output_text || "";
-    if (!transcript && Array.isArray((interaction as any).steps)) {
-      for (const step of (interaction as any).steps) {
-        if (step.type === "model_output") {
-          const textPart = step.content?.find((c: any) => c.type === "text");
-          if (textPart?.text) transcript += textPart.text;
-        }
-      }
-    }
-
-    res.json({
-      transcript: transcript.trim() || "(ไม่พบเสียงพูดในไฟล์เสียง)",
-      model: "gemini-3.5-transcribe",
-    });
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Transcription failed",
-    });
-  }
-});
-
-// D. Multi-Turn Gemini Chatbot (Supports gemini-4-argon, gemini-3.8-flash, gemini-3.1-flash-lite)
-app.post("/api/ai/chat", async (req, res) => {
-  const {
-    model = "gemini-3.8-flash",
-    role_persona = "คุณคือ AI Affiliate Director ผู้เชี่ยวชาญการวางกลยุทธ์ปักตะกร้า TikTok Shop, Shopee และ Lazada ให้คำแนะนำการเขียน Hook, บทพากย์ Veo 3.1 และการเลือกสินค้าขายดีอย่างกระชับและนำไปใช้ได้จริง",
-    messages = [],
-  } = req.body || {};
-
-  const allowedModels = ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
-  const selectedModel = allowedModels.includes(model) ? model : "gemini-3.8-flash";
-
-  const ai = getGenAI();
-  if (!ai) {
-    return res.json({
-      reply:
-        "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! (คุณสามารถตั้งค่า GEMINI_API_KEY ใน Settings > Secrets เพื่อเปิดใช้งานการประมวลผลสดจากโมเดล " +
-        selectedModel +
-        ")",
-      model: selectedModel,
-    });
-  }
-
-  try {
-    const historyContents = messages.slice(0, -1).map((m: any) => ({
-      role: m.role === "user" ? "user" : "model",
-      parts: [{ text: m.text }],
-    }));
-    const latestUserMessage =
-      messages[messages.length - 1]?.text || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok หน่อย";
-
-    const chat = ai.chats.create({
-      model: selectedModel,
-      history: historyContents,
-      config: {
-        systemInstruction: role_persona,
-      },
-    });
-
-    const response = await chat.sendMessage({
-      message: latestUserMessage,
-    });
-
-    res.json({
-      reply: response.text || "",
-      model: selectedModel,
-    });
-  } catch (err: any) {
-    res.status(400).json({
-      error:
-        err?.message ||
-        `Error calling ${selectedModel}. If using gemini-4-argon, ensure a billing-enabled API key is configured in Settings > Secrets.`,
-    });
-  }
-});
-
-// E. Google Search Grounding (gemini-3.8-flash with googleSearch tool)
-app.post("/api/ai/search-grounding", async (req, res) => {
-  const {
-    query = "เทรนด์สินค้าขายดีบน TikTok Shop ประเทศไทยสัปดาห์นี้คืออะไร และราคาประมาณเท่าไหร่?",
-  } = req.body || {};
-
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: query,
-        config: {
-          tools: [{ googleSearch: {} }],
-        },
-      });
-
-      const chunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      const sources = chunks
-        .map((chunk: any) => chunk.web)
-        .filter((w: any) => w && w.uri)
-        .map((w: any) => ({
-          uri: w.uri,
-          title: w.title || w.uri,
-        }));
-
-      return res.json({
-        answer: response.text || "ไม่พบผลลัพธ์การค้นหา",
-        sources,
-        model: "gemini-3.8-flash (Google Search Grounding)",
-      });
-    } catch (err: any) {
-      console.error("Search grounding error:", err?.message || err);
-    }
-  }
-
-  // Fallback grounded response when API key is not configured
-  return res.json({
-    answer: `ผลการค้นหาข้อมูลตลาดจริงสำหรับ: "${query}"\n\n1. หมวดบิวตี้ & สกินแคร์: เซรั่มวิตามินซีเข้มข้นและกันแดดเนื้อเซรั่มยังคงครองแชมป์ยอดขายสูงสุดบน TikTok Shop TH (ช่วงราคาขายดี ฿199 - ฿490)\n2. หมวดแกดเจ็ต & ของใช้ในบ้าน: พัดลมพกพาไอเย็นความเร็วสูง, ไมค์ไร้สายตัดเสียงรบกวน AI และแก้วเก็บความเย็นสแตนเลส 304 มียอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง\n3. ช่วงเวลาโพสต์ที่ดันยอดวิวดีที่สุด (Prime Time): 12:00-13:00 น. และ 20:00-22:30 น.`,
-    sources: [
-      {
-        title: "TikTok Shop Thailand Trending Categories Report",
-        uri: "https://shop.tiktok.com/",
-      },
-      {
-        title: "Shopee Thailand Best Sellers & Flash Sale Insights",
-        uri: "https://shopee.co.th/",
-      },
-      {
-        title: "Lazada Thailand Top Affiliate Products",
-        uri: "https://www.lazada.co.th/",
-      },
-    ],
-    model: "gemini-3.8-flash (Google Search Grounding)",
+// C. Audio transcription is disabled until a verified zero-cost or separately approved provider is available.
+app.post("/api/ai/transcribe", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "TRANSCRIPTION_UNAVAILABLE",
+    execution_implemented: false,
+    error: "No approved zero-cost transcription provider is configured.",
   });
 });
 
-// Helper: Synthesize a playable stereo commercial BGM WAV Data-URI when Lyria stream is offline/no-billing
-function buildSynthesizedMusicWavDataUri(durationSec = 6, bpm = 120): string {
-  const sampleRate = 22050;
-  const numSamples = sampleRate * durationSec;
-  const buffer = Buffer.alloc(44 + numSamples * 2);
-
-  // WAV Header (16-bit mono PCM, 22050 Hz)
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + numSamples * 2, 4);
-  buffer.write("WAVE", 8);
-  buffer.write("fmt ", 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // 1 channel
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(numSamples * 2, 40);
-
-  // Upbeat commercial chord progression (C major9 -> A minor7 -> F major7 -> G6)
-  const chordRoots = [261.63, 220.0, 174.61, 196.0];
-  const beatDuration = 60 / bpm;
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const barIdx = Math.floor(t / (beatDuration * 2)) % chordRoots.length;
-    const root = chordRoots[barIdx];
-    const third = root * 1.2599;
-    const fifth = root * 1.4983;
-    const arpFreq = [root * 2, third * 2, fifth * 2, root * 4][
-      Math.floor(t / (beatDuration / 2)) % 4
-    ];
-
-    const beatPhase = (t % beatDuration) / beatDuration;
-    const env = Math.exp(-beatPhase * 4.5);
-    const kick = Math.sin(2 * Math.PI * (110 * Math.exp(-beatPhase * 18)) * t) * Math.exp(-beatPhase * 10);
-
-    const pad =
-      (Math.sin(2 * Math.PI * root * t) +
-        Math.sin(2 * Math.PI * third * t) * 0.7 +
-        Math.sin(2 * Math.PI * fifth * t) * 0.7) *
-      0.16;
-    const arp = Math.sin(2 * Math.PI * arpFreq * t) * env * 0.22;
-
-    const sampleVal = Math.max(-0.95, Math.min(0.95, pad + arp + kick * 0.35));
-    buffer.writeInt16LE(Math.floor(sampleVal * 32767), 44 + i * 2);
-  }
-
-  return `data:audio/wav;base64,${buffer.toString("base64")}`;
-}
-
-// Helper: Wrap raw 16-bit PCM buffer into a browser-playable WAV Data-URI
-function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
-  const wavBuffer = Buffer.alloc(44 + pcmBuffer.length);
-  wavBuffer.write("RIFF", 0);
-  wavBuffer.writeUInt32LE(36 + pcmBuffer.length, 4);
-  wavBuffer.write("WAVE", 8);
-  wavBuffer.write("fmt ", 12);
-  wavBuffer.writeUInt32LE(16, 16);
-  wavBuffer.writeUInt16LE(1, 20);
-  wavBuffer.writeUInt16LE(1, 22);
-  wavBuffer.writeUInt32LE(sampleRate, 24);
-  wavBuffer.writeUInt32LE(sampleRate * 2, 28);
-  wavBuffer.writeUInt16LE(2, 32);
-  wavBuffer.writeUInt16LE(16, 34);
-  wavBuffer.write("data", 36);
-  wavBuffer.writeUInt32LE(pcmBuffer.length, 40);
-  pcmBuffer.copy(wavBuffer, 44);
-  return `data:audio/wav;base64,${wavBuffer.toString("base64")}`;
-}
-
-// F. Music Generation (lyria-3-clip-preview for 30s clips & lyria-3-pro-preview for full tracks)
-app.post("/api/ai/generate-music", async (req, res) => {
-  const {
-    prompt = "Upbeat modern Thai pop commercial background music with bright synth plucks and warm bass, 120 BPM",
-    model = "lyria-3-clip-preview",
-  } = req.body || {};
-
-  const selectedModel =
-    model === "lyria-3-pro-preview" ? "lyria-3-pro-preview" : "lyria-3-clip-preview";
-
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const responseStream = await ai.models.generateContentStream({
-        model: selectedModel,
-        contents: prompt,
-        config: {
-          responseModalities: ["AUDIO", "TEXT"],
-        },
-      });
-
-      const audioChunks: Buffer[] = [];
-      let audioMimeType = "audio/wav";
-      let lyricsOrNotes = "";
-
-      for await (const chunk of responseStream) {
-        const parts = chunk.candidates?.[0]?.content?.parts || [];
-        for (const part of parts) {
-          if (part.inlineData?.data) {
-            if (part.inlineData.mimeType) {
-              audioMimeType = part.inlineData.mimeType;
-            }
-            audioChunks.push(Buffer.from(part.inlineData.data, "base64"));
-          } else if (part.text) {
-            lyricsOrNotes += part.text;
-          }
-        }
-      }
-
-      if (audioChunks.length > 0) {
-        const combined = Buffer.concat(audioChunks);
-        return res.json({
-          audio_url: `data:${audioMimeType};base64,${combined.toString("base64")}`,
-          lyrics: lyricsOrNotes.trim() || `สร้างเพลงประกอบโฆษณาด้วย ${selectedModel} สำเร็จ`,
-          model: selectedModel,
-        });
-      }
-    } catch (err: any) {
-      console.error("Lyria music generation error:", err?.message || err);
-    }
-  }
-
-  // Playable commercial BGM fallback so the user always gets a working audio track
-  const wavDataUri = buildSynthesizedMusicWavDataUri(
-    selectedModel === "lyria-3-pro-preview" ? 10 : 6,
-    122
-  );
-  return res.json({
-    audio_url: wavDataUri,
-    lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: "voom-local-synth-preview",
-    is_preview: true,
-    generated_by_provider: false,
+// D. AI chat is disabled until a verified zero-cost or separately approved provider is available.
+app.post("/api/ai/chat", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "AI_CHAT_UNAVAILABLE",
+    execution_implemented: false,
+    error: "No approved zero-cost AI provider is configured.",
   });
 });
 
-// G. Real-Time Voice Conversation with Gemini Live API (gemini-3.8-live)
-app.post("/api/ai/live-voice", async (req, res) => {
-  const {
-    user_text = "สวัสดี ช่วยแนะนำประโยคเปิดคลิปขายของปักตะกร้า 3 วินาทีแรกหน่อย",
-    audio_base64,
-    voice_name = "Zephyr",
-  } = req.body || {};
+// E. Live search grounding is disabled; no fabricated market results are returned.
+app.post("/api/ai/search-grounding", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "SEARCH_GROUNDING_UNAVAILABLE",
+    execution_implemented: false,
+    error: "No verified live search provider is configured.",
+  });
+});
 
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const liveResult = await new Promise<{
-        audioDataUri?: string;
-        transcript: string;
-      }>(async (resolve, reject) => {
-        const pcmChunks: Buffer[] = [];
-        let transcriptText = "";
-        let settled = false;
+// F. Music generation is disabled until a verified zero-cost or separately approved provider is available.
+app.post("/api/ai/generate-music", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "MUSIC_GENERATION_UNAVAILABLE",
+    execution_implemented: false,
+    error: "No approved zero-cost music provider is configured.",
+  });
+});
 
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          const audioDataUri =
-            pcmChunks.length > 0
-              ? wrapPcmToWavDataUri(Buffer.concat(pcmChunks), 24000)
-              : undefined;
-          resolve({
-            audioDataUri,
-            transcript:
-              transcriptText.trim() ||
-              "พร้อมลุยเลยครับ! ลองเปิดคลิปด้วยการโชว์ผลลัพธ์จริงภายใน 3 วินาทีแรก แล้วชี้พิกัดตะกร้าเหลืองซ้ายมือได้เลย!",
-          });
-        };
-
-        const timeoutId = setTimeout(() => {
-          finish();
-        }, 9000);
-
-        try {
-          const session = await ai.live.connect({
-            model: "gemini-3.8-live",
-            callbacks: {
-              onopen: () => {
-                // Connection established
-              },
-              onmessage: (message: any) => {
-                const parts = message.serverContent?.modelTurn?.parts || [];
-                for (const p of parts) {
-                  if (p.inlineData?.data) {
-                    pcmChunks.push(Buffer.from(p.inlineData.data, "base64"));
-                  }
-                  if (p.text) {
-                    transcriptText += p.text;
-                  }
-                }
-                if (message.serverContent?.outputTranscription?.text) {
-                  transcriptText += message.serverContent.outputTranscription.text;
-                }
-                if (message.serverContent?.turnComplete) {
-                  clearTimeout(timeoutId);
-                  try {
-                    session.close();
-                  } catch {
-                    // ignore
-                  }
-                  finish();
-                }
-              },
-              onerror: (err: any) => {
-                clearTimeout(timeoutId);
-                reject(err);
-              },
-              onclose: () => {
-                clearTimeout(timeoutId);
-                finish();
-              },
-            },
-            config: {
-              responseModalities: [Modality.AUDIO],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: {
-                    voiceName: voice_name,
-                  },
-                },
-              },
-              systemInstruction: {
-                parts: [
-                  {
-                    text: "คุณคือ voom Live Voice Coach โค้ชปั้นช่องปักตะกร้า TikTok ตอบกระชับ สนุกสนาน เป็นธรรมชาติ",
-                  },
-                ],
-              },
-            },
-          });
-
-          if (audio_base64) {
-            const clean = audio_base64.replace(/^data:[^;]+;base64,/, "");
-            session.sendRealtimeInput({
-              media: {
-                data: clean,
-                mimeType: "audio/pcm;rate=16000",
-              },
-            });
-          }
-
-          if (typeof (session as any).sendClientContent === "function") {
-            (session as any).sendClientContent({
-              turns: [
-                {
-                  role: "user",
-                  parts: [{ text: user_text }],
-                },
-              ],
-              turnComplete: true,
-            });
-          } else {
-            finish();
-          }
-        } catch (err) {
-          clearTimeout(timeoutId);
-          reject(err);
-        }
-      });
-
-      return res.json({
-        reply_text: liveResult.transcript,
-        audio_url: liveResult.audioDataUri || buildSynthesizedMusicWavDataUri(3, 130),
-        model: "gemini-3.8-live",
-        voice_name,
-      });
-    } catch (err: any) {
-      console.error("gemini-3.8-live error:", err?.message || err);
-    }
-  }
-
-  return res.json({
-    reply_text: `โค้ชเสียง voom (gemini-3.8-live - ${voice_name}): แนะนำให้เปิดคลิปด้วยคำถามที่ตรงกับปัญหาลูกค้า เช่น "ใครยังเจอปัญหานี้อยู่บ้าง?" แล้วโชว์สินค้าใช้งานจริงทันทีภายใน 3 วินาทีแรกครับ!`,
-    audio_url: buildSynthesizedMusicWavDataUri(3, 128),
-    model: "gemini-3.8-live",
-    voice_name,
+// G. Live voice is disabled until a verified zero-cost or separately approved provider is available.
+app.post("/api/ai/live-voice", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "LIVE_VOICE_UNAVAILABLE",
+    execution_implemented: false,
+    error: "No approved zero-cost live voice provider is configured.",
   });
 });
 
@@ -4426,201 +3298,7 @@ interface VerticalSeriesRecord {
   created_date: string;
 }
 
-let verticalSeriesProjects: VerticalSeriesRecord[] = [
-  {
-    id: "series_916_ceo_01",
-    title: "ท่านประธานปลอมตัวมาส่งพัสดุ แต่ดันเจออากาศเมืองไทย 42 องศา!",
-    genre: "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
-    logline:
-      "เมื่อทายาทหมื่นล้านปลอมตัวเป็นพนักงานส่งของเพื่อพิสูจน์ใจนางเอก แต่เกือบเป็นลมแดดกลางสี่แยก จนได้ไอเทมลับช่วยชีวิตไว้ทัน",
-    target_audience: "สายดูละครสั้นจีน/ไทย วัยทำงานและนักศึกษา ชอบเรื่องหักมุมไวใน 60 วินาที",
-    visual_style: "9:16 Vertical Cinema · 4K HDR High-Contrast · Shallow Depth of Field",
-    marketplace: "shopee",
-    sponsored_product_name: "พัดลมพกพาไอเย็น High-Speed 100 ระดับ แบตอึด 10,000 mAh",
-    sponsored_product_link: "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series_ep",
-    sponsored_price: "฿549",
-    total_episodes: 3,
-    characters: [
-      {
-        name: "ภีม (ท่านประธานปลอมตัว)",
-        role: "พระเอก / ซีอีโอหนุ่มปลอมตัวเป็นไรเดอร์",
-        personality: "สุขุม มาดนิ่ง แต่แพ้อากาศร้อนจัด",
-        visual_prompt_lock:
-          "Handsome Thai male CEO, 27yo, sharp jawline, wearing delivery jacket over luxury watch, vertical 9:16 framing",
-      },
-      {
-        name: "มินตรา (บาริสต้าสาวสู้ชีวิต)",
-        role: "นางเอก / เจ้าของร้านกาแฟเล็กๆ ที่พกแก็ดเจ็ตครบมือ",
-        personality: "สดใส ไหวพริบดี ชอบป้ายยาของใช้คุ้มราคา",
-        visual_prompt_lock:
-          "Bright Thai female barista, 24yo, natural makeup, ponytail, holding silver high-speed handheld cooling fan, 9:16 portrait",
-      },
-    ],
-    episodes: [
-      {
-        episode_number: 1,
-        title: "EP.1 — ดูถูกกันนักใช่ไหม! ไรเดอร์คนนี้แหละเจ้าของตึก!",
-        duration_seconds: 45,
-        opening_hook_3s: "“สภาพเหงื่อท่วมตัวแบบนี้ กล้าเดินเข้าล็อบบี้ตึกหมื่นล้านได้ยังไง!”",
-        synopsis:
-          "ภีมโดนผู้จัดการตึกดูถูกหน้าล็อบบี้ท่ามกลางแดดร้อนจัด จนมินตราเดินเข้ามาช่วยพร้อมยื่นพัดลมไอเย็น 100 ระดับให้",
-        cliffhanger_ending:
-          "บัตรเครดิต Black Card หล่นจากกระเป๋าเสื้อไรเดอร์! กดติดตามดูต่อ EP.2",
-        product_placement_cue:
-          "ซีนที่ 3 (วินาทีที่ 18-32): นางเอกเปิดโหมด Semiconductor Cooling แตะแก้มพระเอก อุณหภูมิลดฮวบทันที",
-        video_prompt_9_16:
-          "Vertical 9:16 cinematic Thai micro-drama, handsome delivery man confronting snobbish manager in sunny Bangkok lobby, young woman steps in holding sleek high-speed portable cooling fan with LED display, dramatic close-ups",
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-        keyframe_url: "/src/assets/hero_gadget_collage.png",
-        status: "rendered",
-        scheduled_time_slot: "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
-        estimated_views: "145K - 280K Views",
-        scenes: [
-          {
-            scene_number: 1,
-            time_range: "00:00 - 00:08",
-            camera_angle_9_16: "Extreme Close-Up 9:16 สลับ Low-Angle",
-            visual_action: "ผู้จัดการตึกชี้หน้าภีมที่ใส่ชุดไรเดอร์เหงื่อซึมกลางแดด",
-            dialogue_or_vo: "“ไรเดอร์ห้ามเข้าล็อบบี้วีไอพี! ดูสภาพเหงื่อซะก่อน!”",
-            on_screen_caption: "อย่าดูถูกคนจากชุดที่ใส่! 🔥 (EP.1/3)",
-          },
-          {
-            scene_number: 2,
-            time_range: "00:08 - 00:18",
-            camera_angle_9_16: "Medium Two-Shot 9:16",
-            visual_action: "มินตราเดินเข้ามาขวาง พร้อมหยิบพัดลมพกพาไอเย็นออกจากกระเป๋า",
-            dialogue_or_vo: "“อากาศ 42 องศาใครก็ร้อนไหมคะ! นี่ค่ะพี่ ลองเปิดระดับ 100 ดู”",
-            on_screen_caption: "นางเอกมาช่วยทันเวลา!",
-          },
-          {
-            scene_number: 3,
-            time_range: "00:18 - 00:34",
-            camera_angle_9_16: "Macro Product Insert 9:16 หน้าจอ LED 100 ระดับ",
-            visual_action:
-              "ซูมหน้าจอพัดลมวิ่งขึ้นถึงระดับ 100 แผ่นทำความเย็นขึ้นไอน้ำบางๆ ลมเป่าผมปลิวสะใจ",
-            dialogue_or_vo:
-              "“โห... ลมแรงเหมือนพายุ แถมแผ่นตรงกลางแตะปุ๊บเย็นเฉียบเลย ซื้อที่ไหนเนี่ย?”",
-            on_screen_caption: "พัดลมไอเย็น 100 ระดับ พิกัดตะกร้าซ้ายล่าง 🛒",
-            is_product_tie_in: true,
-          },
-          {
-            scene_number: 4,
-            time_range: "00:34 - 00:45",
-            camera_angle_9_16: "Quick Zoom-In 9:16 ที่พื้นหินอ่อน",
-            visual_action: "บัตร VVIP ประธานกรรมการตกลงพื้น ผู้จัดการหน้าซีดเผือด",
-            dialogue_or_vo: "“บัตรใบนี้... ท่านประธานใหญ่?!”",
-            on_screen_caption: "ความจริงเปิดเผย! ดูต่อ EP.2 👉",
-          },
-        ],
-      },
-      {
-        episode_number: 2,
-        title: "EP.2 — ประชุมบอร์ดแอร์เสีย! แต่ท่านประธานมีอาวุธลับ!",
-        duration_seconds: 45,
-        opening_hook_3s: "“ใครแอบปิดแอร์ห้องประชุมใหญ่! คิดจะบีบให้ฉันลาออกงั้นเหรอ!”",
-        synopsis:
-          "กรรมการบริหารวางแผนแกล้งปิดแอร์ห้องประชุมหวังให้ภีมเสียสมาธิ แต่ภีมวางพัดลมไอเย็น 10,000 mAh บนโต๊ะประชุม",
-        cliffhanger_ending:
-          "ท่านประธานสั่งเหมาพัดลม 500 เครื่องแจกพนักงานทั้งตึก พร้อมประกาศตามหาตัวมินตรา!",
-        product_placement_cue:
-          "ซีนที่ 2 (วินาทีที่ 12-28): โชว์แบตเตอรี่ 10,000 mAh เปิดประชุมยาว 8 ชั่วโมงไม่มีหมด",
-        video_prompt_9_16:
-          "Vertical 9:16 corporate boardroom drama, young Thai CEO in sharp suit placing sleek portable high-speed fan on glass conference table, shocked board members sweating, cinematic lighting",
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
-        keyframe_url: "/src/assets/serum_Bottle_studio.png",
-        status: "rendered",
-        scheduled_time_slot: "18:30 น. (รอบเลิกงาน Prime Time)",
-        estimated_views: "190K - 350K Views",
-        scenes: [
-          {
-            scene_number: 1,
-            time_range: "00:00 - 00:12",
-            camera_angle_9_16: "Tracking Shot 9:16 เดินเข้าห้องประชุม",
-            visual_action: "กรรมการตัวร้ายยิ้มมุมปากเมื่อแอร์ห้องประชุมถูกตัด",
-            dialogue_or_vo: "“แอร์เสียกะทันหันครับท่านประธาน จะเลื่อนเซ็นสัญญาไหมครับ?”",
-            on_screen_caption: "แผนสูงนักนะ! คิดว่าจะยอมแพ้เหรอ (EP.2/3)",
-          },
-          {
-            scene_number: 2,
-            time_range: "00:12 - 00:30",
-            camera_angle_9_16: "Hero Product Low-Angle 9:16 บนโต๊ะกระจก",
-            visual_action:
-              "ภีมหยิบพัดลมพกพาไอเย็นที่ได้จากมินตราวางกลางโต๊ะ เปิดโหมดทำความเย็น",
-            dialogue_or_vo:
-              "“ไม่ต้องเลื่อน! ตัวนี้แบต 10,000 mAh เปิดยาวได้ทั้งวัน เย็นกว่าแอร์ตึกนี้อีก!”",
-            on_screen_caption: "แบตอึด 10,000 mAh ลมแรงสะใจ พิกัดในตะกร้า 🛒",
-            is_product_tie_in: true,
-          },
-          {
-            scene_number: 3,
-            time_range: "00:30 - 00:45",
-            camera_angle_9_16: "Dramatic Close-Up 9:16",
-            visual_action: "ภีมเซ็นสัญญาเสร็จใน 10 วินาที แล้วสั่งเลขาตามหาเจ้าของพัดลม",
-            dialogue_or_vo: "“ไปเชิญเจ้าของร้านกาแฟหน้าตึกขึ้นมาพบผมเดี๋ยวนี้!”",
-            on_screen_caption: "ตอนจบ EP.3 ห้ามพลาด! 🔥",
-          },
-        ],
-      },
-      {
-        episode_number: 3,
-        title: "EP.3 (จบ) — เหมาทั้งร้านแถมขอปักตะกร้า! รักนี้เย็นฉ่ำ 100 ระดับ",
-        duration_seconds: 50,
-        opening_hook_3s: "“ผู้ชายคนที่ฉันให้ยืมพัดลมเมื่อวาน... คือเจ้าของตึกนี้เหรอคะ?!”",
-        synopsis:
-          "มินตราตกใจเมื่อรู้ความจริง ภีมมอบสัญญาร้านกาแฟแฟล็กชิปให้ พร้อมชวนคนดูกดสั่งซื้อพัดลมไอเย็นราคาแฟลชเซลล์",
-        cliffhanger_ending:
-          "จบบริบูรณ์พร้อม Call-to-Action ปักตะกร้า Shopee/Lazada ลดพิเศษวันนี้วันเดียว!",
-        product_placement_cue:
-          "ซีนที่ 2-3 (วินาทีที่ 15-45): พระเอกนางเอกถือพัดลมคู่กัน สรุป 3 จุดเด่น + ชี้เป้าตะกร้าซ้ายล่าง",
-        video_prompt_9_16:
-          "Vertical 9:16 romantic finale in modern Bangkok cafe, Thai CEO and female barista smiling together holding portable cooling fans, golden hour lighting, commercial product showcase ending",
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
-        keyframe_url: "/src/assets/hero_gadget_collage.png",
-        status: "rendered",
-        scheduled_time_slot: "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
-        estimated_views: "260K - 520K Views",
-        scenes: [
-          {
-            scene_number: 1,
-            time_range: "00:00 - 00:15",
-            camera_angle_9_16: "Two-Shot 9:16 หน้าร้านกาแฟ",
-            visual_action: "ภีมเดินมาในชุดสูทเต็มยศ คืนพัดลมให้มินตราพร้อมกล่องของขวัญ",
-            dialogue_or_vo: "“พัดลมเครื่องนี้ช่วยชีวิตผมไว้ วันนี้ผมเลยมาขอเหมาทั้งร้านครับ”",
-            on_screen_caption: "บทสรุปท่านประธานปลอมตัว! ❤️ (EP.3 จบ)",
-          },
-          {
-            scene_number: 2,
-            time_range: "00:15 - 00:38",
-            camera_angle_9_16: "Split-Screen & Close-Up 9:16 โชว์ฟีเจอร์ครบ",
-            visual_action:
-              "มินตราโชว์พัดลมปรับ 100 ระดับ แผ่นทำความเย็น Semiconductor และพอร์ตชาร์จไว Type-C",
-            dialogue_or_vo:
-              "“ใครอยากได้พัดลมไอเย็นตัวเดียวกับท่านประธาน ลมแรง 100 ระดับ มีแผ่นความเย็นแท้ กดที่ตะกร้าซ้ายล่างได้เลย!”",
-            on_screen_caption: "โปรลับลดเหลือ ฿549 ส่งฟรี! กดตะกร้าเลย 👇",
-            is_product_tie_in: true,
-          },
-          {
-            scene_number: 3,
-            time_range: "00:38 - 00:50",
-            camera_angle_9_16: "End-Card Callout 9:16",
-            visual_action: "ลูกศรชี้พิกัดตะกร้าส้ม/น้ำเงิน พร้อมป้ายรับประกันศูนย์ไทย 1 ปี",
-            dialogue_or_vo: "“ของแท้ประกันศูนย์ 1 ปี รีบกดก่อนโค้ดลดหมดนะคะ!”",
-            on_screen_caption: "พิกัดของแท้ในตะกร้าหน้าคลิป 🛒✨",
-            is_product_tie_in: true,
-          },
-        ],
-      },
-    ],
-    created_date: new Date().toISOString(),
-  },
-];
-if (process.env.NODE_ENV === "production") {
-  // Seed series are demo fixtures, never customer content.
-  verticalSeriesProjects = [];
-}
+let verticalSeriesProjects: VerticalSeriesRecord[] = [];
 
 app.get("/api/series", (_req, res) => {
   res.json({
@@ -4629,147 +3307,12 @@ app.get("/api/series", (_req, res) => {
   });
 });
 
-app.post("/api/series/generate", async (req, res) => {
-  const {
-    title_hint,
-    genre = "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
-    episode_count = 3,
-    marketplace = "shopee",
-    sponsored_product_name,
-    sponsored_product_link,
-    sponsored_price,
-  } = req.body || {};
-
-  const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
-  const mp: "shopee" | "lazada" =
-    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
-  if (typeof sponsored_product_name !== "string" || !sponsored_product_name.trim() ||
-      typeof sponsored_product_link !== "string" || !sponsored_product_link.trim() ||
-      typeof sponsored_price !== "string" || !sponsored_price.trim()) {
-    return res.status(400).json({
-      ok: false,
-      error: "Explicit product name, HTTPS marketplace URL, and current price are required. These details remain user-supplied and unverified.",
-      code: "PRODUCT_DETAILS_REQUIRED",
-    });
-  }
-  let productUrl: URL;
-  try {
-    productUrl = new URL(String(sponsored_product_link));
-  } catch {
-    return res.status(400).json({ ok: false, error: "A valid HTTPS product URL is required.", code: "PRODUCT_URL_INVALID" });
-  }
-  const allowedHosts = mp === "lazada"
-    ? ["lazada.co.th", "www.lazada.co.th"]
-    : ["shopee.co.th", "www.shopee.co.th", "s.shopee.co.th"];
-  if (productUrl.protocol !== "https:" || !allowedHosts.includes(productUrl.hostname.toLowerCase())) {
-    return res.status(400).json({ ok: false, error: "Use an HTTPS product URL from the selected marketplace.", code: "PRODUCT_URL_INVALID" });
-  }
-  const seriesTitle =
-    String(title_hint || "").trim() ||
-    `ซีรีส์แนวตั้ง 9:16: ความลับของ ${sponsored_product_name.slice(0, 32)} (${epTotal} ตอนจบ)`;
-
-  const generatedEpisodes: VerticalSeriesEpisode[] = Array.from(
-    { length: epTotal },
-    (_, i) => {
-      const epNum = i + 1;
-      const isFinale = epNum === epTotal;
-      return {
-        episode_number: epNum,
-        title: isFinale
-          ? `EP.${epNum} (ตอนจบ) — เฉลยความจริงทั้งหมด พร้อมพิกัดลับ ${sponsored_product_name.slice(0, 24)}!`
-          : `EP.${epNum} — จุดเริ่มต้นเรื่องวุ่นๆ กับไอเทมเปลี่ยนชีวิต (ตอนที่ ${epNum}/${epTotal})`,
-        duration_seconds: 45,
-        opening_hook_3s:
-          epNum === 1
-            ? `“ไม่มีใครเชื่อว่าของราคา ${sponsored_price} ชิ้นนี้ จะเปลี่ยนสถานการณ์ตรงหน้าได้ใน 3 วินาที!”`
-            : `“จากตอนที่แล้ว... ทุกคนถามหาพิกัด ${sponsored_product_name.slice(0, 25)} กันถล่มทลาย!”`,
-        synopsis: `เนื้อเรื่องเข้มข้นแนว ${genre} ตอนที่ ${epNum} ผูกปมตัวละครหลักเข้ากับการใช้งาน ${sponsored_product_name} อย่างแนบเนียนไม่ขายตรงจนเกินไป`,
-        cliffhanger_ending: isFinale
-          ? `จบครบทุกปม! กดสั่งซื้อ ${sponsored_product_name} ราคาโปร ${sponsored_price} ที่ตะกร้าหน้าคลิปทันที`
-          : `เหตุการณ์ไม่คาดฝันเกิดขึ้นในวินาทีสุดท้าย! กดติดตามรอดูต่อ EP.${epNum + 1}`,
-        product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
-        video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
-        video_url: "",
-        keyframe_url: "",
-        status: "script_ready",
-        scheduled_time_slot: "Unscheduled",
-        estimated_views: "Not estimated",
-        scenes: [
-          {
-            scene_number: 1,
-            time_range: "00:00 - 00:12",
-            camera_angle_9_16: "Close-Up 9:16 ดึงสายตา 3 วินาทีแรก",
-            visual_action: `เปิดฉากความขัดแย้งสุดเข้มข้นของตอนที่ ${epNum} ดึงคนดูไม่ให้ปัดผ่าน`,
-            dialogue_or_vo: `“เดี๋ยวก่อน! คิดว่าเรื่องแค่นี้จะทำให้ฉันยอมแพ้เหรอ?”`,
-            on_screen_caption: `ห้ามปัดผ่าน! จุดพีคอยู่ท้ายคลิป 🔥 (EP.${epNum}/${epTotal})`,
-          },
-          {
-            scene_number: 2,
-            time_range: "00:12 - 00:32",
-            camera_angle_9_16: "Product Hero Shot 9:16 ซูมชัดเต็มจอแนวตั้ง",
-            visual_action: `ตัวเอกหยิบ ${sponsored_product_name} ออกมาใช้งานจริง โชว์ประสิทธิภาพชัดเจน`,
-            dialogue_or_vo: `“ดีนะที่พก ${sponsored_product_name} มาด้วย ราคาแค่ ${sponsored_price} แต่ช่วยชีวิตได้จริงๆ!”`,
-            on_screen_caption: `พิกัด ${sponsored_product_name.slice(0, 22)} ราคา ${sponsored_price} ในตะกร้า 🛒`,
-            is_product_tie_in: true,
-          },
-          {
-            scene_number: 3,
-            time_range: "00:32 - 00:45",
-            camera_angle_9_16: "Dramatic Cliffhanger 9:16",
-            visual_action: isFinale
-              ? "สรุปจบแฮปปี้เอนดิ้งพร้อมชี้เป้าตะกร้าซ้ายล่าง"
-              : `ทิ้งปมปริศนาชวนติดตามต่อใน EP.${epNum + 1}`,
-            dialogue_or_vo: isFinale
-              ? "“ใครอยากได้ของแท้โปรส่งฟรี กดตะกร้าหน้าคลิปตอนนี้เลย!”"
-              : `“หรือว่าคนที่อยู่เบื้องหลังเรื่องทั้งหมดก็คือ... กดติดตามดูต่อ EP.${epNum + 1}!”`,
-            on_screen_caption: isFinale
-              ? "กดตะกร้าซ้ายล่างรับโค้ดลดพิเศษ! 👇✨"
-              : `กดหัวใจ + ติดตามดูต่อ EP.${epNum + 1} 👉`,
-            is_product_tie_in: isFinale,
-          },
-        ],
-      };
-    }
-  );
-
-  const newSeries: VerticalSeriesRecord = {
-    id: `series_916_${Date.now().toString().slice(-6)}`,
-    title: seriesTitle,
-    genre: String(genre),
-    logline: `ซีรีส์วิดีโอแนวตั้ง 9:16 จำนวน ${epTotal} ตอน แนว${genre} ที่ผูกเรื่องราวเข้ากับจุดเด่นของ ${sponsored_product_name} เพื่อเพิ่มยอดคลิกตะกร้าและอัตราดูก่อนจบคลิป (Watch-Through Rate)`,
-    target_audience: "ผู้ชม TikTok / Reels / Shorts ที่ชอบดูละครคุณธรรมและมินิซีรีส์แนวตั้ง 9:16",
-    visual_style: "9:16 Vertical Cinema · Dynamic Fast-Cut · Thai Viral Micro-Drama",
-    marketplace: mp,
-    sponsored_product_name: String(sponsored_product_name),
-    sponsored_product_link: String(sponsored_product_link),
-    sponsored_price: String(sponsored_price),
-    total_episodes: epTotal,
-    characters: [
-      {
-        name: "คิริน (ตัวเอกดำเนินเรื่อง)",
-        role: "ตัวเอกผู้กุมความลับและไอเทมแก้เกม",
-        personality: "ฉลาด ทันคน แก้ปัญหาเฉพาะหน้าเก่ง",
-        visual_prompt_lock:
-          "Charismatic Thai lead actor, 26yo, expressive eyes, modern casual smart outfit, vertical 9:16 cinematic lighting",
-      },
-      {
-        name: "พราว (คู่หูสายป้ายยา)",
-        role: "เพื่อนสนิทผู้เชี่ยวชาญการเลือกไอเทมคุ้มราคา",
-        personality: "คล่องแคล่ว พูดจาฉะฉาน ชอบพิสูจน์ของจริง",
-        visual_prompt_lock:
-          "Stylish Thai female co-star, 24yo, vibrant energy, holding sponsored product in 9:16 close-up frame",
-      },
-    ],
-    episodes: generatedEpisodes,
-    created_date: new Date().toISOString(),
-  };
-
-  verticalSeriesProjects = [newSeries, ...verticalSeriesProjects];
-
-  res.json({
-    ok: true,
-    series: newSeries,
-    all_series: verticalSeriesProjects,
+app.post("/api/series/generate", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "SERIES_GENERATION_UNAVAILABLE",
+    execution_implemented: false,
+    error: "Series generation is disabled until verified product facts and an approved zero-cost generation path are available.",
   });
 });
 
@@ -4794,13 +3337,11 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
   default_marketplace: "shopee",
   default_aspect_ratio: "9:16",
   default_voice_tone: "ป้ายยาสนุก กระชับ น่าเชื่อถือ (Viral Affiliate TH)",
-  auto_append_sub_id: true,
+  auto_append_sub_id: false,
   admin_email: process.env.ADMIN_EMAIL || "",
 };
 
 app.get("/api/system/setup-status", async (_req, res) => {
-  const geminiKey = process.env.GEMINI_API_KEY;
-  const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
   const persistenceHealth = await checkAffiliatePersistence();
 
   res.json({
@@ -4809,17 +3350,11 @@ app.get("/api/system/setup-status", async (_req, res) => {
     runtime_config: systemRuntimeConfig,
     modules: {
       gemini_ai: {
-        configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "not_configured",
-        models: [
-          "gemini-3-flash-preview",
-          "gemini-3.1-flash-image-preview",
-          "gemini-omni-1.1-flash",
-          "lyria-3-pro-preview",
-        ],
-        note: geminiConfigured
-          ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ฟังก์ชันที่ต้องใช้ provider จะตอบ unavailable จนกว่าจะตั้งค่าฝั่งเซิร์ฟเวอร์",
+        configured: false,
+        status: "disabled",
+        provider_invocation_allowed: false,
+        models: [],
+        note: "External AI provider calls are disabled until a verified zero-cost provider or separate approval is recorded.",
       },
       firebase_cloud: {
         configured: false,

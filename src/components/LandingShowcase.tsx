@@ -122,46 +122,40 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               <div className="relative w-[310px] sm:w-[330px] aspect-[9/16] rounded-[36px] p-2.5 bg-slate-900 border-2 border-slate-700/80 shadow-2xl">
                 {/* Dynamic Island Notch */}
                 <div className="absolute top-5 left-1/2 -translate-x-1/2 z-30 w-24 h-6 bg-black rounded-full flex items-center justify-between px-3 border border-slate-800">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-[10px] font-mono-tabular text-slate-400">REC</span>
+                  <span className="w-2 h-2 rounded-full bg-zinc-500" />
+                  <span className="text-[10px] font-mono-tabular text-slate-400">PREVIEW</span>
                 </div>
 
                 {/* Screen Container */}
                 <div className="relative w-full h-full rounded-[28px] overflow-hidden bg-slate-950">
-                  <img
-                    src="/src/assets/images/tiktok_creator_showcase_1793450028275.jpg"
-                    alt="AI Sales Agent demonstrating handcrafted brass pot on TikTok"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-slate-950 via-slate-900 to-zinc-900 text-center px-8">
+                    <div className="w-20 h-20 rounded-2xl border border-slate-700 flex items-center justify-center text-2xl font-bold text-slate-300">VOOM</div>
+                    <p className="text-sm font-semibold text-white">ยังไม่มีคลิปจริงจากบัญชีที่เชื่อมต่อ</p>
+                    <p className="text-xs text-slate-400">วิดีโอจะแสดงเมื่อมีไฟล์ที่ตรวจสอบแหล่งที่มาได้</p>
+                  </div>
 
                   {/* Top Feed Tabs */}
                   <div className="absolute top-12 inset-x-0 z-20 flex items-center justify-center gap-5 text-xs font-semibold">
-                    <span className="text-white/70">Following</span>
-                    <span className="text-white border-b-2 border-white pb-1">For You</span>
+                    <span className="text-white/70">PREVIEW</span>
+                    <span className="text-white border-b-2 border-white pb-1">NO LIVE ACCOUNT</span>
                   </div>
 
                   {/* Right Side Action Bar */}
                   <div className="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-4 text-white">
-                    <div className="w-10 h-10 rounded-full border-2 border-sky-400 overflow-hidden bg-slate-900">
-                      <img
-                        src="/src/assets/images/avatar_alpha_account_1793450029762.jpg"
-                        alt="Creator Avatar"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="w-10 h-10 rounded-full border border-slate-700 bg-slate-900 flex items-center justify-center text-[10px] text-slate-400">
+                      VOOM
                     </div>
                     <div className="flex flex-col items-center">
                       <Heart className="w-6 h-6 fill-white text-white" />
-                      <span className="text-[11px] font-mono-tabular mt-0.5">245K</span>
+                      <span className="text-[11px] font-mono-tabular mt-0.5">—</span>
                     </div>
                     <div className="flex flex-col items-center">
                       <MessageCircle className="w-6 h-6 fill-white/90 text-white" />
-                      <span className="text-[11px] font-mono-tabular mt-0.5">4.2K</span>
+                      <span className="text-[11px] font-mono-tabular mt-0.5">—</span>
                     </div>
                     <div className="flex flex-col items-center">
                       <Bookmark className="w-6 h-6 fill-white/90 text-white" />
-                      <span className="text-[11px] font-mono-tabular mt-0.5">18K</span>
+                      <span className="text-[11px] font-mono-tabular mt-0.5">—</span>
                     </div>
                     <div className="flex flex-col items-center">
                       <Share2 className="w-6 h-6 text-white" />
@@ -172,15 +166,14 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   {/* Measured Bottom Scrim + Caption & Yellow Affiliate Basket */}
                   <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/65 to-transparent pt-16 pb-4 px-4">
                     <div className="text-xs font-bold text-white mb-1 flex items-center gap-1.5">
-                      <span>@AI_Sales_Agent</span>
-                      <span className="text-sky-400">✓</span>
+                      <span>ยังไม่มีบัญชีเชื่อมต่อ</span>
                     </div>
                     <p className="text-xs text-slate-200 line-clamp-2 mb-2 leading-relaxed pr-10">
                       {featuredProject?.caption_tiktok ||
-                        "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย..."}
+                        "ยังไม่มีคลิปจริงจากบัญชีที่เชื่อมต่อ"}
                     </p>
                     <div className="text-[11px] text-slate-300 flex items-center gap-2 mb-3 font-mono-tabular">
-                      <span>♫ Original Sound - AI Beats 2026</span>
+                      <span>ยังไม่มีไฟล์เสียงจริงที่ยืนยันแล้ว</span>
                     </div>
 
                     {/* Affiliate Cart CTA Button inside Phone */}
@@ -193,10 +186,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-white truncate">
-                          {featuredProject?.product_name || "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกง"}
+                          {featuredProject?.product_name || "ยังไม่มีสินค้า"}
                         </p>
                         <p className="text-[11px] font-semibold text-amber-400 font-mono-tabular">
-                          {featuredProject?.price || "ราคาไม่ระบุ"} · ช้อปเลยตอนนี้
+                          {featuredProject?.price || "ราคาไม่ระบุ"} · รอข้อมูลสินค้าที่ยืนยันแล้ว
                         </p>
                       </div>
                     </button>
@@ -205,15 +198,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
             </div>
 
-            {/* Right Card: AI Pipeline Status */}
+            {/* Right Card: Workflow Status */}
             <div className="lg:col-span-3 flex lg:justify-start order-3">
               <div className="w-full max-w-[260px] mx-auto bg-[#11131C] border border-slate-800/90 rounded-2xl p-5">
                 <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                  <span>AI PIPELINE</span>
+                  <span>CONTENT STATUS</span>
                   <Wand2 className="w-4 h-4 text-indigo-400" />
                 </div>
                 <p className="text-sm font-semibold text-white mb-2">
-                  SCRIPT DRAFT ONLY
+                  TEMPLATE DRAFT ONLY
                 </p>
                 <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-3">
                   <div className="w-3/4 h-full bg-gradient-to-r from-indigo-500 to-sky-400 rounded-full" />
@@ -266,7 +259,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   Affiliate Script Workspace
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed mb-4">
-                  ผู้ใช้กรอกชื่อสินค้าและข้อเท็จจริงที่ตรวจสอบแล้ว → AI สร้างร่างสคริปต์ → ผู้ใช้ตรวจทานก่อนนำไปใช้ ยังไม่มีการดึงข้อมูล Marketplace การเรนเดอร์ หรือการโพสต์จริง
+                  ผู้ใช้กรอกชื่อสินค้าและข้อเท็จจริงที่ตรวจสอบแล้ว → ระบบจัดรูปแบบร่างสคริปต์จาก Template → ผู้ใช้ตรวจทานก่อนนำไปใช้ ยังไม่มีการดึงข้อมูล Marketplace การเรนเดอร์ หรือการโพสต์จริง
                 </p>
                 <button
                   onClick={() => onEnterWorkspace("pipeline")}
@@ -387,7 +380,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 },
                 {
                   step: "02. สร้างร่างสคริปต์ภาษาไทย",
-                  desc: "AI Provider สร้างร่างสคริปต์จากข้อมูลที่ผู้ใช้ให้เท่านั้น ยังไม่มี Renderer/Voice Provider ที่ส่งคืนไฟล์จริง",
+                  desc: "Template สร้างร่างสคริปต์จากข้อมูลที่ผู้ใช้ให้เท่านั้น ยังไม่มี Renderer/Voice Provider ที่ส่งคืนไฟล์จริง",
                   actionTab: "pipeline" as const,
                 },
                 {
