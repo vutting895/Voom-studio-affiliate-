@@ -156,3 +156,23 @@ test("result payload validation runs before database access", async () => {
   assert.equal(response.status, 400);
   assert.equal((await response.json()).code, "INVALID_JOB_RESULT_STATUS");
 });
+
+
+test("user job API requires application/json", async () => {
+  await withVerifiedOwner(async () => {
+    const response = await worker.fetch(
+      new Request("https://jobs.example.com/v1/jobs", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + "a".repeat(40),
+          "Idempotency-Key": "affiliate:request:000001",
+          "Content-Type": "text/plain",
+        },
+        body: "not-json",
+      }),
+      AUTH_ENV as WorkerEnv,
+    );
+    assert.equal(response.status, 415);
+    assert.equal((await response.json()).code, "UNSUPPORTED_MEDIA_TYPE");
+  });
+});
