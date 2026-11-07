@@ -43,16 +43,22 @@ No customer, provider, or production data was used. No OAuth token, Kaggle token
 
 The smoke Worker used during investigation was removed after its public HTTP endpoint could not be independently invoked from the available runtime. No Worker belonging to NOVA/MT5 was modified.
 
-## CI evidence at verification time
+## CI and runner diagnostics
 
 Main SHA: `0dc2a0318ab4cf670a6cbe356950320e055e8aaf`.
 
-- PR #37 exact head `f6ca354da779aeba0d1c4551c7d3dc11e4af49e3`: run #187 failed before any step; runner ID 0; no steps.
-- PR #38 exact head `87983b13c4a463f90267521ee658277421476861`: run #200 failed before any step; runner ID 0; no steps.
-- PR #39 exact head `70d68665a87df223e188fd808d9965c8347d8422`: run #197 failed before any step; runner ID 0; no steps.
-- PR #40 exact head `68944b2ab2d5c645d7fe4deb63529fa7a968d4a2`: no workflow run; its base is the PR #39 feature branch while the current workflow only triggers pull requests targeting `main`.
+The repository is private. The workflow trigger was broadened to `pull_request` without a base-branch filter so stacked PR #40 can receive its own CI run. This fixed the missing-trigger condition, but it did not fix runner assignment.
 
-The available GitHub integration did not expose the Actions job logs (the log artifact returned `BlobNotFound`) or branch protection settings (403). The pre-step failures establish that a runner did not start the job; they do not establish the account-level root cause. Check the repository/owner Actions settings, runner availability, and Actions usage/budget without enabling paid billing.
+- PR #39 at head `2a9d3b272ce8709a50d0905a004edee23118568a`: run #204 created two jobs: the normal `ubuntu-latest` build and a temporary minimal `ubuntu-22.04` runner-provisioning probe. Both jobs failed before any step ran.
+- PR #40 at head `e5ee77c48978281061ad610c957ce5c1e2611e1c`: run #205 created the same two jobs; both failed before any step ran.
+- Earlier PR #40 run #203 had a raw GitHub job record with `runner_id = 0`, empty runner name, and `steps = []`; its log archive returned `BlobNotFound`.
+- The runner probe is deliberately minimal (runner metadata, `uname`, and `git --version`); it does not install dependencies or use secrets.
+
+GitHub Status reported Actions operational and no incident on 2026-11-07 when checked. It listed resolved Actions incidents on Nov 5–6, so a general active outage was not indicated at that time: https://www.githubstatus.com/ .
+
+The available GitHub integration cannot read account billing/usage or the restricted Actions settings endpoints. The repository is private, so included compute allowance, spending/budget settings, and owner-level Actions policies remain unverified. Do not enable paid billing or make the repository public as a workaround. The runner failures across both `ubuntu-latest` and `ubuntu-22.04` point away from a single runner image label, but do not by themselves prove whether the cause is quota, account policy, or runner orchestration.
+
+The job logs are unavailable (`BlobNotFound`), so the exact pre-run failure message remains unconfirmed. The owner must inspect GitHub Settings → Billing and licensing / Plans and usage → Actions, and Repository Settings → Actions → General. Confirm available included compute, Actions enabled/allowed policies, and any runner restrictions without increasing spending limits.
 
 ## Release gate
 
