@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { getSocialCallbackUri, SOCIAL_PROVIDER_CONFIG, type SocialProvider } from "../src/services/socialProviderConfig";
 
@@ -34,4 +35,13 @@ test("rejects insecure, wildcard, credential-bearing and non-origin inputs", () 
 
 test("rejects unsupported providers at runtime", () => {
   assert.throws(() => getSocialCallbackUri("myspace" as SocialProvider, "https://affiliate.example.com"));
+});
+
+test("Social dashboard requires an explicitly configured API callback origin", () => {
+  const dashboard = readFileSync(
+    new URL("../src/components/SocialAccountsDashboard.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(dashboard, /VITE_OAUTH_CALLBACK_ORIGIN/);
+  assert.doesNotMatch(dashboard, /window\\.location\\.origin/);
 });
