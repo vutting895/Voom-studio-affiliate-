@@ -22,7 +22,7 @@ This directory contains a Cloudflare Worker source candidate for the Affiliate-o
 |---|---|---|
 | GET | /healthz | Public liveness only |
 | POST | /v1/jobs | Supabase owner bearer |
-| GET | /v1/jobs/{id} | Supabase owner bearer |
+| GET | /v1/jobs | Supabase owner bearer |\n| GET | /v1/jobs/{id} | Supabase owner bearer |
 | POST | /internal/v1/jobs/claim | JOB_WORKER_TOKEN secret |
 | POST | /internal/v1/jobs/{id}/heartbeat | X-Job-Lease |
 | POST | /internal/v1/jobs/{id}/result | X-Job-Lease |
