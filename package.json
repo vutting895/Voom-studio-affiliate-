@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "migrate:base44-export": "tsx scripts/importBase44Export.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts && node --test scripts/diagnose-actions-runner.test.mjs",
+    "diagnose:actions": "node scripts/diagnose-actions-runner.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
