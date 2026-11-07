@@ -23,7 +23,8 @@ All timestamps are ISO-8601 UTC strings. JSON request bodies are size-limited an
 |---|---|---|
 | GET | /healthz | Minimal liveness response; no secrets/configuration values |
 | POST | /v1/jobs | Create a queued AI job with an owner-scoped idempotency key |
-| GET | /v1/jobs | Read the latest 1–50 jobs belonging to the authenticated owner |\n| GET | /v1/jobs/{job_id} | Read one job belonging to the authenticated owner |
+| GET | /v1/jobs | Read the latest 1–50 jobs belonging to the authenticated owner |
+| GET | /v1/jobs/{job_id} | Read one job belonging to the authenticated owner |
 
 User routes require Authorization: Bearer plus a Supabase access token. The Worker verifies the token through Supabase Auth /auth/v1/user, then compares the returned user ID to SUPABASE_OWNER_USER_ID. It never trusts a caller-supplied owner header or owner field.
 
@@ -45,11 +46,11 @@ For a repeated owner + idempotency key, the same canonical request fingerprint r
 
 Claim requires the JOB_WORKER_TOKEN secret. A successful claim returns a one-time lease token; only its SHA-256 hash is stored in D1. Heartbeat and result calls require the raw lease in X-Job-Lease; never log it or include it in notebook output.
 
-Leases expire after 10 minutes. A crashed or disconnected notebook does not make the job permanently stuck: an expired lease can be reclaimed while attempts remain. The claim operation is a single conditional SQL UPDATE with RETURNING so concurrent workers cannot successfully claim the same row.
+Leases expire after 10 minutes and each attempt has an absolute 12-hour deadline. Heartbeats can extend the short lease but never beyond that deadline. A crashed or disconnected notebook does not make the job permanently stuck: an expired lease can be reclaimed while attempts remain. The claim operation is a single conditional SQL UPDATE with RETURNING so concurrent workers cannot successfully claim the same row.
 
-A reported failure is re-queued while attempts remain; after the configured maximum (default 3), the job becomes terminal failed. Successful jobs become completed. A duplicate result submission is idempotent only for the exact same canonical result checksum; stale or different leases are rejected.
+A reported failure is re-queued while attempts remain; after the configured maximum (default 3), the job becomes terminal failed. Successful jobs become completed. A duplicate result submission is idempotent only when both the canonical JSON result checksum and the original lease hash match; a different or stale lease is rejected. A new claim clears the previous result-lease binding.
 
-Kaggle result bodies contain only status (completed or failed), error_code for failed results, optional bounded numeric metrics, and optional artifact metadata (opaque datasets reference, SHA-256, size, allowlisted media type). The API accepts metadata only; it does not accept arbitrary artifact URLs or upload binary data.
+Kaggle result bodies contain only status (completed or failed), error_code for failed results, optional bounded numeric metrics, and optional artifact metadata (opaque datasets reference, SHA-256, size, allowlisted media type). The API accepts metadata only; it does not accept arbitrary artifact URLs or upload binary data. The API-calculated `result_checksum` hashes the canonical JSON result envelope, not the artifact bytes. The artifact's `sha256` field is caller-supplied metadata and is not independently verified against downloaded artifact bytes. Do not mark an artifact trusted or serve it as verified until a separate artifact storage/read-back verification stage is implemented.
 
 ## Security responses
 
@@ -68,7 +69,7 @@ CORS is allowlist-only. It does not permit wildcard origins or credential cookie
 
 ## D1 schema and migration
 
-The companion SQL file creates affiliate_jobs with owner-scoped unique idempotency, bounded task/status/attempt fields, hashed lease token and expiry, compact JSON result and checksum metadata, and claim/owner lookup indexes.
+The companion SQL file creates affiliate_jobs with owner-scoped unique idempotency, bounded task/status/attempt fields, hashed active/previous lease tokens and bounded expiry/deadline timestamps, compact JSON result and checksum metadata, and claim/owner lookup indexes.
 
 Apply it only to a newly provisioned and independently verified Affiliate D1 database. Do not apply it to Supabase or an existing shared database.
 
