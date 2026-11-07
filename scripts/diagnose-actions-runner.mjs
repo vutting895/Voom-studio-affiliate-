@@ -29,6 +29,15 @@ export function classifyLogArchive(status, body = '') {
   return `HTTP_${status}`;
 }
 
+export function sanitizeAnnotationText(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\\b/gi, '[REDACTED]')
+    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/((?:token|secret|password|api[_ -]?key|authorization)\\s*[:=]\\s*)[^\\s,;]+/gi, '$1[REDACTED]')
+    .slice(0, 500);
+}
+
 export function parseArgs(argv) {
   const result = { repo: '', runs: [], json: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -86,6 +95,33 @@ async function inspectLogArchive(repo, jobId, token) {
   return classifyLogArchive(response.status, body);
 }
 
+async function inspectCheckRunAnnotations(repo, checkRunId, token) {
+  const path = `/repos/${repo}/check-runs/${checkRunId}/annotations?per_page=50`;
+  const response = await fetch(`${API_ROOT}${path}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': API_VERSION,
+      'User-Agent': 'voom-affiliate-actions-runner-diagnostic',
+    },
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    return { status: `HTTP_${response.status}`, count: null, items: [] };
+  }
+  const annotations = await response.json();
+  const items = (Array.isArray(annotations) ? annotations : []).map((item) => ({
+    level: item.annotation_level ?? null,
+    title: sanitizeAnnotationText(item.title),
+    message: sanitizeAnnotationText(item.message),
+    path: item.path ?? null,
+    start_line: item.start_line ?? null,
+    end_line: item.end_line ?? null,
+  }));
+  return { status: 'AVAILABLE', count: items.length, items };
+}
+
 async function inspectRun(repo, runId, token) {
   const [run, jobData] = await Promise.all([
     githubJson(`/repos/${repo}/actions/runs/${runId}`, token),
@@ -106,6 +142,7 @@ async function inspectRun(repo, runId, token) {
     step_count: Array.isArray(job.steps) ? job.steps.length : 0,
     classification: classifyJob(job),
     log_archive: await inspectLogArchive(repo, job.id, token),
+    check_annotations: await inspectCheckRunAnnotations(repo, job.id, token),
   })));
 
   return {
