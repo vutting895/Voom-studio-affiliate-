@@ -42,7 +42,7 @@ PowerShell:
 
 ```powershell
 $env:GH_TOKEN = gh auth token
-node .\\scripts\\diagnose-actions-runner.mjs --repo vutting895/Voom-studio-affiliate- --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219,42383149457
+node .\scripts\diagnose-actions-runner.mjs --repo vutting895/Voom-studio-affiliate- --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219,42383149457
 Remove-Item Env:GH_TOKEN
 ```
 
@@ -50,18 +50,23 @@ The token needs read access to repository Actions and Checks data (fine-grained 
 
 ### Direct GitHub CLI fallback — inspect the actual failure reason
 
-Run this from an authenticated local shell. A Workflow Job provides a separate `check_run_url`; do **not** assume its Job ID equals the Check Run ID. The following resolves that URL from GitHub, checks that the returned URL is on `api.github.com` and the expected repository path, then queries annotations. It prints only annotation level, title, message, and location. Review locally first and redact anything sensitive before sharing the result.
+A Workflow Job provides a separate `check_run_url`; do **not** assume its Job ID equals the Check Run ID. This command reads each Job object, accepts only the expected GitHub API/repository prefix, validates a numeric Check Run ID, then retrieves the annotations. It prints only annotation level, title, message, and location. Review locally first and redact anything sensitive before sharing the result.
 
 ```bash
 repo='vutting895/Voom-studio-affiliate-'
+expected_prefix="https://api.github.com/repos/$repo/check-runs/"
 for job in 128424373789 128424375196 128423889334 128423889574 128428125581 128433001892 128433704198 128434590489 128434842694; do
   echo "=== job $job ==="
   check_url="$(gh api "repos/$repo/actions/jobs/$job" --jq '.check_run_url // empty')"
   case "$check_url" in
-    "https://api.github.com/repos/$repo/check-runs/"[0-9]*)
-      check_id="${check_url##*/}"
-      gh api "repos/$repo/check-runs/$check_id/annotations" \
-        --jq '.[] | {annotation_level, title, message, path, start_line, end_line}'
+    "$expected_prefix"*)
+      check_id="${check_url#"$expected_prefix"}"
+      if [[ "$check_id" =~ ^[0-9]+$ ]]; then
+        gh api "repos/$repo/check-runs/$check_id/annotations" \
+          --jq '.[] | {annotation_level, title, message, path, start_line, end_line}'
+      else
+        echo "The returned Check Run ID is not numeric"
+      fi
       ;;
     *)
       echo "No trusted check_run_url returned for this job"
