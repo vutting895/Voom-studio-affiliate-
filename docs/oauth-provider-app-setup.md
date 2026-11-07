@@ -8,7 +8,7 @@ Status: Setup guide and Dashboard links only. No provider Developer App has been
 
 The VOOM Dashboard is the control panel for initiating OAuth and displaying connection status. It is not a substitute for provider-owned Developer App registration. Each provider requires a developer app/client in its own developer console, approved products/scopes, an HTTPS redirect URI, and owner consent. The browser must never receive a provider client secret or long-lived token.
 
-The new Dashboard proposes these callback paths relative to the deployed application origin:
+The new Dashboard shows callback URIs only when `VITE_OAUTH_CALLBACK_ORIGIN` is explicitly configured to the verified API origin. It never derives OAuth callbacks from `window.location.origin`, because the frontend host may not route `/api/oauth/*` to the backend. These are the proposed callback paths:
 
 | Provider | Proposed callback path |
 |---|---|
@@ -17,7 +17,7 @@ The new Dashboard proposes these callback paths relative to the deployed applica
 | YouTube | /api/oauth/youtube/callback |
 | Facebook Page | /api/oauth/facebook/callback |
 
-These paths are not implemented or active yet. Do not register them in a production Developer Console until the backend callback routes are implemented, deployed, and verified on the same origin (or a reviewed reverse proxy is in place). The correct full URI is https://<verified-api-origin><callback-path>; never use the Netlify frontend origin if its /api path does not route to the backend.
+These paths are not implemented or active yet. Leave `VITE_OAUTH_CALLBACK_ORIGIN` unset until the backend callback routes are implemented, deployed, and verified. Do not register them in a production Developer Console until the backend callback routes are implemented, deployed, and verified on the configured API origin (or a reviewed reverse proxy is in place). The correct full URI is https://<verified-api-origin><callback-path>; never use the Netlify frontend origin if its /api path does not route to the backend.
 
 ## TikTok
 
