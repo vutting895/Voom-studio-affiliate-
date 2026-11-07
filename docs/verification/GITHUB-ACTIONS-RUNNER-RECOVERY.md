@@ -14,14 +14,15 @@ Repository Main was `0dc2a0318ab4cf670a6cbe356950320e055e8aaf`.
 | #41 | `dfd011e223012bc86e343b8f75c6b842a490a1b3` | #218 (`42382537808`) | `128433001892` | Same pre-step failure; Check Run again reported 2 annotations |
 | #41 | `561f235c0b2057623f564e755486b8208a15b8a2` | #219 (`42382770999`) | `128433704198` | Build job failed in 2 seconds; no step records, log archive `BlobNotFound`, and Check Run reported 2 annotations |
 | #41 | `f73cc88017108f94e70bd65558959a42f1c4b8e1` | #220 (`42383065219`) | `128434590489` | Latest documentation update also failed before steps; runner identity empty and log archive `BlobNotFound` |
+| #41 | `79db8e3b5a7ac191d2099fb00bac77c4a9069ec6` | #223 (`42383149457`) | `128434842694` | Build job failed; no step records, log archive `BlobNotFound`; connector response omitted runner fields |
 
 Across the PR #39–#41 runs listed above, the GitHub jobs API returned no step records. The corresponding job log archive requests returned HTTP 404 with Azure `BlobNotFound`. The PR #39 workflow included a minimal Ubuntu 22.04 probe (`echo`, runner metadata, `uname`, and `git --version`) as well as the application build job on `ubuntu-latest`; neither reached its first step.
 
 This evidence is consistent with failure before workflow-step execution/log creation. It does **not** establish that TypeScript, tests, Vite, Docker, or the application code passed or failed. `BlobNotFound` is the missing log object, not the underlying cause.
 
-The public GitHub Status page was checked on 2026-11-07: it showed all systems operational and no incident reported for that date. Actions incidents on Nov 5 and Nov 6 were marked resolved before Runs #212–#219 started (Nov 7, 14:02–14:41 UTC). The public status page therefore does not currently explain these specific failures. This does not rule out an account-specific or unreported provisioning issue. See [GitHub Status](https://www.githubstatus.com/).
+The public GitHub Status page was checked on 2026-11-07: it showed all systems operational and no incident reported for that date. Actions incidents on Nov 5 and Nov 6 were marked resolved before Runs #212–#223 started (Nov 7, 14:02–14:41 UTC). The public status page therefore does not currently explain these specific failures. This does not rule out an account-specific or unreported provisioning issue. See [GitHub Status](https://www.githubstatus.com/).
 
-Runs #214, #218, and #219 each report `annotations_count: 2` in check-run metadata. Run #220 is the newest repeat on the updated documentation head; its job API still reports `runner_id: 0`, an empty runner name, and `steps: []`. The connected GitHub reader cannot fetch the annotations subresource, so the actual failure reason is still unknown. The diagnostic script now resolves the Check Run ID from the Job API's trusted `check_run_url`, validates that URL's origin and repository path, then queries the Check Runs annotations API. It redacts common credential formats before printing annotation text. Similar reports from other GitHub users show that the annotation can contain the actionable reason even when no log archive exists; this is corroborating context, not proof of this repository's cause.
+Runs #214, #218, and #219 each report `annotations_count: 2` in check-run metadata. Run #223 is the latest observed failure on the current PR #41 Head: the job API reports an empty step list and its log archive returns `BlobNotFound`. The connected reader does not expose the complete runner/check-run fields. The connected GitHub reader cannot fetch the annotations subresource, so the actual failure reason is still unknown. The diagnostic script now resolves the Check Run ID from the Job API's trusted `check_run_url`, validates that URL's origin and repository path, then queries the Check Runs annotations API. It redacts common credential formats before printing annotation text. Similar reports from other GitHub users show that the annotation can contain the actionable reason even when no log archive exists; this is corroborating context, not proof of this repository's cause.
 
 ## Safe diagnostic command
 
@@ -33,7 +34,7 @@ Bash:
 export GH_TOKEN="$(gh auth token)"
 node scripts/diagnose-actions-runner.mjs \
   --repo vutting895/Voom-studio-affiliate- \
-  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219
+  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219,42383149457
 unset GH_TOKEN
 ```
 
@@ -72,8 +73,8 @@ done
 To verify the raw job metadata without relying on the log archive:
 
 ```bash
-gh api "repos/vutting895/Voom-studio-affiliate-/actions/jobs/128433704198" \\
-  --jq '{id, name, conclusion, runner_id, runner_name, started_at, completed_at, steps}'
+gh api "repos/vutting895/Voom-studio-affiliate-/actions/jobs/128434842694" \
+  --jq '{id, name, conclusion, runner_id, runner_name, check_run_url, started_at, completed_at, steps}'
 ```
 
 Expected permissions for a fine-grained token are **Actions: Read** and **Checks: Read**. With GitHub CLI, `gh auth status` can confirm the active host/account and scopes; never paste its token output. If annotation API returns HTTP 403, correct the local token permissions; if it returns an empty array despite `annotations_count: 2`, capture the HTTP status and ask GitHub Support to inspect the Check Run record.
@@ -87,7 +88,7 @@ Expected permissions for a fine-grained token are **Actions: Read** and **Checks
 
 ## Support case text
 
-> GitHub Actions jobs in the private repository `vutting895/Voom-studio-affiliate-` fail before any workflow step executes. On 2026-11-07, run #212 (`42379455865`) produced failed jobs `128424373789` and `128424375196`; run #213 (`42379481999`) produced failed jobs `128423889334` and `128423889574`; run #214 (`42380908648`) produced failed job `128428125581`; PR #41 run #218 (`42382537808`) failed in job `128433001892`; and run #219 (`42382770999`) failed in job `128433704198`; and run #220 (`42383065219`) failed in job `128434590489`. The jobs API returns empty step lists. Each job log endpoint returns HTTP 404 with Azure `BlobNotFound`. Failures reproduce across an Ubuntu 22.04 minimal runner-provisioning probe and an Ubuntu `latest` build job. The latest run's Check Run metadata includes two annotations. The public GitHub Status page showed no active incident and no incident reported on Nov 7; the prior Nov 5–6 Actions incidents were resolved before these runs started. Please inspect the Check Run annotations, hosted-runner assignment/provisioning, and log-archive creation for these run/job IDs, and confirm whether an account-level restriction or service-side issue prevented runner allocation.
+> GitHub Actions jobs in the private repository `vutting895/Voom-studio-affiliate-` fail before any workflow step executes. On 2026-11-07, run #212 (`42379455865`) produced failed jobs `128424373789` and `128424375196`; run #213 (`42379481999`) produced failed jobs `128423889334` and `128423889574`; run #214 (`42380908648`) produced failed job `128428125581`; PR #41 run #218 (`42382537808`) failed in job `128433001892`; and run #219 (`42382770999`) failed in job `128433704198`; and run #220 (`42383065219`) failed in job `128434590489`; latest PR #41 run #223 (`42383149457`) failed in job `128434842694`. The jobs API returns empty step lists. Each job log endpoint returns HTTP 404 with Azure `BlobNotFound`. Failures reproduce across an Ubuntu 22.04 minimal runner-provisioning probe and an Ubuntu `latest` build job. The latest run's Check Run metadata includes two annotations. The public GitHub Status page showed no active incident and no incident reported on Nov 7; the prior Nov 5–6 Actions incidents were resolved before these runs started. Please inspect the Check Run annotations, hosted-runner assignment/provisioning, and log-archive creation for these run/job IDs, and confirm whether an account-level restriction or service-side issue prevented runner allocation.
 
 ## Recovery policy
 
