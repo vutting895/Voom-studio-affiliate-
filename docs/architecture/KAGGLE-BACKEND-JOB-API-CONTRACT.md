@@ -2,7 +2,7 @@
 
 Repository: vutting895/Voom-studio-affiliate- only.
 Status: implementation proposal / Draft PR.
-Runtime target: a separately provisioned Cloudflare Worker + dedicated Affiliate D1 database; neither is deployed by this PR.
+Runtime target: a separately provisioned Cloudflare Worker + dedicated Affiliate D1 database. The dedicated D1 database and schema are provisioned and verified; the Job API Worker is not deployed.
 
 ## Boundary and responsibility
 
@@ -21,7 +21,8 @@ All timestamps are ISO-8601 UTC strings. JSON request bodies are size-limited an
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /healthz | Minimal liveness response; no secrets/configuration values |
+| GET | /healthz | Minimal liveness response; no secrets/configuration values; does not check dependencies |
+| GET | /readyz | Verifies the D1 binding and `affiliate_jobs` table; returns 503 when unavailable |
 | POST | /v1/jobs | Create a queued AI job with an owner-scoped idempotency key |
 | GET | /v1/jobs | Read the latest 1–50 jobs belonging to the authenticated owner |
 | GET | /v1/jobs/{job_id} | Read one job belonging to the authenticated owner |
