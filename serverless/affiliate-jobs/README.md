@@ -5,8 +5,10 @@ This directory contains a Cloudflare Worker source candidate for the Affiliate-o
 ## Current state
 
 - Source and SQL schema are in this PR branch only.
-- No Worker is deployed and no D1 database has been provisioned.
-- No Cloudflare account resources, billing, secrets, or remote data have been changed.
+- A dedicated Affiliate-only Cloudflare D1 database `voom-affiliate-jobs` has been provisioned in APAC and the schema in `schema.sql` has been applied.
+- The table and indexes were verified through the live D1 API; a synthetic SQL smoke test covered concurrent claim, heartbeat, retry, completion, replay binding, owner-filtered selection, and cleanup.
+- No Affiliate Job API Worker is deployed. No Worker secrets, OAuth tokens, Kaggle tokens, or customer data have been provisioned or stored.
+- D1 provisioning and schema verification evidence: `docs/verification/AFFILIATE-D1-RUNTIME-20261107.md`.
 - The existing shared Supabase project is not a permitted substitute for a dedicated Affiliate D1 database.
 - The Worker uses the existing Affiliate Supabase Auth identity only to verify the configured single owner. It does not enable multi-tenant onboarding.
 
@@ -39,4 +41,4 @@ This directory contains a Cloudflare Worker source candidate for the Affiliate-o
 
 Artifact integrity note: the API hashes the canonical result JSON envelope. The `artifact.sha256` field is supplied by the Kaggle worker and is not independently checked against artifact bytes by this API. Artifacts remain unverified until a future storage/read-back verifier is implemented.
 
-Do not deploy until the Cloudflare account and current free-tier limits are verified, a dedicated Affiliate D1 resource is confirmed as zero-cost, generated binding types are created from the actual Worker config, and Worker-runtime tests pass.
+Do not deploy the authenticated Job API until the Cloudflare account plan and current free-tier limits are verified, the Worker configuration and generated binding types are validated, Supabase owner-auth configuration is supplied through secure Worker variables, JOB_WORKER_TOKEN is set as a Worker secret, and Worker-runtime tests pass. The public /healthz route alone is not proof that the D1 binding or authenticated routes work.
