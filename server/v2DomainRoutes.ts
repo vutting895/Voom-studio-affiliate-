@@ -118,8 +118,12 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  const authenticatedOwnerId = String(ownerId || "").trim();
+  if (!authenticatedOwnerId) {
+    throw new Error("Authenticated owner ID is required for secret metadata.");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -140,7 +144,7 @@ export function buildSecretConnectionsMetadata(
   return [
     {
       id: "sec_gemini_api",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "google_gemini",
       secret_key_name: "GEMINI_API_KEY",
       configured: gemini.configured,
@@ -153,7 +157,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_supabase_service_role",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "supabase_postgres",
       secret_key_name: "SUPABASE_SERVICE_ROLE_KEY",
       configured: supabase.configured && isAffiliatePersistenceConfigured(),
@@ -169,7 +173,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_owner_gate_token",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "voom_owner_gate",
       secret_key_name: "VOOM_OWNER_API_TOKEN",
       configured: ownerToken.configured,
@@ -182,7 +186,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_fly_runtime_token",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "fly_io",
       secret_key_name: "FLY_API_TOKEN",
       configured: flyToken.configured,
