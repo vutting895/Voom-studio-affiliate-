@@ -148,25 +148,28 @@ async function inspectRun(repo, runId, token) {
     githubJson(`/repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, token),
   ]);
   const jobs = Array.isArray(jobData.jobs) ? jobData.jobs : [];
-  const jobReports = await Promise.all(jobs.map(async (job) => ({
-    id: job.id,
-    name: job.name,
-    status: job.status,
-    conclusion: job.conclusion,
-    runner_id: Number.isInteger(job.runner_id) ? job.runner_id : null,
-    runner_name: job.runner_name ?? null,
-    runner_group_name: job.runner_group_name ?? null,
-    labels: Array.isArray(job.labels) ? job.labels : [],
-    started_at: job.started_at ?? null,
-    completed_at: job.completed_at ?? null,
-    step_count: Array.isArray(job.steps) ? job.steps.length : 0,
-    classification: classifyJob(job),
-    log_archive: await inspectLogArchive(repo, job.id, token),
-    check_run_id: extractCheckRunId(job.check_run_url, repo),
-    check_annotations: extractCheckRunId(job.check_run_url, repo)
-      ? await inspectCheckRunAnnotations(repo, extractCheckRunId(job.check_run_url, repo), token)
-      : { status: 'CHECK_RUN_URL_MISSING_OR_INVALID', count: null, items: [] },
-  })));
+  const jobReports = await Promise.all(jobs.map(async (job) => {
+    const checkRunId = extractCheckRunId(job.check_run_url, repo);
+    return {
+      id: job.id,
+      name: job.name,
+      status: job.status,
+      conclusion: job.conclusion,
+      runner_id: Number.isInteger(job.runner_id) ? job.runner_id : null,
+      runner_name: job.runner_name ?? null,
+      runner_group_name: job.runner_group_name ?? null,
+      labels: Array.isArray(job.labels) ? job.labels : [],
+      started_at: job.started_at ?? null,
+      completed_at: job.completed_at ?? null,
+      step_count: Array.isArray(job.steps) ? job.steps.length : 0,
+      classification: classifyJob(job),
+      log_archive: await inspectLogArchive(repo, job.id, token),
+      check_run_id: checkRunId,
+      check_annotations: checkRunId
+        ? await inspectCheckRunAnnotations(repo, checkRunId, token)
+        : { status: 'CHECK_RUN_URL_MISSING_OR_INVALID', count: null, items: [] },
+    };
+  }));
 
   return {
     run_id: run.id,
