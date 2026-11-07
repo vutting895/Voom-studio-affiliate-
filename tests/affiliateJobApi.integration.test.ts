@@ -36,6 +36,67 @@ test("health endpoint is minimal and does not require auth or D1", async () => {
   });
 });
 
+test("readiness fails closed when the D1 binding is missing", async () => {
+  const response = await worker.fetch(
+    new Request("https://jobs.example.com/readyz"),
+    {} as WorkerEnv,
+  );
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "DATABASE_NOT_CONFIGURED");
+});
+
+test("readiness confirms the Affiliate D1 table through the binding", async () => {
+  let preparedSql = "";
+  let boundValues: unknown[] = [];
+  const env = {
+    DB: {
+      prepare(sql: string) {
+        preparedSql = sql;
+        return {
+          bind(...values: unknown[]) {
+            boundValues = values;
+            return { first: async () => ({ name: "affiliate_jobs" }) };
+          },
+        };
+      },
+    },
+  } as unknown as WorkerEnv;
+
+  const response = await worker.fetch(
+    new Request("https://jobs.example.com/readyz"),
+    env,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ok: true,
+    service: "affiliate-job-api",
+    dependencies: { database: "ready", schema: "affiliate_jobs" },
+  });
+  assert.match(preparedSql, /sqlite_master/);
+  assert.deepEqual(boundValues, ["affiliate_jobs"]);
+});
+
+test("readiness rejects a D1 database without the Affiliate job table", async () => {
+  const env = {
+    DB: {
+      prepare() {
+        return {
+          bind() {
+            return { first: async () => null };
+          },
+        };
+      },
+    },
+  } as unknown as WorkerEnv;
+
+  const response = await worker.fetch(
+    new Request("https://jobs.example.com/readyz"),
+    env,
+  );
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "DATABASE_SCHEMA_NOT_READY");
+});
+
 test("rejects browser origins not present in the explicit allowlist", async () => {
   const response = await worker.fetch(
     new Request("https://jobs.example.com/healthz", {
