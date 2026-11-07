@@ -462,7 +462,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <div className="flex items-center gap-2 text-xs font-mono text-[#06B6D4]">
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span className="font-bold">
-                  SHOPEE & LAZADA AFFILIATE LOGIN · AUTO-PULL PRODUCT FEED
+                  MARKETPLACE INTEGRATION · NOT CONNECTED
                 </span>
               </div>
               <p className="text-xs text-zinc-300 mt-0.5">
@@ -494,13 +494,13 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleAutoPullFromMarketplace("all", productLink)}
-                disabled={isPullingMp}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] flex items-center gap-1.5 cursor-pointer"
+                disabled
+                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-500 flex items-center gap-1.5 cursor-not-allowed opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${isPullingMp ? "animate-spin" : ""}`}
                 />
-                <span>ดึงรายการสินค้า Affiliate อัตโนมัติ</span>
+                <span>รอ Official Marketplace API ที่ยืนยันแล้ว</span>
               </button>
             </div>
           </div>
@@ -853,7 +853,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             {[
               {
                 key: "analyzing",
-                title: "1. AI วิเคราะห์สินค้า & เขียนสคริปต์",
+                title: "1. ตรวจข้อเท็จจริง & สร้างร่าง Template",
                 desc: "สกัดจุดขาย เขียน Hook และแคปชัน 4 แพลตฟอร์ม",
                 done:
                   generationStep === "rendering" ||
@@ -1173,10 +1173,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     />
                     <div>
                       <p className="text-xs font-bold text-[#06B6D4]">
-                        รูปปกสินค้าจาก voom Free AI Image Studio
+                        รูปภาพสินค้าที่ผู้ใช้แนบ
                       </p>
                       <p className="text-xs text-zinc-400">
-                        พร้อมนำไปใช้ทำปกคลิปปักตะกร้าหรือดาวน์โหลดไปโพสต์ขายสินค้าได้ฟรี
+                        ไฟล์นี้มาจากผู้ใช้แนบเท่านั้น; ยังไม่มี AI Image Provider หรือ Renderer ที่ยืนยันแล้ว
                       </p>
                     </div>
                   </div>
@@ -1186,7 +1186,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                    <span>ดาวน์โหลดรูปฟรี</span>
+                    <span>ดาวน์โหลดรูปที่แนบ</span>
                   </a>
                 </div>
               )}

@@ -30,11 +30,26 @@ test("Affiliate UI does not invent prices, engagement metrics, or connected crea
   const pipeline = read("../src/components/PipelineStudio.tsx");
   const portfolio = read("../src/components/PortfolioLibrary.tsx");
   const landing = read("../src/components/LandingShowcase.tsx");
+  const app = read("../src/App.tsx");
   for (const source of [pipeline, portfolio]) {
     assert.equal(source.includes("฿990"), false);
     assert.equal(source.includes("฿1,990"), false);
     assert.equal(source.includes("perfMultiplier"), false);
   }
+  for (const marker of [
+    "signInWithFirebaseGoogle",
+    "onAuthStateChanged",
+    "subscribeToUserNovaCreations",
+    "deleteNovaCreationFromFirestore",
+    "onGoToMediaStudio",
+    "NovaMediaStudio",
+  ]) {
+    assert.equal(portfolio.includes(marker), false, `Unexpected cross-system integration: ${marker}`);
+  }
+  assert.equal(app.includes("media_studio"), false);
+  assert.equal(app.includes("NovaMediaStudio"), false);
+  assert.equal(app.includes("Nova Neural Grid: Online"), false);
+
   for (const marker of ["245K", "4.2K", "18K", "AI_Sales_Agent", "tiktok_creator_showcase_1793450028275.jpg"]) {
     assert.equal(landing.includes(marker), false, `Unexpected synthetic showcase marker: ${marker}`);
   }

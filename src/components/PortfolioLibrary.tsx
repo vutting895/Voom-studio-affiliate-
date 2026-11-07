@@ -6,7 +6,6 @@ import {
   ExternalLink,
   CheckCircle2,
   Loader2,
-  Sparkles,
   FileText,
   Film,
   Copy,
@@ -16,8 +15,6 @@ import {
   Image as ImageIcon,
   Download,
   Database,
-  LogIn,
-  LogOut,
   FolderKanban,
   PlusCircle,
 } from "lucide-react";
@@ -30,16 +27,6 @@ import {
 } from "../types";
 import { apiClient, authenticatedFetch } from "../services/apiClient";
 import { ResponsiveContainer, AreaChart, Area, XAxis, Tooltip } from "recharts";
-import {
-  auth,
-  onAuthStateChanged,
-  signInWithFirebaseGoogle,
-  signOutFromFirebase,
-  deleteNovaCreationFromFirestore,
-  subscribeToUserNovaCreations,
-  type User,
-  type NovaCreationRecord,
-} from "../services/firebase";
 
 interface PortfolioLibraryProps {
   projects: VideoProject[];
@@ -50,7 +37,6 @@ interface PortfolioLibraryProps {
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onGoToStudio?: () => void;
-  onGoToMediaStudio?: () => void;
 }
 
 const PLATFORM_META: Record<
@@ -88,7 +74,6 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
   onRefresh,
   onNotify,
   onGoToStudio,
-  onGoToMediaStudio,
 }) => {
   const [activeTab, setActiveTab] = useState<"projects" | "firestore">(initialTab);
   const [selectedId, setSelectedId] = useState<string>(
@@ -114,61 +99,6 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
   const [publishMode, setPublishMode] = useState<"now" | "schedule">("now");
   const [scheduleTime, setScheduleTime] = useState("20:30");
 
-  // Firebase Auth & Cloud Firestore Creations State
-  const [fbUser, setFbUser] = useState<User | null>(auth.currentUser);
-  const [creations, setCreations] = useState<NovaCreationRecord[]>([]);
-  const [modalityFilter, setModalityFilter] = useState<
-    "all" | NovaCreationRecord["modality"]
-  >("all");
-
-  useEffect(() => {
-    if (initialSelectedProjectId) {
-      setSelectedId(initialSelectedProjectId);
-    }
-  }, [initialSelectedProjectId]);
-
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
-
-  useEffect(() => {
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      setFbUser(user);
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
-      if (user) {
-        unsubFirestore = subscribeToUserNovaCreations(user.uid, (items) => {
-          setCreations(items);
-        });
-      } else {
-        setCreations([]);
-      }
-    });
-    return () => {
-      unsubAuth();
-      if (unsubFirestore) unsubFirestore();
-    };
-  }, []);
-
-  const handleFirebaseLogin = async () => {
-    try {
-      const user = await signInWithFirebaseGoogle();
-      if (user) {
-        onNotify(`เข้าสู่ระบบ Firebase สำเร็จ (${user.email})`);
-      }
-    } catch (err: any) {
-      onNotify(`เข้าสู่ระบบ Firebase ไม่สำเร็จ: ${err.message}`);
-    }
-  };
-
-  const handleFirebaseLogout = async () => {
-    await signOutFromFirebase();
-    onNotify("ออกจากระบบ Firebase เรียบร้อยแล้ว");
-  };
-
   const filteredProjects = projects.filter((p) => {
     const matchesStatus = statusFilter === "all" || p.status === statusFilter;
     const matchesSearch =
@@ -186,16 +116,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
     ? posts.filter((sp) => sp.project_id === activeProject.id)
     : [];
 
-  const filteredCreations = creations.filter((item) => {
-    const matchesModality =
-      modalityFilter === "all" || item.modality === modalityFilter;
-    const matchesSearch =
-      !searchQuery ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.modelUsed.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesModality && matchesSearch;
-  });
+
 
   const togglePublishChannel = (ch: PlatformType) => {
     setPublishChannels((prev) =>
@@ -272,13 +193,13 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-[#06B6D4] mb-1">
             <FolderKanban className="w-3.5 h-3.5" />
-            <span>NOVA PORTFOLIO VAULT · UNIFIED CREATIONS & ANALYTICS</span>
+            <span>VOOM STUDIO · AFFILIATE PORTFOLIO</span>
           </div>
           <h2 className="text-xl font-extrabold text-white">
-            คลังผลงานทั้งหมด (VideoProject Library & Cloud Firestore AI Vault)
+            คลังผลงาน Affiliate (VideoProject Library)
           </h2>
           <p className="text-xs text-zinc-400 mt-1">
-            รวมคลังคลิป Affiliate 9:16 พร้อมกราฟวิเคราะห์ Views & Engagement (ยังไม่มีข้อมูลจากแพลตฟอร์มจริง) และคลังผลงาน AI ที่บันทึกบน Cloud Firestore แยกเป็นหน้าจัดการโดยเฉพาะ
+            รวมเฉพาะ VideoProject ของ Affiliate; ข้อมูลสถิติและสื่อภายนอกจะแสดงเมื่อมีแหล่งข้อมูลจริงที่ตรวจสอบได้
           </p>
         </div>
 
@@ -299,15 +220,13 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("firestore")}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === "firestore"
-                  ? "bg-[#06B6D4] text-[#0E0E11]"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              disabled
+              title="External media integration is disabled pending a separate API contract and approval."
+              className="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-not-allowed opacity-50 text-zinc-500"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>คลัง AI Cloud Firestore ({creations.length})</span>
+              <span>External media library · DISABLED</span>
+            </button>
             </button>
           </div>
 
@@ -611,10 +530,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       />
                       <div>
                         <p className="text-xs font-bold text-[#06B6D4]">
-                          รูปปกสินค้าจาก voom Free AI Image Studio
+                          รูปภาพสินค้าที่ผู้ใช้แนบ
                         </p>
                         <p className="text-xs text-zinc-400">
-                          พร้อมนำไปใช้ทำปกคลิปปักตะกร้าหรือดาวน์โหลดไปโพสต์ขายสินค้าได้ฟรี
+                          ไฟล์นี้มาจากผู้ใช้แนบเท่านั้น; ยังไม่มี AI Image Provider หรือ Renderer ที่ยืนยันแล้ว
                         </p>
                       </div>
                     </div>
@@ -624,7 +543,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                      <span>ดาวน์โหลดรูปฟรี</span>
+                      <span>ดาวน์โหลดรูปที่แนบ</span>
                     </a>
                   </div>
                 )}
@@ -984,158 +903,20 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Cloud Firestore Persisted User Creations */}
       {activeTab === "firestore" && (
-        <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Database className="w-4 h-4 text-cyan-400" />
-                <span>
-                  คลังผลงาน AI บน Cloud Firestore ({filteredCreations.length})
-                </span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                ข้อมูลผลงานที่สร้างจากหน้า Nova Media & 3D (Image, Video, Transcribe, Music) บันทึกในคอลเลกชัน{" "}
-                <code className="text-cyan-300">/nova_creations</code> ภายใต้ Zero-Trust Security Rules
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {fbUser ? (
-                <>
-                  <span className="px-3 py-1.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono text-cyan-300">
-                    {fbUser.email}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleFirebaseLogout}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleFirebaseLogin}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] hover:bg-[#22d3ee] text-slate-950 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>Sign in with Google (Firebase)</span>
-                </button>
-              )}
-
-              {onGoToMediaStudio && (
-                <button
-                  type="button"
-                  onClick={onGoToMediaStudio}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>ไปหน้าสร้างสื่อ AI (Nova Media)</span>
-                </button>
-              )}
-            </div>
+        <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-mono text-amber-400">
+            <Database className="w-4 h-4" />
+            <span>EXTERNAL MEDIA INTEGRATION · DISABLED</span>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0E0E11] border border-zinc-800 rounded-xl">
-              {(
-                [
-                  { id: "all", label: "ทั้งหมด" },
-                  { id: "image", label: "รูปภาพ (Image)" },
-                  { id: "video", label: "วิดีโอ (Video)" },
-                  { id: "transcribe", label: "ถอดเสียง (Transcribe)" },
-                  { id: "music", label: "เพลง (Music)" },
-                ] as const
-              ).map((mod) => (
-                <button
-                  key={mod.id}
-                  type="button"
-                  onClick={() => setModalityFilter(mod.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    modalityFilter === mod.id
-                      ? "bg-[#06B6D4] text-slate-950 font-bold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {mod.label}
-                </button>
-              ))}
-            </div>
-
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ค้นหาชื่อผลงาน / Prompt / โมเดล..."
-              className="px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4] w-64"
-            />
-          </div>
-
-          {!fbUser ? (
-            <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl">
-              <p className="text-xs text-zinc-400 mb-3">
-                กรุณาเข้าสู่ระบบด้วย Google (Firebase Auth) เพื่อดูและจัดการคลังผลงานใน Cloud Firestore
-              </p>
-              <button
-                type="button"
-                onClick={handleFirebaseLogin}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] text-slate-950 cursor-pointer"
-              >
-                Sign in with Google
-              </button>
-            </div>
-          ) : filteredCreations.length === 0 ? (
-            <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl text-xs text-zinc-500">
-              ยังไม่มีรายการที่บันทึกใน Firestore — ลองสร้างภาพ วิดีโอ ถอดเสียง หรือสร้างเพลงในหน้า Nova Media & 3D ได้เลย
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredCreations.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-xl bg-[#0E0E11] border border-zinc-800 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-400">
-                        <span className="uppercase font-bold px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30">
-                          {item.modality}
-                        </span>
-                        <span>·</span>
-                        <span>{item.modelUsed}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteNovaCreationFromFirestore(item.id)}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 cursor-pointer"
-                        title="ลบออกจาก Firestore"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <p className="text-sm font-bold text-white truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-zinc-400 line-clamp-3">
-                      {item.prompt}
-                    </p>
-                  </div>
-
-                  {item.outputSummary && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 text-[11px] font-mono text-zinc-500 truncate">
-                      {item.outputSummary}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          <h3 className="text-base font-bold text-white">ยังไม่เชื่อมต่อ Firebase / Cloud Firestore / NOVA Media</h3>
+          <p className="text-sm leading-6 text-zinc-400">
+            Affiliate repo นี้ไม่ทำ OAuth, ไม่อ่าน token และไม่ดึงข้อมูลจากคลังสื่อภายนอก
+            การเชื่อมต่อข้ามระบบต้องมี API contract, owner mapping และ security tests แยกต่างหากก่อนเปิดใช้งาน
+          </p>
         </div>
       )}
+
     </div>
   );
 };
