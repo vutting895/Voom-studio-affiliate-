@@ -43,6 +43,7 @@ const MAX_CREATE_BODY_BYTES = 16 * 1024;
 const MAX_RESULT_BODY_BYTES = 24 * 1024;
 const DEFAULT_MAX_ATTEMPTS = 3;
 const LEASE_DURATION_MS = 10 * 60 * 1000;
+const MAX_ATTEMPT_DURATION_MS = 12 * 60 * 60 * 1000;
 
 function throwHttp(status: number, code: string, message: string): never {
   throw new HttpError(status, code, message);
@@ -415,13 +416,15 @@ async function claimJob(request: Request, env: Env): Promise<Response> {
   const now = new Date();
   const nowText = now.toISOString();
   const leaseExpiresAt = new Date(now.getTime() + LEASE_DURATION_MS).toISOString();
+  const leaseDeadlineAt = new Date(now.getTime() + MAX_ATTEMPT_DURATION_MS).toISOString();
   const leaseToken = randomLeaseToken();
   const leaseTokenHash = await sha256Hex(leaseToken);
 
   const expireSql = [
     "UPDATE affiliate_jobs",
     "SET status = 'failed', error_code = 'LEASE_EXPIRED_MAX_ATTEMPTS',",
-    "lease_token_hash = NULL, lease_expires_at = NULL, completed_at = ?, updated_at = ?",
+    "lease_token_hash = NULL, lease_expires_at = NULL, lease_deadline_at = NULL,",
+    "claimed_at = NULL, result_lease_token_hash = NULL, completed_at = ?, updated_at = ?",
     "WHERE status = 'claimed' AND lease_expires_at <= ? AND attempts >= max_attempts",
   ].join(" ");
   await db.prepare(expireSql).bind(nowText, nowText, nowText).run();
@@ -429,7 +432,8 @@ async function claimJob(request: Request, env: Env): Promise<Response> {
   const claimSql = [
     "UPDATE affiliate_jobs",
     "SET status = 'claimed', attempts = attempts + 1, lease_token_hash = ?,",
-    "lease_expires_at = ?, updated_at = ?, error_code = NULL, result_json = NULL,",
+    "lease_expires_at = ?, lease_deadline_at = ?, claimed_at = ?, updated_at = ?,",
+    "result_lease_token_hash = NULL, error_code = NULL, result_json = NULL,",
     "result_checksum = NULL, completed_at = NULL",
     "WHERE id = (",
     "SELECT id FROM affiliate_jobs WHERE attempts < max_attempts AND",
@@ -438,11 +442,13 @@ async function claimJob(request: Request, env: Env): Promise<Response> {
     ") AND attempts < max_attempts AND",
     "(status = 'queued' OR (status = 'claimed' AND lease_expires_at <= ?))",
     "RETURNING id, task_type, input_ref, dataset_version, model_version,",
-    "attempts, max_attempts, created_at, lease_expires_at",
+    "attempts, max_attempts, created_at, claimed_at, lease_expires_at, lease_deadline_at",
   ].join(" ");
   const claimed = await db.prepare(claimSql).bind(
     leaseTokenHash,
     leaseExpiresAt,
+    leaseDeadlineAt,
+    nowText,
     nowText,
     nowText,
     nowText,
@@ -459,6 +465,7 @@ async function claimJob(request: Request, env: Env): Promise<Response> {
     job: claimed,
     lease_token: leaseToken,
     lease_expires_at: leaseExpiresAt,
+    lease_deadline_at: leaseDeadlineAt,
   });
 }
 
@@ -474,15 +481,17 @@ async function heartbeatJob(
   const leaseExpiresAt = new Date(now.getTime() + LEASE_DURATION_MS).toISOString();
 
   const heartbeatSql = [
-    "UPDATE affiliate_jobs SET lease_expires_at = ?, updated_at = ?",
-    "WHERE id = ? AND status = 'claimed' AND lease_token_hash = ? AND lease_expires_at > ?",
-    "RETURNING id, status, lease_expires_at",
+    "UPDATE affiliate_jobs SET lease_expires_at = MIN(?, lease_deadline_at), updated_at = ?",
+    "WHERE id = ? AND status = 'claimed' AND lease_token_hash = ?",
+    "AND lease_expires_at > ? AND lease_deadline_at > ?",
+    "RETURNING id, status, lease_expires_at, lease_deadline_at",
   ].join(" ");
   const updated = await requireDatabase(env).prepare(heartbeatSql).bind(
     leaseExpiresAt,
     nowText,
     jobId,
     leaseHash,
+    nowText,
     nowText,
   ).first();
 
@@ -502,12 +511,17 @@ async function submitJobResult(
   const resultChecksum = await sha256Hex(resultJson);
   const db = requireDatabase(env);
 
+  const leaseHash = await sha256Hex(leaseToken);
   const existing = await db.prepare(
-    "SELECT id, status, result_checksum FROM affiliate_jobs WHERE id = ? LIMIT 1",
+    "SELECT id, status, result_checksum, result_lease_token_hash FROM affiliate_jobs WHERE id = ? LIMIT 1",
   ).bind(jobId).first();
   if (!existing) throwHttp(404, "JOB_NOT_FOUND", "The requested job was not found.");
 
-  if (existing.result_checksum === resultChecksum && existing.status !== "claimed") {
+  if (
+    existing.result_checksum === resultChecksum &&
+    existing.result_lease_token_hash === leaseHash &&
+    existing.status !== "claimed"
+  ) {
     return jsonResponse(request, env, 200, {
       accepted: true,
       replay: true,
@@ -515,14 +529,14 @@ async function submitJobResult(
     });
   }
 
-  const leaseHash = await sha256Hex(leaseToken);
   const nowText = new Date().toISOString();
   const resultSql = [
     "UPDATE affiliate_jobs SET",
     "status = CASE WHEN ? = 'completed' THEN 'completed'",
     "WHEN attempts < max_attempts THEN 'queued' ELSE 'failed' END,",
     "error_code = ?, result_json = ?, result_checksum = ?,",
-    "lease_token_hash = NULL, lease_expires_at = NULL,",
+    "result_lease_token_hash = ?,",
+    "lease_token_hash = NULL, lease_expires_at = NULL, lease_deadline_at = NULL, claimed_at = NULL,",
     "completed_at = CASE WHEN ? = 'completed' OR attempts >= max_attempts THEN ? ELSE NULL END,",
     "updated_at = ?",
     "WHERE id = ? AND status = 'claimed' AND lease_token_hash = ? AND lease_expires_at > ?",
@@ -533,6 +547,7 @@ async function submitJobResult(
     result.error_code ?? null,
     resultJson,
     resultChecksum,
+    leaseHash,
     result.status,
     nowText,
     nowText,
@@ -543,10 +558,15 @@ async function submitJobResult(
 
   if (!updated) {
     const latest = await db.prepare(
-      "SELECT status, result_checksum FROM affiliate_jobs WHERE id = ? LIMIT 1",
+      "SELECT status, result_checksum, result_lease_token_hash FROM affiliate_jobs WHERE id = ? LIMIT 1",
     ).bind(jobId).first();
 
-    if (latest && latest.result_checksum === resultChecksum && latest.status !== "claimed") {
+    if (
+      latest &&
+      latest.result_checksum === resultChecksum &&
+      latest.result_lease_token_hash === leaseHash &&
+      latest.status !== "claimed"
+    ) {
       return jsonResponse(request, env, 200, {
         accepted: true,
         replay: true,
