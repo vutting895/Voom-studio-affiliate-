@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const API_ROOT = 'https://api.github.com';
-const API_VERSION = '2022-11-28';
+const API_VERSION = '2026-03-10';
 
 export function classifyJob(job) {
   const steps = Array.isArray(job?.steps) ? job.steps : [];
