@@ -155,6 +155,17 @@ test("ideation scheduler settings survive restart and remain disabled", async ()
 
   try {
     await startApp();
+
+    const anonymousScheduler = await request("/api/functions/ideationScheduler", undefined, "");
+    assert.equal(anonymousScheduler.status, 401, "scheduler settings must require an authenticated owner");
+
+    const retiredLegacyScheduler = await request(
+      "/functions/ideationScheduler",
+      { method: "POST", body: JSON.stringify({ enabled: true }) },
+      "",
+    );
+    assert.equal(retiredLegacyScheduler.status, 410, "legacy scheduler route must stay retired");
+
     const update = await request("/api/functions/ideationScheduler", {
       method: "POST",
       body: JSON.stringify({
