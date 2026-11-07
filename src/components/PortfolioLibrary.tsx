@@ -6,7 +6,6 @@ import {
   ExternalLink,
   CheckCircle2,
   Loader2,
-  Sparkles,
   FileText,
   Film,
   Copy,
@@ -16,8 +15,6 @@ import {
   Image as ImageIcon,
   Download,
   Database,
-  LogIn,
-  LogOut,
   FolderKanban,
   PlusCircle,
 } from "lucide-react";
@@ -30,16 +27,6 @@ import {
 } from "../types";
 import { apiClient, authenticatedFetch } from "../services/apiClient";
 import { ResponsiveContainer, AreaChart, Area, XAxis, Tooltip } from "recharts";
-import {
-  auth,
-  onAuthStateChanged,
-  signInWithFirebaseGoogle,
-  signOutFromFirebase,
-  deleteNovaCreationFromFirestore,
-  subscribeToUserNovaCreations,
-  type User,
-  type NovaCreationRecord,
-} from "../services/firebase";
 
 interface PortfolioLibraryProps {
   projects: VideoProject[];
@@ -50,7 +37,6 @@ interface PortfolioLibraryProps {
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onGoToStudio?: () => void;
-  onGoToMediaStudio?: () => void;
 }
 
 const PLATFORM_META: Record<
@@ -88,7 +74,6 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
   onRefresh,
   onNotify,
   onGoToStudio,
-  onGoToMediaStudio,
 }) => {
   const [activeTab, setActiveTab] = useState<"projects" | "firestore">(initialTab);
   const [selectedId, setSelectedId] = useState<string>(
@@ -114,61 +99,6 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
   const [publishMode, setPublishMode] = useState<"now" | "schedule">("now");
   const [scheduleTime, setScheduleTime] = useState("20:30");
 
-  // Firebase Auth & Cloud Firestore Creations State
-  const [fbUser, setFbUser] = useState<User | null>(auth.currentUser);
-  const [creations, setCreations] = useState<NovaCreationRecord[]>([]);
-  const [modalityFilter, setModalityFilter] = useState<
-    "all" | NovaCreationRecord["modality"]
-  >("all");
-
-  useEffect(() => {
-    if (initialSelectedProjectId) {
-      setSelectedId(initialSelectedProjectId);
-    }
-  }, [initialSelectedProjectId]);
-
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
-
-  useEffect(() => {
-    let unsubFirestore: (() => void) | null = null;
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      setFbUser(user);
-      if (unsubFirestore) {
-        unsubFirestore();
-        unsubFirestore = null;
-      }
-      if (user) {
-        unsubFirestore = subscribeToUserNovaCreations(user.uid, (items) => {
-          setCreations(items);
-        });
-      } else {
-        setCreations([]);
-      }
-    });
-    return () => {
-      unsubAuth();
-      if (unsubFirestore) unsubFirestore();
-    };
-  }, []);
-
-  const handleFirebaseLogin = async () => {
-    try {
-      const user = await signInWithFirebaseGoogle();
-      if (user) {
-        onNotify(`เข้าสู่ระบบ Firebase สำเร็จ (${user.email})`);
-      }
-    } catch (err: any) {
-      onNotify(`เข้าสู่ระบบ Firebase ไม่สำเร็จ: ${err.message}`);
-    }
-  };
-
-  const handleFirebaseLogout = async () => {
-    await signOutFromFirebase();
-    onNotify("ออกจากระบบ Firebase เรียบร้อยแล้ว");
-  };
-
   const filteredProjects = projects.filter((p) => {
     const matchesStatus = statusFilter === "all" || p.status === statusFilter;
     const matchesSearch =
@@ -186,16 +116,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
     ? posts.filter((sp) => sp.project_id === activeProject.id)
     : [];
 
-  const filteredCreations = creations.filter((item) => {
-    const matchesModality =
-      modalityFilter === "all" || item.modality === modalityFilter;
-    const matchesSearch =
-      !searchQuery ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.modelUsed.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesModality && matchesSearch;
-  });
+
 
   const togglePublishChannel = (ch: PlatformType) => {
     setPublishChannels((prev) =>
@@ -203,80 +124,16 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
     );
   };
 
-  const handleGenerateFreeImage = async (project: VideoProject) => {
-    setGeneratingImageId(project.id);
-    try {
-      const res = await authenticatedFetch("/api/ai/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: `${project.product_name || "สินค้าขายดี"} (${project.brand || "Official"}), ${project.video_prompt || "studio commercial product photo"}`,
-          aspect_ratio: "1:1",
-          style_preset: "Photorealistic Commercial Studio",
-          engine: "free",
-        }),
-      });
-      const data = await res.json();
-      if (data.image_url) {
-        await apiClient.entities.VideoProject.update(project.id, {
-          thumbnail_url: data.image_url,
-          product_image_url: data.image_url,
-        });
-        await onRefresh();
-        onNotify(`สร้างรูปสินค้า AI ฟรีสำเร็จด้วย ${data.model}!`);
-      }
-    } catch (err: any) {
-      onNotify(`สร้างรูปไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setGeneratingImageId(null);
-    }
+  const handleGenerateFreeImage = async (_project: VideoProject) => {
+    onNotify("ปิดการสร้างภาพไว้จนกว่าจะยืนยันผู้ให้บริการจริงและต้นทุนเป็นศูนย์หรือได้รับอนุมัติแล้ว");
   };
 
-  const handleRenderVideo = async (project: VideoProject) => {
-    setRenderingId(project.id);
-    try {
-      const result = await apiClient.functions.renderProjectVideo({
-        project_id: project.id,
-      });
-      await onRefresh();
-      onNotify(
-        `สร้างวิดีโอแนวตั้ง 9:16 สำเร็จ (${result.pipeline_stages.video_engine})`
-      );
-    } catch (err: any) {
-      onNotify(`เรนเดอร์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setRenderingId(null);
-    }
+  const handleRenderVideo = async (_project: VideoProject) => {
+    onNotify("ยังไม่สามารถเรนเดอร์ได้: ไม่มี Renderer ที่คืนไฟล์วิดีโอจริงและตรวจสอบได้");
   };
 
-  const handlePublishPanelSubmit = async (project: VideoProject) => {
-    if (publishChannels.length === 0) {
-      onNotify("กรุณาเลือกอย่างน้อย 1 ช่องทางสำหรับโพสต์");
-      return;
-    }
-    setPublishingId(project.id);
-    try {
-      await apiClient.functions.publishPost({
-        project_id: project.id,
-        platforms: publishChannels,
-        scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
-        publish_immediately: publishMode === "now",
-      });
-      await onRefresh();
-      onNotify(
-        publishMode === "now"
-          ? `โพสต์คลิปไปยัง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-          : `ตั้งเวลาโพสต์ (${scheduleTime} น.) ลง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishPanelSubmit = async (_project: VideoProject) => {
+    onNotify("ปิดการเผยแพร่และการจัดคิวไว้จนกว่าจะผ่าน OAuth และ Provider end-to-end");
   };
 
   const handleCopyCaption = async (plat: PlatformType, project: VideoProject) => {
@@ -336,13 +193,13 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-[#06B6D4] mb-1">
             <FolderKanban className="w-3.5 h-3.5" />
-            <span>NOVA PORTFOLIO VAULT · UNIFIED CREATIONS & ANALYTICS</span>
+            <span>VOOM STUDIO · AFFILIATE PORTFOLIO</span>
           </div>
           <h2 className="text-xl font-extrabold text-white">
-            คลังผลงานทั้งหมด (VideoProject Library & Cloud Firestore AI Vault)
+            คลังผลงาน Affiliate (VideoProject Library)
           </h2>
           <p className="text-xs text-zinc-400 mt-1">
-            รวมคลังคลิป Affiliate 9:16 พร้อมกราฟวิเคราะห์ Views & Engagement และคลังผลงาน AI ที่บันทึกบน Cloud Firestore แยกเป็นหน้าจัดการโดยเฉพาะ
+            รวมเฉพาะ VideoProject ของ Affiliate; ข้อมูลสถิติและสื่อภายนอกจะแสดงเมื่อมีแหล่งข้อมูลจริงที่ตรวจสอบได้
           </p>
         </div>
 
@@ -363,15 +220,13 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("firestore")}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === "firestore"
-                  ? "bg-[#06B6D4] text-[#0E0E11]"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              disabled
+              title="External media integration is disabled pending a separate API contract and approval."
+              className="px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-not-allowed opacity-50 text-zinc-500"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>คลัง AI Cloud Firestore ({creations.length})</span>
+              <span>External media library · DISABLED</span>
+            </button>
             </button>
           </div>
 
@@ -449,44 +304,8 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
               <div className="divide-y divide-zinc-800/70">
                 {filteredProjects.map((proj) => {
                   const isSelected = activeProject?.id === proj.id;
-                  const projChannels = proj.channels || ["tiktok"];
-                  const connectedChannelCount = channels.filter(
-                    (c) => projChannels.includes(c.platform) && c.status === "connected"
-                  ).length;
-                  const perfMultiplier =
-                    1.0 +
-                    connectedChannelCount * 0.25 +
-                    ((proj.id.charCodeAt(2) % 5) * 0.1);
-
-                  const historyData = [
-                    {
-                      day: "D1",
-                      views: Math.round(1500 * perfMultiplier),
-                      engagement: Math.round(350 * perfMultiplier),
-                    },
-                    {
-                      day: "D2",
-                      views: Math.round(4200 * perfMultiplier),
-                      engagement: Math.round(980 * perfMultiplier),
-                    },
-                    {
-                      day: "D3",
-                      views: Math.round(9800 * perfMultiplier),
-                      engagement: Math.round(2400 * perfMultiplier),
-                    },
-                    {
-                      day: "D4",
-                      views: Math.round(16500 * perfMultiplier),
-                      engagement: Math.round(4100 * perfMultiplier),
-                    },
-                    {
-                      day: "D5",
-                      views: Math.round(28900 * perfMultiplier),
-                      engagement: Math.round(8200 * perfMultiplier),
-                    },
-                  ];
-                  const latestViews =
-                    historyData[historyData.length - 1].views.toLocaleString();
+                  const historyData: Array<{ day: string; views: number; engagement: number }> = [];
+                  const latestViews = "—";
 
                   return (
                     <div
@@ -505,11 +324,11 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mt-1 font-mono-tabular">
                             <span className="uppercase text-zinc-300">
-                              {proj.marketplace || "shopee"}
+                              {proj.marketplace || "ไม่ระบุตลาด"}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span className="text-[#06B6D4] font-semibold">
-                              {proj.price || "฿990"}
+                              {proj.price || "ราคาไม่ระบุ"}
                             </span>
                             <span aria-hidden="true">·</span>
                             {renderStatusText(proj.status)}
@@ -635,10 +454,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular mb-1">
                       <span>ID: {activeProject.id}</span>
                       <span aria-hidden="true">·</span>
-                      <span>แบรนด์: {activeProject.brand || "Official Store"}</span>
+                      <span>แบรนด์: {activeProject.brand || "ไม่ระบุแบรนด์"}</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-[#06B6D4] font-semibold">
-                        ราคา: {activeProject.price || "฿1,990"}
+                        ราคา: {activeProject.price || "ราคาไม่ระบุ"}
                       </span>
                     </div>
                     <h3 className="text-xl font-bold text-white leading-snug">
@@ -659,18 +478,18 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <button
                       type="button"
                       onClick={() => handleGenerateFreeImage(activeProject)}
-                      disabled={generatingImageId === activeProject.id}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      disabled
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-zinc-900 border border-zinc-800 text-zinc-500 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-not-allowed"
                     >
                       {generatingImageId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>กำลังสร้างรูป AI ฟรี...</span>
+                          <span>ระบบสร้างภาพยังไม่พร้อม</span>
                         </>
                       ) : (
                         <>
                           <ImageIcon className="w-3.5 h-3.5" />
-                          <span>สร้างรูปสินค้า AI ฟรี</span>
+                          <span>สร้างภาพสินค้า — ปิดใช้งาน</span>
                         </>
                       )}
                     </button>
@@ -678,21 +497,21 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRenderVideo(activeProject)}
-                      disabled={renderingId === activeProject.id}
+                      disabled
                       className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {renderingId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#06B6D4]" />
-                          <span>กำลังเรนเดอร์ 9:16...</span>
+                          <span>Renderer ยังไม่พร้อม</span>
                         </>
                       ) : (
                         <>
                           <Film className="w-3.5 h-3.5 text-[#06B6D4]" />
                           <span>
                             {activeProject.status === "ready"
-                              ? "เรนเดอร์คลิปใหม่ (9:16)"
-                              : "สร้างวิดีโอ 9:16"}
+                              ? "วิดีโอยังไม่พร้อม"
+                              : "Renderer ยังไม่พร้อม"}
                           </span>
                         </>
                       )}
@@ -711,10 +530,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       />
                       <div>
                         <p className="text-xs font-bold text-[#06B6D4]">
-                          รูปปกสินค้าจาก voom Free AI Image Studio
+                          รูปภาพสินค้าที่ผู้ใช้แนบ
                         </p>
                         <p className="text-xs text-zinc-400">
-                          พร้อมนำไปใช้ทำปกคลิปปักตะกร้าหรือดาวน์โหลดไปโพสต์ขายสินค้าได้ฟรี
+                          ไฟล์นี้มาจากผู้ใช้แนบเท่านั้น; ยังไม่มี AI Image Provider หรือ Renderer ที่ยืนยันแล้ว
                         </p>
                       </div>
                     </div>
@@ -724,7 +543,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                      <span>ดาวน์โหลดรูปฟรี</span>
+                      <span>ดาวน์โหลดรูปที่แนบ</span>
                     </a>
                   </div>
                 )}
@@ -786,10 +605,10 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                         <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center">
                           <Video className="w-8 h-8 text-zinc-600 mb-2" />
                           <p className="text-xs font-semibold text-zinc-300 mb-1">
-                            รอการเรนเดอร์คลิป 9:16
+                            ยังไม่มีไฟล์วิดีโอที่เรนเดอร์จริง
                           </p>
                           <p className="text-[11px] text-zinc-500">
-                            กดปุ่ม &ldquo;สร้างวิดีโอ 9:16&rdquo; ด้านบนเพื่อสร้างคลิปแนวตั้ง
+                            ระบบยังไม่เชื่อมต่อ Renderer ที่สร้างไฟล์วิดีโอจริงได้
                           </p>
                         </div>
                       )}
@@ -911,16 +730,17 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                     <div>
                       <h4 className="text-sm font-bold text-white flex items-center gap-2">
                         <Send className="w-4 h-4 text-[#06B6D4]" />
-                        <span>แผงควบคุมการโพสต์อัตโนมัติ (Multi-Channel Publisher)</span>
+                        <span>การเผยแพร่ — ปิดใช้งานจนกว่าจะผ่าน Provider E2E</span>
                       </h4>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        เลือกแพลตฟอร์มปลายทางเพื่อโพสต์คลิปทันที หรือตั้งเวลาเข้าคิวอัตโนมัติ
+                        ระบบยังไม่มี Media Artifact และ OAuth Provider ที่ตรวจสอบแล้ว จึงยังเผยแพร่หรือตั้งคิวไม่ได้
                       </p>
                     </div>
 
                     <div className="flex items-center gap-1 bg-[#141419] p-1 rounded-lg border border-zinc-800">
                       <button
                         type="button"
+                        disabled
                         onClick={() => setPublishMode("now")}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           publishMode === "now"
@@ -932,6 +752,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       </button>
                       <button
                         type="button"
+                        disabled
                         onClick={() => setPublishMode("schedule")}
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           publishMode === "schedule"
@@ -954,6 +775,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           <button
                             key={ch}
                             type="button"
+                            disabled
                             onClick={() => togglePublishChannel(ch)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                               selected
@@ -973,6 +795,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                           <CalendarClock className="w-3.5 h-3.5 text-[#06B6D4]" />
                           <select
                             value={scheduleTime}
+                            disabled
                             onChange={(e) => setScheduleTime(e.target.value)}
                             className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                           >
@@ -998,7 +821,7 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                       <button
                         type="button"
                         onClick={() => handlePublishPanelSubmit(activeProject)}
-                        disabled={publishingId === activeProject.id}
+                        disabled
                         className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {publishingId === activeProject.id ? (
@@ -1011,8 +834,8 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
                             <Send className="w-3.5 h-3.5" />
                             <span>
                               {publishMode === "now"
-                                ? `โพสต์เลย (${publishChannels.length} ช่องทาง)`
-                                : `เข้าคิวเวลา ${scheduleTime} น.`}
+                                ? "การเผยแพร่ปิดใช้งาน"
+                                : "การจัดคิวปิดใช้งาน"}
                             </span>
                           </>
                         )}
@@ -1080,158 +903,20 @@ export const PortfolioLibrary: React.FC<PortfolioLibraryProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Cloud Firestore Persisted User Creations */}
       {activeTab === "firestore" && (
-        <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Database className="w-4 h-4 text-cyan-400" />
-                <span>
-                  คลังผลงาน AI บน Cloud Firestore ({filteredCreations.length})
-                </span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                ข้อมูลผลงานที่สร้างจากหน้า Nova Media & 3D (Image, Video, Transcribe, Music) บันทึกในคอลเลกชัน{" "}
-                <code className="text-cyan-300">/nova_creations</code> ภายใต้ Zero-Trust Security Rules
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {fbUser ? (
-                <>
-                  <span className="px-3 py-1.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs font-mono text-cyan-300">
-                    {fbUser.email}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleFirebaseLogout}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleFirebaseLogin}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] hover:bg-[#22d3ee] text-slate-950 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  <span>Sign in with Google (Firebase)</span>
-                </button>
-              )}
-
-              {onGoToMediaStudio && (
-                <button
-                  type="button"
-                  onClick={onGoToMediaStudio}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>ไปหน้าสร้างสื่อ AI (Nova Media)</span>
-                </button>
-              )}
-            </div>
+        <div className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-mono text-amber-400">
+            <Database className="w-4 h-4" />
+            <span>EXTERNAL MEDIA INTEGRATION · DISABLED</span>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#0E0E11] border border-zinc-800 rounded-xl">
-              {(
-                [
-                  { id: "all", label: "ทั้งหมด" },
-                  { id: "image", label: "รูปภาพ (Image)" },
-                  { id: "video", label: "วิดีโอ (Video)" },
-                  { id: "transcribe", label: "ถอดเสียง (Transcribe)" },
-                  { id: "music", label: "เพลง (Music)" },
-                ] as const
-              ).map((mod) => (
-                <button
-                  key={mod.id}
-                  type="button"
-                  onClick={() => setModalityFilter(mod.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    modalityFilter === mod.id
-                      ? "bg-[#06B6D4] text-slate-950 font-bold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {mod.label}
-                </button>
-              ))}
-            </div>
-
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ค้นหาชื่อผลงาน / Prompt / โมเดล..."
-              className="px-3.5 py-2 rounded-xl bg-[#0E0E11] border border-zinc-800 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4] w-64"
-            />
-          </div>
-
-          {!fbUser ? (
-            <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl">
-              <p className="text-xs text-zinc-400 mb-3">
-                กรุณาเข้าสู่ระบบด้วย Google (Firebase Auth) เพื่อดูและจัดการคลังผลงานใน Cloud Firestore
-              </p>
-              <button
-                type="button"
-                onClick={handleFirebaseLogin}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#06B6D4] text-slate-950 cursor-pointer"
-              >
-                Sign in with Google
-              </button>
-            </div>
-          ) : filteredCreations.length === 0 ? (
-            <div className="py-16 text-center border border-dashed border-zinc-800 rounded-xl text-xs text-zinc-500">
-              ยังไม่มีรายการที่บันทึกใน Firestore — ลองสร้างภาพ วิดีโอ ถอดเสียง หรือสร้างเพลงในหน้า Nova Media & 3D ได้เลย
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredCreations.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-xl bg-[#0E0E11] border border-zinc-800 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-400">
-                        <span className="uppercase font-bold px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30">
-                          {item.modality}
-                        </span>
-                        <span>·</span>
-                        <span>{item.modelUsed}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteNovaCreationFromFirestore(item.id)}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 cursor-pointer"
-                        title="ลบออกจาก Firestore"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <p className="text-sm font-bold text-white truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-zinc-400 line-clamp-3">
-                      {item.prompt}
-                    </p>
-                  </div>
-
-                  {item.outputSummary && (
-                    <div className="pt-2.5 border-t border-zinc-800/80 text-[11px] font-mono text-zinc-500 truncate">
-                      {item.outputSummary}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          <h3 className="text-base font-bold text-white">ยังไม่เชื่อมต่อ Firebase / Cloud Firestore / NOVA Media</h3>
+          <p className="text-sm leading-6 text-zinc-400">
+            Affiliate repo นี้ไม่ทำ OAuth, ไม่อ่าน token และไม่ดึงข้อมูลจากคลังสื่อภายนอก
+            การเชื่อมต่อข้ามระบบต้องมี API contract, owner mapping และ security tests แยกต่างหากก่อนเปิดใช้งาน
+          </p>
         </div>
       )}
+
     </div>
   );
 };

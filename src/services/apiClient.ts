@@ -181,6 +181,9 @@ export const apiClient = {
       product_link: string;
       marketplace?: MarketplaceType;
       product_name_hint?: string;
+      brand_hint?: string;
+      price_hint?: string;
+      verified_product_facts?: string[];
       tone?: string;
       angle?: string;
       target_audience?: string;
