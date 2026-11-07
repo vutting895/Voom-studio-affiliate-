@@ -2,8 +2,6 @@
 -- Apply only to a newly provisioned, dedicated Affiliate D1 database.
 -- Never apply to the shared Supabase project or any NOVA/MT5 database.
 
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS affiliate_jobs (
   id TEXT PRIMARY KEY,
   owner_id TEXT NOT NULL,
