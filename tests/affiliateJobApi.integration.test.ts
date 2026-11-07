@@ -176,3 +176,17 @@ test("user job API requires application/json", async () => {
     assert.equal((await response.json()).code, "UNSUPPORTED_MEDIA_TYPE");
   });
 });
+
+
+test("worker claim rejects unsupported task filters before database access", async () => {
+  const workerToken = "w".repeat(40);
+  const response = await worker.fetch(
+    new Request("https://jobs.example.com/internal/v1/jobs/claim?task_type=run_shell", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + workerToken },
+    }),
+    { JOB_WORKER_TOKEN: workerToken } as WorkerEnv,
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "INVALID_TASK_TYPE_FILTER");
+});
