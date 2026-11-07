@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Request } from "express";
-import { verifyOwnerRequest } from "../server/ownerGate.ts";
+import { getOwnerGateConfig, verifyOwnerRequest } from "../server/ownerGate.ts";
 
 const authenticatedOwnerId = "11111111-1111-4111-8111-111111111111";
+
+test("legacy owner token configuration cannot disable the verified Supabase identity gate", () => {
+  const config = getOwnerGateConfig();
+  assert.equal(config.enforced, true);
+  assert.equal(config.tokenConfigured, false);
+});
 
 test("legacy owner gate rejects client-supplied owner headers without Supabase identity", () => {
   const request = {
