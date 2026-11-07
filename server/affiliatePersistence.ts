@@ -371,9 +371,10 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 }
 
 /**
- * Atomically insert an idempotent domain record. The existing database unique
- * constraint on idempotency_key is the concurrency boundary; callers must read
- * the canonical row after this call to handle a concurrent winner.
+ * Atomically insert an idempotent domain record. The database uniqueness
+ * boundary is (owner_id, idempotency_key), so one owner's key cannot block
+ * another owner's request. Callers read the owner-scoped canonical row after
+ * this call to handle a concurrent winner.
  */
 export async function insertAffiliateEntityRowIfAbsent(
   table: "ai_jobs" | "media_assets",
@@ -387,7 +388,7 @@ export async function insertAffiliateEntityRowIfAbsent(
 
   const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
   const response = await fetch(
-    `${config.restBaseUrl}/${table}?on_conflict=idempotency_key`,
+    `${config.restBaseUrl}/${table}?on_conflict=owner_id,idempotency_key`,
     {
       method: "POST",
       headers: headers(config.serviceRoleKey, {

@@ -32,8 +32,9 @@ function mockSupabaseFetch(): typeof fetch {
       const conflictTarget = url.searchParams.get("on_conflict");
       for (const item of incoming) {
         const index = next.findIndex((row) =>
-          conflictTarget === "idempotency_key"
-            ? row.idempotency_key === item.idempotency_key
+          conflictTarget === "owner_id,idempotency_key"
+            ? row.owner_id === item.owner_id &&
+              row.idempotency_key === item.idempotency_key
             : row.id === item.id
         );
         if (index >= 0) {
@@ -107,7 +108,8 @@ async function invoke(
   path: string,
   body: EntityRow = {},
   params: EntityRow = {},
-  headers: EntityRow = {}
+  headers: EntityRow = {},
+  requestOwnerId = ownerId
 ) {
   const handler = handlers.get(`${method} ${path}`);
   assert.ok(handler, `Missing handler: ${method} ${path}`);
@@ -123,7 +125,7 @@ async function invoke(
     },
   };
   await handler(
-    { tenantId: ownerId, params, headers, body, query: {}, path },
+    { tenantId: requestOwnerId, params, headers, body, query: {}, path },
     res
   );
   return response;
@@ -255,8 +257,78 @@ test("idempotent insert targets the database unique key and ignores duplicate wr
   );
 
   assert.equal(saved, true);
-  assert.match(requestUrl, /ai_jobs\?on_conflict=idempotency_key$/);
+  assert.match(requestUrl, /ai_jobs\?on_conflict=owner_id,idempotency_key$/);
   assert.match(prefer, /resolution=ignore-duplicates/);
+});
+
+
+test("the same idempotency key is independent across owners for AI jobs and media assets", async () => {
+  process.env.NODE_ENV = "production";
+  process.env.SUPABASE_URL = "https://affiliate-test.supabase.co";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "integration-test-service-role";
+  resetAffiliatePersistenceStateForTests();
+  globalThis.fetch = mockSupabaseFetch();
+
+  const otherOwnerId = "22222222-2222-4222-8222-222222222222";
+  const router = makeRouter();
+
+  const firstJob = await invoke(
+    router,
+    "POST",
+    "/api/ai/jobs",
+    { job_type: "analyze_product" },
+    {},
+    { "idempotency-key": "shared-job-key" },
+    ownerId
+  );
+  const secondJob = await invoke(
+    router,
+    "POST",
+    "/api/ai/jobs",
+    { job_type: "analyze_product" },
+    {},
+    { "idempotency-key": "shared-job-key" },
+    otherOwnerId
+  );
+  assert.equal(firstJob.statusCode, 201);
+  assert.equal(secondJob.statusCode, 201);
+  assert.notEqual(firstJob.body.job.id, secondJob.body.job.id);
+
+  const firstOwnerJobs = await invoke(router, "GET", "/api/ai/jobs", {}, {}, {}, ownerId);
+  const secondOwnerJobs = await invoke(router, "GET", "/api/ai/jobs", {}, {}, {}, otherOwnerId);
+  assert.equal(firstOwnerJobs.body.jobs.length, 1);
+  assert.equal(secondOwnerJobs.body.jobs.length, 1);
+  assert.equal(firstOwnerJobs.body.jobs[0].owner_id, ownerId);
+  assert.equal(secondOwnerJobs.body.jobs[0].owner_id, otherOwnerId);
+
+  const firstMedia = await invoke(
+    router,
+    "POST",
+    "/api/media",
+    { file_name: "first.mp4" },
+    {},
+    { "idempotency-key": "shared-media-key" },
+    ownerId
+  );
+  const secondMedia = await invoke(
+    router,
+    "POST",
+    "/api/media",
+    { file_name: "second.mp4" },
+    {},
+    { "idempotency-key": "shared-media-key" },
+    otherOwnerId
+  );
+  assert.equal(firstMedia.statusCode, 201);
+  assert.equal(secondMedia.statusCode, 201);
+  assert.notEqual(firstMedia.body.asset.id, secondMedia.body.asset.id);
+
+  const firstOwnerMedia = await invoke(router, "GET", "/api/media", {}, {}, {}, ownerId);
+  const secondOwnerMedia = await invoke(router, "GET", "/api/media", {}, {}, {}, otherOwnerId);
+  assert.equal(firstOwnerMedia.body.assets.length, 1);
+  assert.equal(secondOwnerMedia.body.assets.length, 1);
+  assert.equal(firstOwnerMedia.body.assets[0].owner_id, ownerId);
+  assert.equal(secondOwnerMedia.body.assets[0].owner_id, otherOwnerId);
 });
 
 test("AI job writes fail closed when the persistent database rejects the write", async () => {
