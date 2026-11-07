@@ -21,7 +21,7 @@ This evidence is consistent with failure before workflow-step execution/log crea
 
 The public GitHub Status page was checked on 2026-11-07: it showed all systems operational and no incident reported for that date. Actions incidents on Nov 5 and Nov 6 were marked resolved before Runs #212–#219 started (Nov 7, 14:02–14:41 UTC). The public status page therefore does not currently explain these specific failures. This does not rule out an account-specific or unreported provisioning issue. See [GitHub Status](https://www.githubstatus.com/).
 
-Runs #214, #218, and #219 each report `annotations_count: 2` in check-run metadata. Run #220 is the newest repeat on the updated documentation head; its job API still reports `runner_id: 0`, an empty runner name, and `steps: []`. The connected GitHub reader cannot fetch the annotations subresource, so the actual failure reason is still unknown. The diagnostic script queries the Check Runs annotations API locally to expose that reason and redacts common credential formats before printing annotation text. Similar reports from other GitHub users show that the annotation can contain the actionable reason even when no log archive exists; this is corroborating context, not proof of this repository's cause.
+Runs #214, #218, and #219 each report `annotations_count: 2` in check-run metadata. Run #220 is the newest repeat on the updated documentation head; its job API still reports `runner_id: 0`, an empty runner name, and `steps: []`. The connected GitHub reader cannot fetch the annotations subresource, so the actual failure reason is still unknown. The diagnostic script now resolves the Check Run ID from the Job API's trusted `check_run_url`, validates that URL's origin and repository path, then queries the Check Runs annotations API. It redacts common credential formats before printing annotation text. Similar reports from other GitHub users show that the annotation can contain the actionable reason even when no log archive exists; this is corroborating context, not proof of this repository's cause.
 
 ## Safe diagnostic command
 
@@ -41,7 +41,7 @@ PowerShell:
 
 ```powershell
 $env:GH_TOKEN = gh auth token
-  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219
+node .\\scripts\\diagnose-actions-runner.mjs --repo vutting895/Voom-studio-affiliate- --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219,42383149457
 Remove-Item Env:GH_TOKEN
 ```
 
@@ -49,14 +49,23 @@ The token needs read access to repository Actions and Checks data (fine-grained 
 
 ### Direct GitHub CLI fallback — inspect the actual failure reason
 
-Run this from an authenticated local shell. It queries the Check Run annotation endpoint directly; each Actions job ID is also its Check Run ID. The query prints only annotation level, title, message, and location. Review locally first and redact anything sensitive before sharing the result.
+Run this from an authenticated local shell. A Workflow Job provides a separate `check_run_url`; do **not** assume its Job ID equals the Check Run ID. The following resolves that URL from GitHub, checks that the returned URL is on `api.github.com` and the expected repository path, then queries annotations. It prints only annotation level, title, message, and location. Review locally first and redact anything sensitive before sharing the result.
 
 ```bash
 repo='vutting895/Voom-studio-affiliate-'
-for job in 128424373789 128424375196 128423889334 128423889574 128428125581 128433001892 128433704198 128434590489; do
-  echo "=== job/check-run $job ==="
-  gh api "repos/$repo/check-runs/$job/annotations" \\
-    --jq '.[] | {annotation_level, title, message, path, start_line, end_line}'
+for job in 128424373789 128424375196 128423889334 128423889574 128428125581 128433001892 128433704198 128434590489 128434842694; do
+  echo "=== job $job ==="
+  check_url="$(gh api "repos/$repo/actions/jobs/$job" --jq '.check_run_url // empty')"
+  case "$check_url" in
+    "https://api.github.com/repos/$repo/check-runs/"[0-9]*)
+      check_id="${check_url##*/}"
+      gh api "repos/$repo/check-runs/$check_id/annotations" \
+        --jq '.[] | {annotation_level, title, message, path, start_line, end_line}'
+      ;;
+    *)
+      echo "No trusted check_run_url returned for this job"
+      ;;
+  esac
 done
 ```
 
