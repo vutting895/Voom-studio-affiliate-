@@ -15,7 +15,7 @@ Repository Main was `0dc2a0318ab4cf670a6cbe356950320e055e8aaf`.
 | #41 | `561f235c0b2057623f564e755486b8208a15b8a2` | #219 (`42382770999`) | `128433704198` | Build job failed in 2 seconds; no step records, log archive `BlobNotFound`, and Check Run reported 2 annotations |
 | #41 | `f73cc88017108f94e70bd65558959a42f1c4b8e1` | #220 (`42383065219`) | `128434590489` | Latest documentation update also failed before steps; runner identity empty and log archive `BlobNotFound` |
 
-For all four jobs, the GitHub jobs API returned no step records. Fetching each job's log archive returned HTTP 404 with Azure `BlobNotFound`. The workflow included a minimal Ubuntu 22.04 probe (`echo`, runner metadata, `uname`, and `git --version`) as well as the application build job on `ubuntu-latest`; neither reached its first step.
+Across the PR #39–#41 runs listed above, the GitHub jobs API returned no step records. The corresponding job log archive requests returned HTTP 404 with Azure `BlobNotFound`. The PR #39 workflow included a minimal Ubuntu 22.04 probe (`echo`, runner metadata, `uname`, and `git --version`) as well as the application build job on `ubuntu-latest`; neither reached its first step.
 
 This evidence is consistent with failure before workflow-step execution/log creation. It does **not** establish that TypeScript, tests, Vite, Docker, or the application code passed or failed. `BlobNotFound` is the missing log object, not the underlying cause.
 
@@ -33,7 +33,7 @@ Bash:
 export GH_TOKEN="$(gh auth token)"
 node scripts/diagnose-actions-runner.mjs \
   --repo vutting895/Voom-studio-affiliate- \
-  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219,42380908648,42382537808,42382770999,42383065219
+  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219
 unset GH_TOKEN
 ```
 
@@ -41,7 +41,7 @@ PowerShell:
 
 ```powershell
 $env:GH_TOKEN = gh auth token
-node .\scripts\diagnose-actions-runner.mjs --repo vutting895/Voom-studio-affiliate- --runs 42379455865,42379481999
+  --runs 42379455865,42379481999,42380908648,42382537808,42382770999,42383065219
 Remove-Item Env:GH_TOKEN
 ```
 
@@ -57,7 +57,7 @@ for job in 128424373789 128424375196 128423889334 128423889574 128428125581 1284
   echo "=== job/check-run $job ==="
   gh api "repos/$repo/check-runs/$job/annotations" \\
     --jq '.[] | {annotation_level, title, message, path, start_line, end_line}'
- done
+done
 ```
 
 To verify the raw job metadata without relying on the log archive:
