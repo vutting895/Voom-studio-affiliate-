@@ -94,7 +94,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const [productLink, setProductLink] = useState("");
   const [marketplace, setMarketplace] = useState<MarketplaceType>("shopee");
   const [productNameHint, setProductNameHint] = useState("");
-  const [angle, setAngle] = useState("รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก");
+  const [brandHint, setBrandHint] = useState("");
+  const [priceHint, setPriceHint] = useState("");
+  const [verifiedFactsText, setVerifiedFactsText] = useState("");
+  const [angle, setAngle] = useState("รีวิวสินค้าโดยใช้ข้อเท็จจริงที่ตรวจสอบแล้ว");
   const [tone, setTone] = useState("สนุกสนาน กระชับ ปิดการขายไว");
   const [targetAudience, setTargetAudience] = useState("นักช้อป TikTok และคนวัยทำงาน");
   const [selectedChannels, setSelectedChannels] = useState<PlatformType[]>([
@@ -103,14 +106,14 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     "instagram",
     "facebook",
   ]);
-  const [autoPost, setAutoPost] = useState(true);
+  const autoPost = false; // Publishing stays disabled until provider OAuth and end-to-end review pass.
 
   // Generation Progress State
   const [generationStep, setGenerationStep] = useState<
     "idle" | "analyzing" | "rendering" | "publishing" | "done"
   >("idle");
-  const [renderingId, setRenderingId] = useState<string | null>(null);
-  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const renderingId: string | null = null;
+  const publishingId: string | null = null;
 
   // ProjectDetail Inspector State
   const [activeCaptionTab, setActiveCaptionTab] = useState<PlatformType>("tiktok");
@@ -129,11 +132,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     try {
       await apiClient.functions.channelStatus({ action: "connect_all" });
       setSelectedChannels(["tiktok", "youtube", "instagram", "facebook"]);
-      setAutoPost(true);
       await onRefresh();
-      onNotify(
-        "เชื่อมต่อครบทั้ง 4 บัญชี (TikTok, YouTube Shorts, IG Reels, Facebook Page) พร้อมเปิดระบบโพสต์อัตโนมัติทันทีที่สร้างคลิปเสร็จ!"
-      );
+      onNotify("บัญชีโซเชียลยังไม่สามารถเชื่อมต่อได้จนกว่าจะเปิดใช้ OAuth Provider ที่ตรวจสอบแล้ว");
     } catch (err: any) {
       onNotify(`เชื่อมต่อไม่สำเร็จ: ${err.message}`);
     } finally {
@@ -203,63 +203,15 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
   const handleSelectPulledProduct = async (
     prod: PulledAffiliateProduct,
-    autoRenderNow = false
+    _autoRenderNow = false
   ) => {
     setProductLink(prod.affiliate_link);
     setMarketplace(prod.marketplace);
     setProductNameHint(prod.product_name);
-    if (prod.angle_suggestion) {
-      setAngle(prod.angle_suggestion);
-    }
-
-    if (!autoRenderNow) {
-      onNotify(
-        `ดึงข้อมูล "${prod.product_name}" (${prod.marketplace.toUpperCase()} · คอมมิชชัน ${
-          prod.commission_rate
-        }) ใส่ฟอร์มพร้อมสร้างคลิปแล้ว!`
-      );
-      return;
-    }
-
-    // 1-Click Auto-Generate 9:16 Video & Publish from pulled Shopee/Lazada product
-    const targetCh: PlatformType[] =
-      selectedChannels.length > 0 ? selectedChannels : ["tiktok"];
-    setGenerationStep("analyzing");
-    try {
-      const created = await apiClient.functions.analyzeProduct({
-        product_link: prod.affiliate_link,
-        marketplace: prod.marketplace,
-        product_name_hint: prod.product_name,
-        angle: prod.angle_suggestion || angle,
-        tone,
-        target_audience: targetAudience,
-        channels: targetCh,
-        auto_post: autoPost,
-      });
-      setSelectedId(created.id);
-      setPublishChannels(targetCh);
-      setGenerationStep("rendering");
-      const rendered = await apiClient.functions.renderProjectVideo({
-        project_id: created.id,
-      });
-      if (autoPost) {
-        setGenerationStep("publishing");
-      }
-      await onRefresh();
-      setGenerationStep("done");
-      const publishedCount =
-        rendered.auto_published_posts?.filter((p) => p.status === "posted")
-          .length || 0;
-      onNotify(
-        autoPost
-          ? `ดึงสินค้า ${prod.marketplace.toUpperCase()} → สร้างคลิป 9:16 และโพสต์ลง ${publishedCount} ช่องทางสำเร็จ!`
-          : `ดึงสินค้า ${prod.marketplace.toUpperCase()} และสร้างคลิป 9:16 สำเร็จ: ${created.product_name}`
-      );
-      setTimeout(() => setGenerationStep("idle"), 3500);
-    } catch (err: any) {
-      setGenerationStep("idle");
-      onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
-    }
+    if (prod.angle_suggestion) setAngle(prod.angle_suggestion);
+    onNotify(
+      "เลือกรายการสินค้าแล้ว โปรดตรวจสอบชื่อสินค้าและกรอกข้อเท็จจริงจากผู้ขายด้วยตนเองก่อนสร้างร่างสคริปต์ ระบบยังไม่เชื่อม Marketplace API หรือระบบเรนเดอร์จริง"
+    );
   };
 
   const filteredProjects = projects.filter((p) => {
@@ -291,11 +243,24 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     );
   };
 
-  // End-to-End Studio Flow: Analyze -> Render 9:16 Video -> Auto-Post to Selected Channels
+  // Create a reviewable script draft only. Rendering and publishing are unavailable.
   const handleAnalyzeProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productLink.trim()) {
-      onNotify("กรุณาวางลิงก์สินค้าจาก Shopee, Lazada หรือ TikTok Shop");
+      onNotify("กรุณาวางลิงก์สินค้า HTTPS ก่อน");
+      return;
+    }
+    if (productNameHint.trim().length < 2) {
+      onNotify("กรุณาระบุชื่อสินค้าที่ตรวจสอบแล้ว");
+      return;
+    }
+    const verifiedFacts = verifiedFactsText
+      .split(/\r?\n/)
+      .map((fact) => fact.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+    if (verifiedFacts.length === 0) {
+      onNotify("กรุณาระบุข้อเท็จจริงจากผู้ขายหรือแหล่งข้อมูลที่ตรวจสอบได้อย่างน้อย 1 ข้อ");
       return;
     }
 
@@ -304,129 +269,44 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
     setGenerationStep("analyzing");
     try {
-      // Step 1: Analyze Product & Generate Script + Multi-Platform Captions
       const created = await apiClient.functions.analyzeProduct({
         product_link: productLink.trim(),
         marketplace,
-        product_name_hint: productNameHint.trim() || undefined,
+        product_name_hint: productNameHint.trim(),
+        brand_hint: brandHint.trim(),
+        price_hint: priceHint.trim(),
+        verified_product_facts: verifiedFacts,
         angle,
         tone,
         target_audience: targetAudience,
         channels: targetCh,
-        auto_post: autoPost,
+        auto_post: false,
       });
 
       setSelectedId(created.id);
       setPublishChannels(targetCh);
-
-      // Step 2: Automatically Render 9:16 Vertical Video (+ Auto-Publish if autoPost is true)
-      setGenerationStep("rendering");
-      const rendered = await apiClient.functions.renderProjectVideo({
-        project_id: created.id,
-      });
-
-      if (autoPost) {
-        setGenerationStep("publishing");
-      }
-
       await onRefresh();
       setGenerationStep("done");
-      setProductLink("");
-      setProductNameHint("");
-
-      const publishedCount =
-        rendered.auto_published_posts?.filter((p) => p.status === "posted").length || 0;
-
       onNotify(
-        autoPost
-          ? `สร้างคลิป 9:16 และโพสต์อัตโนมัติลง ${publishedCount} ช่องทางสำเร็จ: ${created.product_name}`
-          : `วิเคราะห์สินค้าและสร้างคลิปแนวตั้ง 9:16 สำเร็จ: ${created.product_name}`
+        `บันทึกร่างสคริปต์แบบ Template "${created.product_name}" แล้ว (ไม่มีการเรียก AI Provider, ยังไม่ได้เรนเดอร์หรือเผยแพร่)`
       );
-      setTimeout(() => setGenerationStep("idle"), 3500);
+      setTimeout(() => setGenerationStep("idle"), 2500);
     } catch (err: any) {
       setGenerationStep("idle");
-      onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
+      onNotify(`สร้างร่างสคริปต์ไม่สำเร็จ: ${err.message}`);
     }
   };
 
-  // Render or Re-Render 9:16 Video for an existing project
-  const [generatingImageId, setGeneratingImageId] = useState<string | null>(null);
-
-  const handleGenerateFreeImage = async (project: VideoProject) => {
-    setGeneratingImageId(project.id);
-    try {
-      const res = await authenticatedFetch("/api/ai/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: `${project.product_name || "สินค้าขายดี"} (${project.brand || "Official"}), ${project.video_prompt || "studio commercial product photo"}`,
-          aspect_ratio: "1:1",
-          style_preset: "Photorealistic Commercial Studio",
-          engine: "free",
-        }),
-      });
-      const data = await res.json();
-      if (data.image_url) {
-        await apiClient.entities.VideoProject.update(project.id, {
-          thumbnail_url: data.image_url,
-          product_image_url: data.image_url,
-        });
-        await onRefresh();
-        onNotify(`สร้างรูปสินค้า AI ฟรีสำเร็จด้วย ${data.model}!`);
-      }
-    } catch (err: any) {
-      onNotify(`สร้างรูปไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setGeneratingImageId(null);
-    }
+  const handleGenerateFreeImage = async (_project: VideoProject) => {
+    onNotify("การสร้างภาพยังไม่เปิดใช้งานจนกว่าจะยืนยัน Provider และต้นทุนเป็นศูนย์หรือได้รับอนุมัติแล้ว");
   };
 
-  const handleRenderVideo = async (project: VideoProject) => {
-    setRenderingId(project.id);
-    try {
-      const result = await apiClient.functions.renderProjectVideo({
-        project_id: project.id,
-      });
-      await onRefresh();
-      onNotify(
-        `สร้างวิดีโอแนวตั้ง 9:16 สำเร็จ (${result.pipeline_stages.video_engine})`
-      );
-    } catch (err: any) {
-      onNotify(`เรนเดอร์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setRenderingId(null);
-    }
+  const handleRenderVideo = async (_project: VideoProject) => {
+    onNotify("ยังไม่สามารถเรนเดอร์วิดีโอจริงได้: ต้องเชื่อม Provider/Worker และยืนยัน media artifact ก่อน");
   };
 
-  // Publish or Schedule from PublishPanel
-  const handlePublishPanelSubmit = async (project: VideoProject) => {
-    if (publishChannels.length === 0) {
-      onNotify("กรุณาเลือกอย่างน้อย 1 ช่องทางสำหรับโพสต์");
-      return;
-    }
-    setPublishingId(project.id);
-    try {
-      await apiClient.functions.publishPost({
-        project_id: project.id,
-        platforms: publishChannels,
-        scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
-        publish_immediately: publishMode === "now",
-      });
-      await onRefresh();
-      onNotify(
-        publishMode === "now"
-          ? `โพสต์คลิปไปยัง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-          : `ตั้งเวลาโพสต์ (${scheduleTime} น.) ลง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishPanelSubmit = async (_project: VideoProject) => {
+    onNotify("การเผยแพร่ถูกปิดใช้งานจนกว่าจะผ่าน OAuth, token storage และ Provider end-to-end");
   };
 
   const handleCopyCaption = async (plat: PlatformType, project: VideoProject) => {
@@ -465,33 +345,17 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   };
 
   const handleBulkDemoImport = async () => {
-    setGenerationStep("analyzing");
-    try {
-      const res = await apiClient.functions.ideateContentBatch({
-        batch_size: 3,
-        sources: ["daily_trend", "project_remix", "google_search"],
-        target_channels: selectedChannels.length > 0 ? selectedChannels : ["tiktok", "youtube", "instagram", "facebook"],
-        auto_publish_immediately: false,
-      });
-      await onRefresh();
-      onNotify(
-        `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${res.generated_ideas.length} คลิป พร้อมเรนเดอร์และตั้งคิวโพสต์ ${res.created_posts.length} รายการครบ 4 ช่องทาง!`
-      );
-    } catch (err: any) {
-      onNotify(`ระบบคิดคอนเทนต์อัตโนมัติผิดพลาด: ${err.message}`);
-    } finally {
-      setGenerationStep("idle");
-    }
+    onNotify("การนำเข้าไอเดียอัตโนมัติถูกปิดไว้จนกว่าจะมี verified marketplace/trend source");
   };
 
   const renderStatusText = (status: ProjectStatus) => {
     switch (status) {
       case "ready":
-        return <span className="text-[#06B6D4] font-semibold">พร้อมโพสต์ (Ready)</span>;
+        return <span className="text-[#06B6D4] font-semibold">สถานะเดิม — ยังไม่ยืนยันไฟล์วิดีโอ</span>;
       case "script_ready":
         return <span className="text-sky-400 font-medium">สคริปต์พร้อม (Script Ready)</span>;
       case "rendering":
-        return <span className="text-amber-400 font-medium">กำลังเรนเดอร์ (Rendering)</span>;
+        return <span className="text-amber-400 font-medium">ไม่มี Renderer ที่ยืนยันสถานะได้</span>;
       case "analyzing":
         return <span className="text-indigo-400 font-medium">กำลังวิเคราะห์ (Analyzing)</span>;
       case "failed":
@@ -507,10 +371,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase tracking-wider mb-1">
               <Zap className="w-3.5 h-3.5" />
-              <span>VOOM STUDIO · AUTO-GENERATOR & 4-CHANNEL INSTANT PUBLISHER</span>
+              <span>VOOM STUDIO · AFFILIATE SCRIPT WORKSPACE</span>
             </div>
             <h2 className="text-xl font-bold text-white">
-              วางลิงก์สินค้า → AI เขียนฮุก/สคริปต์ → สร้างคลิปแนวตั้ง 9:16 → โพสต์อัตโนมัติ 4 ช่องทางทันที
+              ใส่ข้อมูลสินค้าที่ตรวจสอบแล้ว → สร้างร่างสคริปต์ → ตรวจแก้ก่อนใช้งาน
             </h2>
           </div>
 
@@ -522,7 +386,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   ? onOpenLoginModal("tiktok")
                   : handleConnectAllChannels()
               }
-              className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              disabled
+              className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-not-allowed opacity-50"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>
@@ -533,11 +398,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             <button
               type="button"
               onClick={handleBulkDemoImport}
-              disabled={generationStep !== "idle"}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-200 bg-zinc-900 hover:bg-zinc-800 border border-[#06B6D4]/40 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              disabled
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-200 bg-zinc-900 border border-zinc-800 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-not-allowed opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#06B6D4]" />
-              <span>ให้ AI คิดคอนเทนต์อัตโนมัติ (3 คลิป + คิว 4 ช่องทาง)</span>
+              <span>ตัวอย่างอัตโนมัติยังปิดไว้</span>
             </button>
           </div>
         </div>
@@ -547,7 +412,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           {(["tiktok", "youtube", "instagram", "facebook"] as PlatformType[]).map(
             (plat) => {
               const ch = channels.find((c) => c.platform === plat);
-              const isConnected = ch ? ch.status === "connected" : true;
+              const isConnected = ch ? ch.status === "connected" : false;
               return (
                 <div
                   key={plat}
@@ -565,11 +430,12 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-400 font-mono-tabular truncate mt-0.5">
-                      {ch?.account_handle || `@suwapat_${plat}`}
+                      {ch?.account_handle || "ยังไม่ยืนยันบัญชี"}
                     </p>
                   </div>
                   <button
                     type="button"
+                    disabled
                     onClick={() =>
                       onOpenLoginModal
                         ? onOpenLoginModal(plat)
@@ -596,11 +462,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <div className="flex items-center gap-2 text-xs font-mono text-[#06B6D4]">
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span className="font-bold">
-                  SHOPEE & LAZADA AFFILIATE LOGIN · AUTO-PULL PRODUCT FEED
+                  MARKETPLACE INTEGRATION · NOT CONNECTED
                 </span>
               </div>
               <p className="text-xs text-zinc-300 mt-0.5">
-                ล็อกอินบัญชีนายหน้า Shopee & Lazada เพื่อดึงรายการสินค้าค่าคอมมิชชันสูงผ่าน Link Affiliate อัตโนมัติ (พร้อมฝังรหัส Sub-ID ปักตะกร้า)
+                การเชื่อม Marketplace API และการดึงข้อมูลสินค้าอย่างเป็นทางการยังไม่พร้อมใช้งาน ข้อมูลตัวอย่างจะไม่ถูกแสดงเป็นข้อมูลจริง
               </p>
             </div>
 
@@ -608,7 +474,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleOpenMpModal("shopee")}
-                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/40 flex items-center gap-1.5 cursor-pointer"
+                disabled
+                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-orange-500/15 text-orange-300 border border-orange-500/40 flex items-center gap-1.5 cursor-not-allowed opacity-50"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>ล็อกอิน Shopee Affiliate</span>
@@ -617,7 +484,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleOpenMpModal("lazada")}
-                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5 cursor-pointer"
+                disabled
+                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5 cursor-not-allowed opacity-50"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>ล็อกอิน Lazada Affiliate</span>
@@ -626,13 +494,13 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               <button
                 type="button"
                 onClick={() => handleAutoPullFromMarketplace("all", productLink)}
-                disabled={isPullingMp}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] flex items-center gap-1.5 cursor-pointer"
+                disabled
+                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-500 flex items-center gap-1.5 cursor-not-allowed opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${isPullingMp ? "animate-spin" : ""}`}
                 />
-                <span>ดึงรายการสินค้า Affiliate อัตโนมัติ</span>
+                <span>รอ Official Marketplace API ที่ยืนยันแล้ว</span>
               </button>
             </div>
           </div>
@@ -641,7 +509,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {(["shopee", "lazada"] as MarketplaceType[]).map((mp) => {
               const acc = mpAccounts.find((a) => a.marketplace === mp);
-              const isConn = acc ? acc.status === "connected" : true;
+              const isConn = acc ? acc.status === "connected" : false;
               return (
                 <div
                   key={mp}
@@ -666,22 +534,23 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           : "Lazada LazAffiliate"}
                       </span>
                       <span className="text-xs text-zinc-300 font-mono truncate">
-                        ID: {acc?.affiliate_id || (mp === "shopee" ? "SHP_TH_9948201" : "LAZ_TH_5581920")}
+                        ID: {acc?.affiliate_id || "ยังไม่เชื่อมต่อ"}
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-400 font-mono mt-1 truncate">
-                      Sub-ID ฝังลิงก์:{" "}
+                      Sub-ID:{" "}
                       <span className="text-[#06B6D4] font-bold">
-                        {acc?.sub_id_tag || (mp === "shopee" ? "voom_nova_suwapat" : "laz_nova_suwapat")}
+                        {acc?.sub_id_tag || "ยังไม่ตั้งค่า"}
                       </span>{" "}
-                      · {acc?.commission_tier || "Extra Commission (สูงสุด 20%)"}
+                      · {acc?.commission_tier || "ไม่ทราบค่าคอมมิชชัน"}
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleOpenMpModal(mp)}
-                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-[#06B6D4] text-[11px] font-bold text-zinc-200 shrink-0 cursor-pointer"
+                    disabled
+                className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-500 shrink-0 cursor-not-allowed opacity-50"
                   >
                     {isConn ? "ตั้งค่าบัญชี / Sub-ID" : "เข้าสู่ระบบ"}
                   </button>
@@ -750,7 +619,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                             {prod.marketplace}
                           </span>
                           <span className="text-[11px] font-mono font-bold text-[#06B6D4]">
-                            คอมมิชชัน {prod.commission_rate} ({prod.estimated_commission})
+                            ค่าคอมมิชชันยังไม่ยืนยันจาก Official API
                           </span>
                         </div>
                         <p className="text-xs font-bold text-white line-clamp-2 leading-snug">
@@ -786,7 +655,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           className="py-1.5 px-2 rounded-lg bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-[11px] font-extrabold flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                         >
                           <Wand2 className="w-3 h-3" />
-                          <span>สร้างคลิปทันที</span>
+                          <span>เตรียมข้อมูล (ยังไม่ดึงสินค้า)</span>
                         </button>
                       </div>
                     </div>
@@ -816,13 +685,52 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
           <div className="md:col-span-3">
             <label className="block text-xs text-zinc-400 mb-1.5">
-              ชื่อสินค้า / จุดขายเน้นพิเศษ (Optional)
+              ชื่อสินค้า (ต้องระบุและตรวจสอบแล้ว) *
             </label>
             <input
               type="text"
               value={productNameHint}
               onChange={(e) => setProductNameHint(e.target.value)}
-              placeholder="เช่น พัดลมพกพาไอเย็น 100 ระดับ"
+              required
+              placeholder="ชื่อสินค้าตามหน้าร้าน"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
+            />
+          </div>
+
+          <div className="md:col-span-4">
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              แบรนด์ (จากผู้ขาย; Optional)
+            </label>
+            <input
+              type="text"
+              value={brandHint}
+              onChange={(e) => setBrandHint(e.target.value)}
+              placeholder="ระบุเฉพาะเมื่อมีข้อมูลยืนยัน"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              ราคา (Optional)
+            </label>
+            <input
+              type="text"
+              value={priceHint}
+              onChange={(e) => setPriceHint(e.target.value)}
+              placeholder="ไม่ทราบให้เว้นว่าง"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
+            />
+          </div>
+          <div className="md:col-span-6">
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              ข้อเท็จจริงจากผู้ขาย/แหล่งข้อมูลที่ตรวจสอบแล้ว * (แยกบรรทัด)
+            </label>
+            <textarea
+              required
+              rows={3}
+              value={verifiedFactsText}
+              onChange={(e) => setVerifiedFactsText(e.target.value)}
+              placeholder={"เช่น วัสดุสแตนเลส 304\\nความจุ 1.5 ลิตร\\nรับประกัน 1 ปี (ต้องมีแหล่งยืนยัน)"}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#0E0E11] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-[#06B6D4]"
             />
           </div>
@@ -840,14 +748,14 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     {generationStep === "analyzing"
                       ? "กำลังเขียนสคริปต์..."
                       : generationStep === "rendering"
-                      ? "กำลังเรนเดอร์ 9:16..."
-                      : "กำลังโพสต์อัตโนมัติ..."}
+                      ? "Renderer ยังไม่พร้อม"
+                      : "Publishing disabled"}
                   </span>
                 </>
               ) : (
                 <>
                   <Wand2 className="w-4 h-4" />
-                  <span>สร้างคลิป & โพสต์อัตโนมัติ</span>
+                  <span>สร้างร่างสคริปต์เท่านั้น</span>
                 </>
               )}
             </button>
@@ -930,11 +838,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={autoPost}
-                onChange={(e) => setAutoPost(e.target.checked)}
+                checked={false}
+                disabled
                 className="rounded border-zinc-700 bg-zinc-900 accent-[#06B6D4]"
               />
-              <span>โพสต์อัตโนมัติทันทีที่เรนเดอร์เสร็จ</span>
+              <span className="text-zinc-500">ปิดการโพสต์อัตโนมัติไว้จนกว่าจะผ่าน OAuth และการทดสอบ Provider จริง</span>
             </label>
           </div>
         </form>
@@ -945,7 +853,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             {[
               {
                 key: "analyzing",
-                title: "1. AI วิเคราะห์สินค้า & เขียนสคริปต์",
+                title: "1. ตรวจข้อเท็จจริง & สร้างร่าง Template",
                 desc: "สกัดจุดขาย เขียน Hook และแคปชัน 4 แพลตฟอร์ม",
                 done:
                   generationStep === "rendering" ||
@@ -955,18 +863,17 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               },
               {
                 key: "rendering",
-                title: "2. เรนเดอร์คลิปแนวตั้ง 9:16",
-                desc: "สร้างวิดีโอสั้นพร้อมเสียงพากย์ไทยตามซีน",
-                done:
-                  generationStep === "publishing" || generationStep === "done",
-                active: generationStep === "rendering",
+                title: "2. เรนเดอร์วิดีโอ — ยังไม่พร้อม",
+                desc: "ต้องเชื่อม Renderer จริงและตรวจสอบไฟล์ผลลัพธ์ก่อน",
+                done: false,
+                active: false,
               },
               {
                 key: "publishing",
-                title: "3. ส่งเข้าคิว & โพสต์อัตโนมัติ",
-                desc: "เผยแพร่ไปยัง TikTok / Shorts / Reels / FB Page",
-                done: generationStep === "done",
-                active: generationStep === "publishing",
+                title: "3. เผยแพร่ — ปิดใช้งาน",
+                desc: "รอ OAuth, token vault และการทดสอบ Provider จริง",
+                done: false,
+                active: false,
               },
             ].map((st) => (
               <div
@@ -1024,50 +931,14 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             <div className="py-12 text-center border border-dashed border-zinc-800 rounded-xl p-6">
               <p className="text-sm text-zinc-400 mb-2">ยังไม่มีรายการ VideoProject</p>
               <p className="text-xs text-zinc-500">
-                วางลิงก์สินค้าด้านบนแล้วกด &ldquo;สร้างคลิป & โพสต์อัตโนมัติ&rdquo;
+                กรอกชื่อสินค้าและข้อเท็จจริงที่ตรวจสอบแล้วเพื่อสร้างร่างสคริปต์
               </p>
             </div>
           ) : (
             (() => {
               const proj = activeProject;
-              const projChannels = proj.channels || ["tiktok"];
-              const connectedChannelCount = channels.filter(
-                (c) => projChannels.includes(c.platform) && c.status === "connected"
-              ).length;
-              const perfMultiplier =
-                1.0 +
-                connectedChannelCount * 0.25 +
-                ((proj.id.charCodeAt(2) % 5) * 0.1);
-
-              const historyData = [
-                {
-                  day: "D1",
-                  views: Math.round(1500 * perfMultiplier),
-                  engagement: Math.round(350 * perfMultiplier),
-                },
-                {
-                  day: "D2",
-                  views: Math.round(4200 * perfMultiplier),
-                  engagement: Math.round(980 * perfMultiplier),
-                },
-                {
-                  day: "D3",
-                  views: Math.round(9800 * perfMultiplier),
-                  engagement: Math.round(2400 * perfMultiplier),
-                },
-                {
-                  day: "D4",
-                  views: Math.round(16500 * perfMultiplier),
-                  engagement: Math.round(4100 * perfMultiplier),
-                },
-                {
-                  day: "D5",
-                  views: Math.round(28900 * perfMultiplier),
-                  engagement: Math.round(8200 * perfMultiplier),
-                },
-              ];
-              const latestViews =
-                historyData[historyData.length - 1].views.toLocaleString();
+              const historyData: Array<{ day: string; views: number; engagement: number }> = [];
+              const latestViews = "—";
 
               return (
                 <div className="space-y-3">
@@ -1082,11 +953,11 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400 mt-1 font-mono-tabular">
                           <span className="uppercase text-zinc-300">
-                            {proj.marketplace || "shopee"}
+                            {proj.marketplace || "ไม่ระบุตลาด"}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span className="text-[#06B6D4] font-semibold">
-                            {proj.price || "฿990"}
+                            {proj.price || "ราคาไม่ระบุ"}
                           </span>
                           <span aria-hidden="true">·</span>
                           {renderStatusText(proj.status)}
@@ -1115,7 +986,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                       </button>
                     </div>
 
-                    {/* Mini Chart for Views & Engagement pulling channel data */}
+                    {/* Mini Chart for Views & Engagement (ยังไม่มีข้อมูลจากแพลตฟอร์มจริง) pulling channel data */}
                     <div className="mt-3.5 pt-2.5 border-t border-zinc-800/80 bg-[#0E0E11]/60 rounded-xl p-2.5">
                       <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
                         <span className="font-medium text-zinc-300 flex items-center gap-1">
@@ -1215,7 +1086,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
           {!activeProject ? (
             <div className="py-20 text-center">
               <p className="text-sm text-zinc-400">
-                เลือกโปรเจกต์จากคลังด้านซ้ายเพื่อดูตัวอย่างคลิป แคปชัน และแผงโพสต์อัตโนมัติ
+                เลือกโปรเจกต์จากคลังด้านซ้ายเพื่อดูร่างสคริปต์และแคปชัน — ยังไม่มีวิดีโอที่เรนเดอร์จริง
               </p>
             </div>
           ) : (
@@ -1226,10 +1097,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular mb-1">
                     <span>ID: {activeProject.id}</span>
                     <span aria-hidden="true">·</span>
-                    <span>แบรนด์: {activeProject.brand || "Official Store"}</span>
+                    <span>แบรนด์: {activeProject.brand || "ไม่ระบุ"}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#06B6D4] font-semibold">
-                      ราคา: {activeProject.price || "฿1,990"}
+                      ราคา: {activeProject.price || "ไม่ระบุ"}
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-white leading-snug">
@@ -1250,18 +1121,18 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleGenerateFreeImage(activeProject)}
-                    disabled={generatingImageId === activeProject.id}
+                    disabled
                     className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {generatingImageId === activeProject.id ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>กำลังสร้างรูป AI ฟรี...</span>
+                        <span>ระบบสร้างภาพยังไม่พร้อม</span>
                       </>
                     ) : (
                       <>
                         <ImageIcon className="w-3.5 h-3.5" />
-                        <span>สร้างรูปสินค้า AI ฟรี</span>
+                        <span>สร้างภาพ — ยังไม่พร้อมใช้งาน</span>
                       </>
                     )}
                   </button>
@@ -1269,7 +1140,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRenderVideo(activeProject)}
-                    disabled={renderingId === activeProject.id}
+                    disabled
                     className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {renderingId === activeProject.id ? (
@@ -1282,8 +1153,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <Film className="w-3.5 h-3.5 text-[#06B6D4]" />
                         <span>
                           {activeProject.status === "ready"
-                            ? "เรนเดอร์คลิปใหม่ (9:16)"
-                            : "สร้างวิดีโอ 9:16"}
+                            ? "เรนเดอร์คลิปใหม่ (ยังไม่พร้อม)"
+                            : "เรนเดอร์วิดีโอ (ยังไม่พร้อม)"}
                         </span>
                       </>
                     )}
@@ -1302,10 +1173,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     />
                     <div>
                       <p className="text-xs font-bold text-[#06B6D4]">
-                        รูปปกสินค้าจาก voom Free AI Image Studio
+                        รูปภาพสินค้าที่ผู้ใช้แนบ
                       </p>
                       <p className="text-xs text-zinc-400">
-                        พร้อมนำไปใช้ทำปกคลิปปักตะกร้าหรือดาวน์โหลดไปโพสต์ขายสินค้าได้ฟรี
+                        ไฟล์นี้มาจากผู้ใช้แนบเท่านั้น; ยังไม่มี AI Image Provider หรือ Renderer ที่ยืนยันแล้ว
                       </p>
                     </div>
                   </div>
@@ -1315,7 +1186,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                    <span>ดาวน์โหลดรูปฟรี</span>
+                    <span>ดาวน์โหลดรูปที่แนบ</span>
                   </a>
                 </div>
               )}
@@ -1380,7 +1251,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                           รอการเรนเดอร์คลิป 9:16
                         </p>
                         <p className="text-[11px] text-zinc-500">
-                          กดปุ่ม &ldquo;สร้างวิดีโอ 9:16&rdquo; ด้านบนเพื่อสร้างคลิปแนวตั้ง
+                          ระบบยังไม่มี Renderer ที่สร้างไฟล์วิดีโอจริง จึงแสดงเฉพาะร่างสคริปต์
                         </p>
                       </div>
                     )}
@@ -1499,35 +1370,37 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <Send className="w-4 h-4 text-[#06B6D4]" />
-                      <span>แผงควบคุมการโพสต์อัตโนมัติ (Multi-Channel Publisher)</span>
+                      <span>การเผยแพร่ — ปิดใช้งาน</span>
                     </h4>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      เลือกแพลตฟอร์มปลายทางเพื่อโพสต์คลิปทันที หรือตั้งเวลาเข้าคิวอัตโนมัติ
+                      ยังไม่มี Media Artifact และ OAuth Provider ที่ตรวจสอบแล้ว จึงยังเผยแพร่หรือตั้งคิวไม่ได้
                     </p>
                   </div>
 
                   <div className="flex items-center gap-1 bg-[#141419] p-1 rounded-lg border border-zinc-800">
                     <button
                       type="button"
-                      onClick={() => setPublishMode("now")}
+                      disabled
+                       onClick={() => setPublishMode("now")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "now"
                           ? "bg-[#06B6D4] text-[#0E0E11]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      โพสต์ทันที
+                      เผยแพร่ปิดใช้งาน
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPublishMode("schedule")}
+                      disabled
+                       onClick={() => setPublishMode("schedule")}
                       className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                         publishMode === "schedule"
                           ? "bg-[#06B6D4] text-[#0E0E11]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      ตั้งเวลาโพสต์
+                      จัดคิวปิดใช้งาน
                     </button>
                   </div>
                 </div>
@@ -1542,7 +1415,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <button
                           key={ch}
                           type="button"
-                          onClick={() => togglePublishChannel(ch)}
+                          disabled
+                           onClick={() => togglePublishChannel(ch)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                             selected
                               ? PLATFORM_META[ch].badgeClass
@@ -1561,7 +1435,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                         <CalendarClock className="w-3.5 h-3.5 text-[#06B6D4]" />
                         <select
                           value={scheduleTime}
-                          onChange={(e) => setScheduleTime(e.target.value)}
+                          disabled
+                           onChange={(e) => setScheduleTime(e.target.value)}
                           className="bg-transparent text-xs text-white font-mono-tabular focus:outline-none"
                         >
                           <option value="08:00" className="bg-zinc-900">
@@ -1586,13 +1461,13 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                     <button
                       type="button"
                       onClick={() => handlePublishPanelSubmit(activeProject)}
-                      disabled={publishingId === activeProject.id}
+                      disabled
                       className="px-4 py-2 rounded-xl text-xs font-bold text-[#0E0E11] bg-[#06B6D4] hover:bg-[#22d3ee] disabled:opacity-50 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {publishingId === activeProject.id ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>กำลังส่งโพสต์...</span>
+                          <span>การเผยแพร่ปิดใช้งาน</span>
                         </>
                       ) : (
                         <>
@@ -1639,22 +1514,17 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
 
                           <div className="shrink-0">
                             {sp.status === "posted" && sp.published_url ? (
-                              <a
-                                href={sp.published_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[#06B6D4] hover:underline inline-flex items-center gap-1 font-medium"
-                              >
-                                <span>โพสต์แล้ว</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
+                              <span className="text-amber-400 inline-flex items-center gap-1 font-medium">
+                                <AlertCircle className="w-3 h-3" />
+                                <span>สถานะเดิม — ยังไม่ยืนยันจาก Provider</span>
+                              </span>
                             ) : sp.status === "needs_connection" ? (
                               <span className="text-rose-400 inline-flex items-center gap-1">
                                 <AlertCircle className="w-3.5 h-3.5" />
-                                <span>รอเชื่อมบัญชี</span>
+                                <span>สถานะบัญชีเดิม — ยังไม่ยืนยันจาก Provider</span>
                               </span>
                             ) : (
-                              <span className="text-amber-400 font-medium">อยู่ในคิว</span>
+                              <span className="text-amber-400 font-medium">แถวคิวเดิม — ยังไม่ยืนยันการเผยแพร่</span>
                             )}
                           </div>
                         </div>

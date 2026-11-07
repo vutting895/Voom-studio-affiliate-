@@ -4,13 +4,14 @@ import {
   AFFILIATE_ENTITY_TABLES,
   SUPABASE_MEDIA_BUCKET,
   checkAffiliatePersistence,
+  isAffiliateCoreSnapshotWriteBlocked,
   insertAffiliateEntityRowIfAbsent,
   isAffiliatePersistenceConfigured,
   queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
   upsertAffiliateEntityRow,
+  verifyAffiliateEntityTables,
 } from "./affiliatePersistence.ts";
-import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import { socialConnectionDisabled } from "../functions/socialPublishingGuard.ts";
 
@@ -119,8 +120,12 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  const authenticatedOwnerId = String(ownerId || "").trim();
+  if (!authenticatedOwnerId) {
+    throw new Error("Authenticated owner ID is required for secret metadata.");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -141,7 +146,7 @@ export function buildSecretConnectionsMetadata(
   return [
     {
       id: "sec_gemini_api",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "google_gemini",
       secret_key_name: "GEMINI_API_KEY",
       configured: gemini.configured,
@@ -154,7 +159,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_supabase_service_role",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "supabase_postgres",
       secret_key_name: "SUPABASE_SERVICE_ROLE_KEY",
       configured: supabase.configured && isAffiliatePersistenceConfigured(),
@@ -170,7 +175,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_owner_gate_token",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "voom_owner_gate",
       secret_key_name: "VOOM_OWNER_API_TOKEN",
       configured: ownerToken.configured,
@@ -183,7 +188,7 @@ export function buildSecretConnectionsMetadata(
     },
     {
       id: "sec_fly_runtime_token",
-      owner_id: ownerId,
+      owner_id: authenticatedOwnerId,
       provider: "fly_io",
       secret_key_name: "FLY_API_TOKEN",
       configured: flyToken.configured,
@@ -227,8 +232,23 @@ export interface V2DomainRouteContext {
 
 export function registerV2DomainRoutes(
   app: Express,
-  ctx: V2DomainRouteContext
+  ctx: V2DomainRouteContext,
+  options: {
+    routeFilter?: (method: "GET" | "POST", path: string | string[]) => boolean;
+  } = {}
 ): void {
+  const routeRegistrar = {
+    get: (...args: any[]) => {
+      const [path, ...handlers] = args;
+      if (options.routeFilter && !options.routeFilter("GET", path)) return app;
+      return (app.get as any)(path, ...handlers);
+    },
+    post: (...args: any[]) => {
+      const [path, ...handlers] = args;
+      if (options.routeFilter && !options.routeFilter("POST", path)) return app;
+      return (app.post as any)(path, ...handlers);
+    },
+  } as Pick<Express, "get" | "post">;
   const aiJobsById = new Map<string, AiJobRecord>();
   const aiJobsByIdempotencyKey = new Map<string, AiJobRecord>();
   const mediaAssetsById = new Map<string, MediaAssetRecord>();
@@ -236,45 +256,23 @@ export function registerV2DomainRoutes(
   const idempotentProjectKeys = new Map<string, string>();
   const idempotentScheduleKeys = new Map<string, string>();
 
-  const defaultNow = new Date().toISOString();
-  const automationRules: AutomationRuleRecord[] = [
-    {
-      id: "rule_default_queue_only",
-      owner_id: "usr_01",
-      rule_name: "Queue-Only Content Ideation & Safety Rule",
-      enabled: false,
-      interval_seconds: 180,
-      daily_run_times: ["09:00", "18:30"],
-      batch_size_per_run: 3,
-      sources_enabled: ["daily_trend", "project_remix", "google_search"],
-      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_publish_immediately: false,
-      idempotency_window_seconds: 300,
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
+  // No global/default owner is synthesized. Rules are empty until a verified owner creates one.
+  const automationRules: AutomationRuleRecord[] = [];
 
-  const auditLogs: AuditLogRecord[] = [
-    {
-      id: "aud_boot_01",
-      owner_id: "usr_01",
-      actor_id: "system",
-      action: "system.boot.safety_verified",
-      resource_type: "runtime",
-      resource_id: "voom-studio-affiliate",
-      status: "succeeded",
-      metadata: {
-        auto_publishing_disabled: true,
-        local_json_fallback_removed: true,
-        rls_owner_isolation: true,
-        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
-      },
-      created_date: defaultNow,
-    },
-  ];
+  // In-memory audit retention is development-only; production requires Supabase.
+  const auditLogs: AuditLogRecord[] = [];
 
-  function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
+  function auditPersistenceUnavailable(res: Response) {
+    return res.status(503).json({
+      ok: false,
+      code: "AUDIT_PERSISTENCE_UNAVAILABLE",
+      error: "Audit logging is unavailable; the request cannot be acknowledged safely.",
+    });
+  }
+
+  async function appendAuditLog(
+    entry: Omit<AuditLogRecord, "id" | "created_date">
+  ): Promise<AuditLogRecord | null> {
     const record: AuditLogRecord = {
       ...entry,
       id: `aud_${Date.now().toString(36)}_${Math.random()
@@ -282,18 +280,26 @@ export function registerV2DomainRoutes(
         .slice(2, 6)}`,
       created_date: new Date().toISOString(),
     };
-    auditLogs.unshift(record);
-    if (auditLogs.length > 100) {
-      auditLogs.pop();
+
+    try {
+      if (isAffiliatePersistenceConfigured()) {
+        const persisted = await upsertAffiliateEntityRow(
+          "audit_logs",
+          record as unknown as Record<string, unknown>,
+          record.owner_id
+        );
+        if (!persisted || !isAffiliatePersistenceConfigured()) return null;
+        return record;
+      }
+
+      if (process.env.NODE_ENV === "production") return null;
+
+      auditLogs.unshift(record);
+      if (auditLogs.length > 100) auditLogs.pop();
+      return record;
+    } catch {
+      return null;
     }
-    if (isAffiliatePersistenceConfigured()) {
-      void upsertAffiliateEntityRow(
-        "audit_logs",
-        record as unknown as Record<string, unknown>,
-        record.owner_id
-      ).catch(() => {});
-    }
-    return record;
   }
 
   function persistenceUnavailable(res: Response) {
@@ -328,19 +334,45 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 1. GET /api/healthz & /api/health/readiness — ตรวจสุขภาพระบบ
   // --------------------------------------------------------------------------
-  const handleHealthz = async (_req: Request, res: Response) => {
+  const handleHealthz = async (req: Request, res: Response) => {
     const persistence = await checkAffiliatePersistence();
-    const ownerGate = getOwnerGateConfig();
+    const snapshotWriteBlocked = isAffiliateCoreSnapshotWriteBlocked();
+    const deepReadinessCheck = req.path === "/api/health/readiness";
+    let entityTablesVerified = false;
+    let entityTableVerificationError: string | undefined;
+
+    if (deepReadinessCheck) {
+      if (!persistence.configured || !persistence.reachable) {
+        entityTableVerificationError = "Core Supabase persistence is not reachable.";
+      } else {
+        try {
+          await verifyAffiliateEntityTables();
+          entityTablesVerified = true;
+        } catch (error) {
+          entityTableVerificationError =
+            error instanceof Error
+              ? error.message
+              : "Affiliate entity table verification failed.";
+        }
+      }
+    }
+
+    const readinessBlocked =
+      deepReadinessCheck &&
+      (!persistence.configured || !persistence.reachable || !entityTablesVerified);
     res.json({
       ok: true,
       status:
-        process.env.NODE_ENV === "production" && !persistence.reachable
+        snapshotWriteBlocked ||
+        readinessBlocked ||
+        (process.env.NODE_ENV === "production" && !persistence.reachable)
           ? "degraded"
           : "healthy",
       checked_at: new Date().toISOString(),
       architecture: {
         owner_id_enforced: true,
-        rls_enabled: true,
+        rls_enabled: null,
+        rls_status: "unverified",
         server_only_tokens: true,
         local_json_fallback_removed: true,
         storage_bucket: SUPABASE_MEDIA_BUCKET,
@@ -348,20 +380,39 @@ export function registerV2DomainRoutes(
         entity_tables: AFFILIATE_ENTITY_TABLES,
       },
       readiness_matrix: {
+        entity_table_verification: {
+          status: !deepReadinessCheck
+            ? "not_checked"
+            : entityTablesVerified
+              ? "verified"
+              : "unavailable",
+          verified: deepReadinessCheck && entityTablesVerified,
+          table_count: AFFILIATE_ENTITY_TABLES.length,
+          error: entityTableVerificationError,
+          note: deepReadinessCheck
+            ? "All Affiliate entity tables must respond before readiness can be healthy. This checks table availability only; it does not prove RLS policies or tenant isolation."
+            : "Run the authenticated /api/health/readiness endpoint for a non-customer-data table availability check.",
+        },
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
-          mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
+          status: "verification_required",
+          owner_id_env_present: Boolean(process.env.SUPABASE_OWNER_USER_ID),
+          mechanism: "Supabase Auth bearer verification + SUPABASE_OWNER_USER_ID workspace gate",
+          note: "Environment-variable presence is not a successful login. Verify 401/403/503/200 behavior with real owner and non-owner sessions on staging.",
         },
         video_project_api: {
-          status: "ready",
+          status: "implementation_present_runtime_unverified",
           endpoints: ["/api/projects", "/api/entities/VideoProject"],
+          note: "Route code exists; owner authorization, tenant scoping, and durable writes require live staging verification.",
         },
         persistent_storage: {
-          status: persistence.configured
-            ? persistence.reachable
-              ? "ready"
-              : "unreachable"
-            : "unconfigured_dev",
+          status: snapshotWriteBlocked
+            ? "write_conflict_reload_required"
+            : persistence.configured
+              ? persistence.reachable
+                ? "core_snapshot_reachable"
+                : "unreachable"
+              : "unconfigured_dev",
+          write_blocked: snapshotWriteBlocked,
           configured: persistence.configured,
           reachable: persistence.reachable,
           has_snapshot: persistence.hasSnapshot,
@@ -369,16 +420,16 @@ export function registerV2DomainRoutes(
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
-          status: "owner_id_rls_schema_ready",
-          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+          status: "not_ready",
+          note: "Runtime remains restricted to one configured owner. Per-table RLS policy coverage and two-user isolation have not been verified in staging; do not onboard additional tenants.",
         },
         oauth_marketplace: {
           status: "pending_provider_verification",
           note: "เก็บเฉพาะ Metadata ใน marketplace_accounts; Token จริงเก็บฝั่ง Server เท่านั้น",
         },
         video_rendering: {
-          status: "queue_job_ready_unverified_gpu",
-          note: "ทำงานผ่านคิว /api/ai/jobs พร้อม Retry และ Idempotency",
+          status: "metadata_only_worker_unimplemented",
+          note: "AI job metadata can be persisted, but no worker execution or GPU provider has been verified.",
         },
         auto_publishing: {
           status: "disabled_for_safety",
@@ -386,75 +437,70 @@ export function registerV2DomainRoutes(
           queue_only: true,
         },
         fly_runtime: {
-          status: "configured_pr19",
+          status: "configuration_defined_not_runtime_verified",
           start_command: "node --import tsx server.ts",
           release_command: "node --import tsx scripts/verifyReleaseRuntime.ts",
+          note: "Branch configuration is defined; live Fly staging health and release verification remain unverified.",
         },
       },
     });
   };
 
-  app.get(["/api/healthz", "/api/health/readiness"], handleHealthz);
+  routeRegistrar.get(["/api/healthz", "/api/health/readiness"], handleHealthz);
 
   // --------------------------------------------------------------------------
   // 2. GET & POST /api/auth/session — ตรวจสอบ Session & Owner Gate
   // --------------------------------------------------------------------------
-  app.get("/api/auth/session", (req, res) => {
-    const ownerGate = getOwnerGateConfig();
-    const verification = verifyOwnerRequest(req);
-    const ownerId = resolveRequestOwnerId(req);
-
-    res.json({
-      ok: true,
-      authenticated: verification.authorized,
-      session: {
-        owner_id: ownerId,
-        owner_email: verification.ownerEmail,
-        role: "admin",
-        owner_gate_enforced: ownerGate.enforced,
-        rls_claim_sub: ownerId,
-        multi_tenant_isolation: "owner_id_rls",
-        server_token_isolation: true,
-      },
-    });
-  });
-
-  app.post("/api/auth/session", (req, res) => {
-    const verification = verifyOwnerRequest(req);
-    const ownerId = resolveRequestOwnerId(req);
-    if (!verification.authorized) {
-      appendAuditLog({
-        owner_id: ownerId,
-        actor_id: ownerId,
-        action: "auth.session.verify",
-        resource_type: "session",
-        status: "blocked",
-        metadata: { reason: verification.reason },
-      });
+  routeRegistrar.get("/api/auth/session", (req, res) => {
+    let ownerId: string;
+    try {
+      ownerId = resolveRequestOwnerId(req);
+    } catch {
       return res.status(401).json({
         ok: false,
         authenticated: false,
-        code: "OWNER_GATE_UNAUTHORIZED",
-        error: verification.reason,
+        code: "AUTH_REQUIRED",
       });
     }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "auth.session.verify",
-      resource_type: "session",
-      status: "allowed",
-      metadata: { owner_email: verification.ownerEmail },
-    });
 
     return res.json({
       ok: true,
       authenticated: true,
       session: {
         owner_id: ownerId,
-        owner_email: verification.ownerEmail,
-        role: "admin",
+        role: "workspace_owner",
+        identity_source: "supabase_auth",
+        owner_gate_enforced: true,
+        rls_claim_sub: ownerId,
+        multi_tenant_isolation: "not_verified",
+        server_token_isolation: true,
+      },
+    });
+  });
+
+  routeRegistrar.post("/api/auth/session", async (req, res) => {
+    let ownerId: string;
+    try {
+      ownerId = resolveRequestOwnerId(req);
+    } catch {
+      return res.status(401).json({ ok: false, authenticated: false, code: "AUTH_REQUIRED" });
+    }
+    if (!(await appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "auth.session.verify",
+      resource_type: "session",
+      status: "allowed",
+      metadata: { identity_source: "supabase_auth" },
+    }))) return auditPersistenceUnavailable(res);
+    return res.json({
+      ok: true,
+      authenticated: true,
+      session: {
+        owner_id: ownerId,
+        role: "workspace_owner",
+        identity_source: "supabase_auth",
+        multi_tenant_isolation: "not_verified",
       },
     });
   });
@@ -462,7 +508,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 3. /api/marketplace — จัดการบัญชี Affiliate (marketplace_accounts)
   // --------------------------------------------------------------------------
-  app.get("/api/marketplace", (req, res) => {
+  routeRegistrar.get("/api/marketplace", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const accountsObj = ctx.getMarketplaceAccounts();
     const accounts = Object.values(accountsObj).map((acc: any) =>
@@ -487,7 +533,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 4. /api/ai/jobs — durable tenant-scoped jobs (Supabase is source of truth)
   // --------------------------------------------------------------------------
-  app.get("/api/ai/jobs", async (req, res) => {
+  routeRegistrar.get("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -510,6 +556,7 @@ export function registerV2DomainRoutes(
         owner_id: ownerId,
         table: "ai_jobs",
         persistence: configured ? "supabase" : "development_memory",
+        execution_implemented: false,
         jobs,
       });
     } catch (error) {
@@ -517,7 +564,7 @@ export function registerV2DomainRoutes(
     }
   });
 
-  app.get("/api/ai/jobs/:jobId", async (req, res) => {
+  routeRegistrar.get("/api/ai/jobs/:jobId", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -536,13 +583,13 @@ export function registerV2DomainRoutes(
       if (!job || job.owner_id !== ownerId) {
         return res.status(404).json({ ok: false, error: "AI job not found" });
       }
-      return res.json({ ok: true, job });
+      return res.json({ ok: true, execution_implemented: false, job });
     } catch (error) {
       return persistenceFailed(res, "AI job lookup", error);
     }
   });
 
-  app.post("/api/ai/jobs", async (req, res) => {
+  routeRegistrar.post("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "aijob");
     const configured = isAffiliatePersistenceConfigured();
@@ -564,8 +611,23 @@ export function registerV2DomainRoutes(
     }
 
     if (existing) {
+      if (!(await appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: `ai_job.${existing.job_type}.idempotent_replay`,
+        resource_type: "ai_jobs",
+        resource_id: existing.id,
+        status: "succeeded",
+        idempotency_key: existing.idempotency_key,
+        metadata: {
+          idempotent_replay: true,
+          status: existing.status,
+          attempts: existing.attempts,
+        },
+      }))) return auditPersistenceUnavailable(res);
       return res.status(200).json({
         ok: true,
+        execution_implemented: false,
         idempotent_replay: true,
         job: existing,
       });
@@ -598,7 +660,7 @@ export function registerV2DomainRoutes(
       owner_id: ownerId,
       idempotency_key: idempotencyKey,
       job_type: jobType,
-      status: simulateFailureOnce ? "retrying" : "succeeded",
+      status: simulateFailureOnce ? "retrying" : "queued",
       attempts: 1,
       max_attempts: maxAttempts,
       next_retry_at: simulateFailureOnce
@@ -610,15 +672,9 @@ export function registerV2DomainRoutes(
         req.body?.input_payload || req.body || {},
         ownerId
       ),
-      output_payload: simulateFailureOnce
-        ? undefined
-        : {
-            completed_at: now,
-            auto_post: false,
-            queue_mode: "durable_worker",
-          },
+      output_payload: undefined,
       error: simulateFailureOnce
-        ? "Transient upstream timeout; scheduled automatic retry with backoff."
+        ? "Retryable test state only; no AI worker has executed this job."
         : undefined,
       created_date: now,
       updated_date: now,
@@ -639,8 +695,23 @@ export function registerV2DomainRoutes(
         );
         if (!canonical) return persistenceUnavailable(res);
         if (canonical.id !== job.id) {
+          if (!(await appendAuditLog({
+            owner_id: ownerId,
+            actor_id: ownerId,
+            action: `ai_job.${canonical.job_type}.idempotent_replay`,
+            resource_type: "ai_jobs",
+            resource_id: canonical.id,
+            status: "succeeded",
+            idempotency_key: canonical.idempotency_key,
+            metadata: {
+              idempotent_replay: true,
+              status: canonical.status,
+              attempts: canonical.attempts,
+            },
+          }))) return auditPersistenceUnavailable(res);
           return res.status(200).json({
             ok: true,
+            execution_implemented: false,
             idempotent_replay: true,
             job: canonical,
           });
@@ -653,7 +724,7 @@ export function registerV2DomainRoutes(
       aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
       action: `ai_job.${jobType}.enqueued`,
@@ -662,16 +733,17 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       idempotency_key: idempotencyKey,
       metadata: { status: job.status, attempts: job.attempts },
-    });
+    }))) return auditPersistenceUnavailable(res);
 
     return res.status(201).json({
       ok: true,
+      execution_implemented: false,
       idempotent_replay: false,
       job,
     });
   });
 
-  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
+  routeRegistrar.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -722,14 +794,10 @@ export function registerV2DomainRoutes(
 
     const now = new Date().toISOString();
     job.attempts += 1;
-    job.status = "succeeded";
+    job.status = "queued";
     job.next_retry_at = undefined;
     job.error = undefined;
-    job.output_payload = {
-      completed_at: now,
-      retried_attempt: job.attempts,
-      auto_post: false,
-    };
+    job.output_payload = undefined;
     job.updated_date = now;
 
     if (configured) {
@@ -747,24 +815,24 @@ export function registerV2DomainRoutes(
       aiJobsById.set(job.id, job);
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
-      action: "ai_job.retry.succeeded",
+      action: "ai_job.retry.queued",
       resource_type: "ai_jobs",
       resource_id: job.id,
       status: "succeeded",
       idempotency_key: job.idempotency_key,
       metadata: { attempts: job.attempts },
-    });
+    }))) return auditPersistenceUnavailable(res);
 
-    return res.json({ ok: true, job });
+    return res.json({ ok: true, execution_implemented: false, job });
   });
 
   // --------------------------------------------------------------------------
   // 5. /api/media — durable metadata registry; binary upload remains unimplemented
   // --------------------------------------------------------------------------
-  app.get("/api/media", async (req, res) => {
+  routeRegistrar.get("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const configured = isAffiliatePersistenceConfigured();
     if (!configured && process.env.NODE_ENV === "production") {
@@ -796,7 +864,7 @@ export function registerV2DomainRoutes(
     }
   });
 
-  app.post("/api/media", async (req, res) => {
+  routeRegistrar.post("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "media");
     const configured = isAffiliatePersistenceConfigured();
@@ -818,6 +886,21 @@ export function registerV2DomainRoutes(
     }
 
     if (existing) {
+      if (!(await appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "media.storage.idempotent_replay",
+        resource_type: "media_assets",
+        resource_id: existing.id,
+        status: "succeeded",
+        idempotency_key: existing.idempotency_key,
+        metadata: {
+          bucket: existing.storage_bucket,
+          storage_path: existing.storage_path,
+          upload_implemented: false,
+          idempotent_replay: true,
+        },
+      }))) return auditPersistenceUnavailable(res);
       return res.status(200).json({
         ok: true,
         idempotent_replay: true,
@@ -872,6 +955,21 @@ export function registerV2DomainRoutes(
         );
         if (!canonical) return persistenceUnavailable(res);
         if (canonical.id !== asset.id) {
+          if (!(await appendAuditLog({
+            owner_id: ownerId,
+            actor_id: ownerId,
+            action: "media.storage.idempotent_replay",
+            resource_type: "media_assets",
+            resource_id: canonical.id,
+            status: "succeeded",
+            idempotency_key: canonical.idempotency_key,
+            metadata: {
+              bucket: canonical.storage_bucket,
+              storage_path: canonical.storage_path,
+              upload_implemented: false,
+              idempotent_replay: true,
+            },
+          }))) return auditPersistenceUnavailable(res);
           return res.status(200).json({
             ok: true,
             idempotent_replay: true,
@@ -888,7 +986,7 @@ export function registerV2DomainRoutes(
       mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
       action: "media.storage.registered",
@@ -901,7 +999,7 @@ export function registerV2DomainRoutes(
         storage_path: asset.storage_path,
         upload_implemented: false,
       },
-    });
+    }))) return auditPersistenceUnavailable(res);
 
     return res.status(201).json({
       ok: true,
@@ -915,14 +1013,16 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 6. /api/scheduler — ตั้งเวลาทำงาน (scheduled_posts & automation_rules)
   // --------------------------------------------------------------------------
-  app.get("/api/scheduler", (req, res) => {
+  routeRegistrar.get("/api/scheduler", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const posts = ctx.getScheduledPosts().map((p: any) => ({
-      ...p,
-      owner_id: p.owner_id || p.created_by_id || ownerId,
-      attempts: p.attempts ?? 0,
-      max_attempts: p.max_attempts ?? 3,
-    }));
+    const posts = ctx.getScheduledPosts()
+      .filter((post: any) => post.owner_id === ownerId || post.created_by_id === ownerId)
+      .map((post: any) => ({
+        ...post,
+        owner_id: ownerId,
+        attempts: post.attempts ?? 0,
+        max_attempts: post.max_attempts ?? 3,
+      }));
     res.json({
       ok: true,
       owner_id: ownerId,
@@ -937,7 +1037,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 7. /api/social/accounts — เชื่อมต่อ Social (social_accounts Metadata Only)
   // --------------------------------------------------------------------------
-  app.get("/api/social/accounts", (req, res) => {
+  routeRegistrar.get("/api/social/accounts", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     res.json({
       ok: true,
@@ -952,16 +1052,16 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/social/accounts/connect", (req, res) => {
+  routeRegistrar.post("/api/social/accounts/connect", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
       action: "social.connect.blocked",
       resource_type: "social_accounts",
       status: "blocked",
       metadata: { reason: "SOCIAL_CONNECTION_NOT_IMPLEMENTED" },
-    });
+    }))) return auditPersistenceUnavailable(res);
     return res.status(409).json({
       ...socialConnectionDisabled(),
       channels: [],
@@ -972,7 +1072,7 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 8. /api/automation — ควบคุม Auto-Pilot (automation_rules, fail-closed)
   // --------------------------------------------------------------------------
-  app.get(["/api/automation", "/api/automation/status"], (req, res) => {
+  routeRegistrar.get(["/api/automation", "/api/automation/status"], (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     res.json({
@@ -984,18 +1084,18 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/toggle", (req, res) => {
+  routeRegistrar.post("/api/automation/toggle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
       action: "automation.toggle.blocked",
       resource_type: "automation_rules",
       status: "blocked",
       metadata: { reason: "Auto-Publishing disabled for safety" },
-    });
+    }))) return auditPersistenceUnavailable(res);
     return res.status(409).json({
       ...apState,
       enabled: false,
@@ -1004,18 +1104,18 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/cycle", (req, res) => {
+  routeRegistrar.post("/api/automation/cycle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
-    appendAuditLog({
+    if (!(await appendAuditLog({
       owner_id: ownerId,
       actor_id: ownerId,
       action: "automation.cycle.blocked",
       resource_type: "automation_rules",
       status: "blocked",
       metadata: { reason: "Auto-Pilot cycle disabled for safety" },
-    });
+    }))) return auditPersistenceUnavailable(res);
     return res.status(409).json({
       ...apState,
       enabled: false,
@@ -1025,32 +1125,23 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/ideate", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "ideate");
-    const result = await ctx.executeContentIdeationBatch({
-      ...(req.body || {}),
-      auto_publish_immediately: false,
+  routeRegistrar.post("/api/automation/ideate", (_req, res) => {
+    // The current ideation implementation still contains a hard-coded trend pool
+    // and sample media URLs. Do not let that legacy callback create records that
+    // look like verified products or rendered videos.
+    return res.status(503).json({
+      ok: false,
+      error: "Content ideation is unavailable until verified product sourcing and factual inputs are connected.",
+      code: "IDEATION_VERIFIED_SOURCE_UNAVAILABLE",
+      execution_implemented: false,
+      auto_publishing_enabled: false,
     });
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "automation.ideate.queued",
-      resource_type: "scheduled_posts",
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: {
-        created_projects: result.created_projects?.length || 0,
-        created_posts: result.created_posts?.length || 0,
-      },
-    });
-    res.json(result);
   });
 
   // --------------------------------------------------------------------------
   // 9. /api/secrets/connections — จัดการการเชื่อมต่อ Secret (Metadata Only)
   // --------------------------------------------------------------------------
-  app.get("/api/secrets/connections", (req, res) => {
+  routeRegistrar.get("/api/secrets/connections", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const connections = buildSecretConnectionsMetadata(ownerId);
     res.json({
@@ -1063,7 +1154,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/secrets/connections", (req, res) => {
+  routeRegistrar.post("/api/secrets/connections", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     // Reject any attempt to store raw secrets via client API; secrets must stay in Server Env
     if (
@@ -1072,7 +1163,7 @@ export function registerV2DomainRoutes(
       req.body?.access_token ||
       req.body?.api_key
     ) {
-      appendAuditLog({
+      if (!(await appendAuditLog({
         owner_id: ownerId,
         actor_id: ownerId,
         action: "secrets.client_upload.rejected",
@@ -1082,7 +1173,7 @@ export function registerV2DomainRoutes(
           reason:
             "Raw secrets and tokens must be provisioned server-side only.",
         },
-      });
+      }))) return auditPersistenceUnavailable(res);
       return res.status(400).json({
         ok: false,
         code: "RAW_SECRET_REJECTED",
@@ -1104,9 +1195,25 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 10. /api/audit — ตรวจสอบประวัติการทำงาน (audit_logs)
   // --------------------------------------------------------------------------
-  app.get("/api/audit", (req, res) => {
+  routeRegistrar.get("/api/audit", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const logs = auditLogs.filter((l) => l.owner_id === ownerId);
+    let logs: AuditLogRecord[];
+    if (isAffiliatePersistenceConfigured()) {
+      try {
+        logs = await queryAffiliateEntityTable<AuditLogRecord>(
+          "audit_logs",
+          ownerId,
+          "order=created_date.desc&limit=100"
+        );
+        if (!isAffiliatePersistenceConfigured()) return auditPersistenceUnavailable(res);
+      } catch {
+        return auditPersistenceUnavailable(res);
+      }
+    } else if (process.env.NODE_ENV === "production") {
+      return auditPersistenceUnavailable(res);
+    } else {
+      logs = auditLogs.filter((l) => l.owner_id === ownerId);
+    }
     res.json({
       ok: true,
       owner_id: ownerId,

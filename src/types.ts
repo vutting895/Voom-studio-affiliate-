@@ -37,6 +37,9 @@ export interface VideoProject {
   hook?: string;
   voiceover_text?: string;
   video_prompt?: string;
+  script_draft_engine?: "verified_fact_template";
+  provider_invoked?: false;
+  cost_incurred?: false;
   script_scenes?: ScriptScene[];
   caption_tiktok?: string;
   caption_youtube?: string;

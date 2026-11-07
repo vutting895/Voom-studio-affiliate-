@@ -1,47 +1,43 @@
-# Supabase Auth rollout and API boundary
+# Supabase Auth rollout and production runtime checklist
 
-## Required runtime configuration
+## Public browser build configuration
 
-Set these values in the frontend build environment:
-- `VITE_SUPABASE_URL`: Supabase project URL.
-- `VITE_SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key (or legacy anon key as `VITE_SUPABASE_ANON_KEY`).
+The frontend requires these public values at build time:
 
-Set these values in the server runtime environment:
-- `SUPABASE_URL`: same Supabase project URL.
-- `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`: public key used only to call Auth's user verification endpoint.
-- `SUPABASE_OWNER_USER_ID`: UUID of the single permitted workspace owner, copied from the verified Supabase Auth user record.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-Never put a Supabase secret/service_role key in any `VITE_*` variable or browser bundle.
+For Docker builds, pass only these public configuration values as build arguments. They are embedded in the browser bundle and are not secrets. The Fly config declares empty `[build.args]` placeholders; supply the actual public values at deploy time:
 
-## Login and API flow
+```sh
+fly deploy \
+  --build-arg VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+  --build-arg VITE_SUPABASE_PUBLISHABLE_KEY="$VITE_SUPABASE_PUBLISHABLE_KEY"
+```
 
-1. The frontend signs in through Supabase Auth password grant and stores the returned access/refresh session in browser local storage.
-2. Before each API request, the frontend refreshes a session that is within 60 seconds of expiry.
-3. The API client attaches `Authorization: Bearer <access_token>` to every application API request.
-4. Express validates the token against Supabase Auth `/auth/v1/user`.
-5. During this initial migration phase, the verified UUID must equal `SUPABASE_OWNER_USER_ID`. All other authenticated users receive 403.
-6. The current global in-memory workspace is therefore not exposed to arbitrary authenticated users.
+The values must be available in the shell performing the build. Fly runtime `[env]` values and `fly secrets` are not supplied to the image build. Never pass `SUPABASE_SERVICE_ROLE_KEY`, OAuth client secrets, access tokens, or any other secret as a build argument or `VITE_*` variable.
 
-## API route boundary
+## Server-only runtime configuration
 
-- All `/api/*` endpoints require verified Supabase Auth and the configured owner UUID.
-- The only temporary unauthenticated API exception is GET `/api/health/persistence`.
-- Fly MCP OAuth URL initiation and callback are disabled until the callback validates cryptographically random, one-time state and a trusted redirect-origin allowlist. Do not enable either route before those controls and tests exist.
-- Root legacy aliases `/entities/*` and `/functions/*` return HTTP 410 and are not routed to handlers.
-- Canonical `/api/entities/*` and `/api/functions/*` remain protected by the API gate.
-- Do not add new unauthenticated exceptions without security review.
-- Scheduled jobs or machine callers must use a separately designed service-to-service credential; do not exempt them from user auth using a public route.
+Configure through the hosting provider's secret/environment manager only:
 
-## Important limitations
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_OWNER_USER_ID`
+- `GEMINI_API_KEY` only if an AI provider feature is explicitly enabled
 
-This is a single-owner secure transition, not multi-tenant activation. Existing data remains in the legacy global store and is only accessible to the configured owner. Do not onboard additional customers until every request handler uses tenant-scoped persistence and cross-tenant integration tests pass.
+Do not commit actual values to GitHub or display them in logs, diagnostics, or browser code.
 
-## Supabase project configuration still required
+## Runtime safety gates
 
-- Enable Email/Password provider and configure email confirmation policy.
-- Add the deployed frontend origins to Auth URL Configuration (Site URL and Redirect URLs).
-- Create/verify the owner account, then set its exact Auth user UUID in `SUPABASE_OWNER_USER_ID`.
-- Configure all environment variables in the deployment platform before rollout.
-- Do not use service_role or secret keys in the browser.
+- Production core snapshot reads and writes fail closed if Supabase is missing, rejects credentials, or is unavailable.
+- Production entity mutations fail with HTTP 503 when durable persistence is not configured.
+- Runtime Git synchronization is disabled; source changes must use reviewed GitHub pull requests.
+- The public `/healthz` endpoint is a liveness probe only. `/api/health/persistence` separately reports database readiness.
+- Ideation execution, scheduler run-now, pipeline export without verified media, social OAuth, and auto-publishing remain disabled until real provider/runtime integrations are implemented and reviewed.
+- Series generation creates script-only drafts from explicitly supplied product facts. Product details remain user-supplied and unverified; no video asset or view estimate is claimed.
 
-No Supabase project settings, secrets, deployment environment, or production deployment were changed by this code PR.
+## Scope limitation
+
+The current workspace gate is an interim single-owner boundary. It is not proof of multi-tenant readiness. Do not onboard additional customers until every live API handler has tenant-scoped persistence and cross-tenant integration coverage.

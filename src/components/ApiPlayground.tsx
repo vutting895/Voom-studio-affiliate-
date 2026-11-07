@@ -109,32 +109,15 @@ export const ApiPlayground: React.FC = () => {
 
   useEffect(() => {
     loadFlyMcpStatus();
-    const handleMessage = (event: MessageEvent) => {
-      const origin = event.origin;
-      if (!origin.endsWith(".run.app") && !origin.includes("localhost")) {
-        return;
-      }
-      if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.provider === "fly-mcp") {
-        loadFlyMcpStatus();
-      }
-    };
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
+    // OAuth is intentionally inactive; do not accept cross-window login messages.
   }, []);
 
   const handleFlyMcpOAuthPopup = async () => {
-    setFlyAuthLoading(true);
-    try {
-      const origin = window.location.origin;
-      const resp = await authenticatedFetch(`/api/mcp/fly/auth/url?origin=${encodeURIComponent(origin)}`);
-      if (!resp.ok) throw new Error("Failed to construct fly-mcp OAuth URL");
-      const { url } = await resp.json();
-      window.open(url, "fly_mcp_oauth_popup", "width=600,height=720");
-    } catch (err: any) {
-      setResponseJson(JSON.stringify({ error: err.message }, null, 2));
-    } finally {
-      setFlyAuthLoading(false);
-    }
+    setResponseJson(JSON.stringify({
+      ok: false,
+      code: "FLY_OAUTH_NOT_ACTIVATED",
+      message: "Fly OAuth activation is disabled until separately reviewed and approved.",
+    }, null, 2));
   };
 
   const handleFlyMcpVerifyStatus = async () => {
@@ -171,7 +154,7 @@ export const ApiPlayground: React.FC = () => {
       method: "POST",
       path: "/entities/VideoProject",
       description: "Create a VideoProject record",
-      clientCode: `const record = await apiClient.entities.VideoProject.create({\n  product_link: "https://shopee.co.th/wireless-mic-pro",\n  marketplace: "shopee",\n  product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",\n  status: "script_ready",\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_post: true\n});`,
+      clientCode: `const record = await apiClient.entities.VideoProject.create({\n  product_link: "https://shopee.co.th/wireless-mic-pro",\n  marketplace: "shopee",\n  product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",\n  status: "script_ready",\n  channels: ["tiktok", "youtube", "instagram", "facebook"],\n  auto_post: false\n});`,
       run: () =>
         apiClient.entities.VideoProject.create({
           product_link: "https://shopee.co.th/wireless-mic-pro",
@@ -179,7 +162,7 @@ export const ApiPlayground: React.FC = () => {
           product_name: "ไมค์ไร้สายตัดเสียงรบกวน สำหรับไลฟ์สด",
           status: "script_ready",
           channels: ["tiktok", "youtube", "instagram", "facebook"],
-          auto_post: true,
+          auto_post: false,
         }),
     },
     {
@@ -222,12 +205,12 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/VideoProject/bulk",
       description: "Bulk update VideoProject records (REST API)",
-      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated bulk-update is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: true }])\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated bulk-update is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/bulk", {\n  method: "PUT",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify([{ id: "vp_01", auto_post: false }])\n});`,
       run: async () => {
         const list = await apiClient.entities.VideoProject.list({ limit: 1 });
         const targetId = list[0]?.id || "vp_01";
         return apiClient.entities.VideoProject.bulkUpdate([
-          { id: targetId, auto_post: true, tone: "ป้ายยากระชับ ปิดการขายไว" },
+          { id: targetId, auto_post: false, tone: "ป้ายยากระชับ ปิดการขายไว" },
         ]);
       },
     },
@@ -237,11 +220,11 @@ export const ApiPlayground: React.FC = () => {
       method: "PATCH",
       path: "/entities/VideoProject/update-many",
       description: "Update many VideoProject records by query (REST API)",
-      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated update-many is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: true } })\n});`,
+      clientCode: `import { authenticatedFetch } from "../services/apiClient";\n// authenticated update-many is use the REST API directly\nconst res = await authenticatedFetch("/api/entities/VideoProject/update-many", {\n  method: "PATCH",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify({ q: { marketplace: "shopee" }, data: { auto_post: false } })\n});`,
       run: () =>
         apiClient.entities.VideoProject.updateMany(
           { marketplace: "shopee" },
-          { auto_post: true }
+          { auto_post: false }
         ),
     },
     {
@@ -266,7 +249,7 @@ export const ApiPlayground: React.FC = () => {
       run: async () => {
         const list = await apiClient.entities.VideoProject.list({ limit: 1 });
         return apiClient.entities.VideoProject.update(list[0]?.id || "vp_01", {
-          auto_post: true,
+          auto_post: false,
         });
       },
     },
@@ -469,7 +452,7 @@ export const ApiPlayground: React.FC = () => {
       path: "/entities/User/{User_id}",
       description: "Get a User record by ID",
       clientCode: `const record = await apiClient.entities.User.get(recordId);`,
-      run: () => apiClient.entities.User.get("usr_01"),
+      run: () => apiClient.entities.User.get(recordId),
     },
     {
       id: "usr_update",
@@ -477,11 +460,8 @@ export const ApiPlayground: React.FC = () => {
       method: "PUT",
       path: "/entities/User/{User_id}",
       description: "Update a User record",
-      clientCode: `const record = await apiClient.entities.User.update(recordId, {\n  role: "admin"\n});`,
-      run: () =>
-        apiClient.entities.User.update("usr_01", {
-          role: "admin",
-        }),
+      clientCode: `const record = await apiClient.entities.User.update(recordId, {\n  full_name: "Updated display name"\n});`,
+      run: async () => ({ ok: false, code: "READ_ONLY_PLAYGROUND", message: "Mutating endpoints cannot be executed from this console." }),
     },
     {
       id: "usr_delete",
@@ -649,7 +629,18 @@ export const ApiPlayground: React.FC = () => {
     if (first) setSelectedEndpoint(first.id);
   };
 
+  const readOnlyEndpointIds = new Set(["fn_flyMcpAuth", "fn_flyMcpReadOnlyGuard"]);
+  const canRunEndpoint = activeSpec.method === "GET" || readOnlyEndpointIds.has(activeSpec.id);
+
   const handleRun = async () => {
+    if (!canRunEndpoint) {
+      setResponseJson(JSON.stringify({
+        ok: false,
+        code: "READ_ONLY_PLAYGROUND",
+        message: "Mutating endpoints are disabled in the Affiliate API Playground.",
+      }, null, 2));
+      return;
+    }
     setIsLoading(true);
     try {
       const data = await activeSpec.run();
@@ -694,10 +685,10 @@ ${activeSpec.clientCode}`;
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase mb-1">
               <Shield className="w-3.5 h-3.5" />
-              <span>ADMIN DEVELOPER CONSOLE · VOOM REST API</span>
+              <span>READ-ONLY DEVELOPER CONSOLE · VOOM REST API</span>
             </div>
             <h2 className="text-lg font-bold text-white">
-              VOOM REST API Explorer — VideoProject, ScheduledPost & User
+              VOOM Read-only API Explorer — VideoProject, ScheduledPost & User
             </h2>
             <p className="text-xs text-zinc-400 font-mono-tabular mt-0.5">
               Self-hosted Express API · Base URL: /api
@@ -706,11 +697,11 @@ ${activeSpec.clientCode}`;
 
           <button
             onClick={handleRun}
-            disabled={isLoading}
-            className="px-4 py-2.5 rounded-xl bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            disabled={isLoading || !canRunEndpoint}
+            className="px-4 py-2.5 rounded-xl bg-zinc-900 text-zinc-500 font-extrabold text-xs flex items-center gap-1.5 cursor-not-allowed"
           >
             <Play className="w-3.5 h-3.5 fill-[#0E0E11]" />
-            <span>{isLoading ? "กำลังเรียก API..." : "Run Endpoint สด"}</span>
+            <span>{isLoading ? "กำลังอ่าน API..." : canRunEndpoint ? "Run Read-only Endpoint" : "Write Endpoint Disabled"}</span>
           </button>
         </div>
 
@@ -752,11 +743,11 @@ ${activeSpec.clientCode}`;
               <button
                 type="button"
                 onClick={handleFlyMcpOAuthPopup}
-                disabled={flyAuthLoading}
+                disabled
                 className="px-3 py-1.5 rounded-lg bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>OAuth 2.1 Login (Read-Only)</span>
+                <span>OAuth Login — Not Activated</span>
               </button>
             </div>
           </div>

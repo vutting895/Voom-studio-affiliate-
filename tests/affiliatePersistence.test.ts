@@ -7,6 +7,7 @@ import {
   checkAffiliatePersistence,
   getSupabaseStorageObjectUrl,
   isAffiliatePersistenceConfigured,
+  isAffiliateCoreSnapshotWriteBlocked,
   loadAffiliateCoreState,
   resetAffiliatePersistenceStateForTests,
   sanitizeEntityRowForPersistence,
@@ -24,6 +25,7 @@ import {
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -31,6 +33,8 @@ afterEach(() => {
   else process.env.SUPABASE_URL = originalUrl;
   if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
   resetAffiliatePersistenceStateForTests();
 });
 
@@ -66,7 +70,7 @@ test("health checks Supabase reachability and whether a snapshot exists", async 
   configurePersistence();
   globalThis.fetch = (async (input) => {
     assert.match(String(input), /^https:\/\/affiliate-test\.supabase\.co\/rest\/v1\/affiliate_state_snapshots/);
-    return new Response(JSON.stringify([{ payload: {} }]), { status: 200 });
+    return new Response(JSON.stringify([{ payload: {}, revision: 1 }]), { status: 200 });
   }) as typeof fetch;
 
   assert.deepEqual(await checkAffiliatePersistence(), {
@@ -118,7 +122,8 @@ test("entity table authorization failures reject reads instead of pretending the
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("development-only unauthorized Supabase credentials (HTTP 401) downgrade gracefully without throwing", async () => {
+  process.env.NODE_ENV = "test";
   configurePersistence();
   let calls = 0;
   globalThis.fetch = (async () => {
@@ -145,26 +150,84 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
   assert.equal(calls, 1);
 });
 
+
+test("production core snapshot reads and writes fail closed when Supabase is not configured", async () => {
+  process.env.NODE_ENV = "production";
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  await assert.rejects(
+    () => loadAffiliateCoreState(),
+    /Durable Supabase core snapshot persistence is required/
+  );
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Durable Supabase core snapshot persistence is required/
+  );
+});
+
+test("production core snapshot reads fail closed on Supabase authorization errors", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Forbidden", { status: 403 })) as typeof fetch;
+
+  await assert.rejects(() => loadAffiliateCoreState(), /Supabase state read failed \(HTTP 403\)/);
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+test("production core snapshot writes fail closed when Supabase rejects server credentials", async () => {
+  process.env.NODE_ENV = "production";
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Supabase state read failed \(HTTP 401\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
 test("load reads the persisted core snapshot", async () => {
   configurePersistence();
   const expected = { videoProjects: [{ id: "vp-1" }], scheduledPosts: [], users: [] };
   globalThis.fetch = (async () =>
-    new Response(JSON.stringify([{ payload: expected }]), { status: 200 })) as typeof fetch;
+    new Response(JSON.stringify([{ payload: expected, revision: 7 }]), { status: 200 })) as typeof fetch;
 
   assert.deepEqual(await loadAffiliateCoreState(), expected);
 });
 
-test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
+test("snapshot writes serialize locally and use compare-and-swap revisions across processes", async () => {
   configurePersistence();
-  const calls: Array<{ body: any; release: () => void }> = [];
-  globalThis.fetch = ((input, init) =>
-    new Promise<Response>((resolve) => {
-      const body = JSON.parse(String(init?.body));
-      calls.push({
-        body,
-        release: () => resolve(new Response(null, { status: 204 })),
-      });
-    })) as typeof fetch;
+  let revision = 0;
+  let persistedPayload: any = null;
+  const writes: Array<{ method: string; url: string; body: any }> = [];
+
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return new Response(
+        JSON.stringify(revision ? [{ payload: persistedPayload, revision }] : []),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    const body = JSON.parse(String(init?.body || "{}"));
+    writes.push({ method, url: url.toString(), body });
+    if (method === "POST") {
+      if (revision !== 0) return Response.json([]);
+      persistedPayload = body[0].payload;
+      revision = 1;
+      return Response.json([{ revision }]);
+    }
+    if (method === "PATCH") {
+      const expected = Number(url.searchParams.get("revision")?.replace(/^eq\./, ""));
+      if (expected !== revision) return Response.json([]);
+      persistedPayload = body.payload;
+      revision = Number(body.revision);
+      return Response.json([{ revision }]);
+    }
+    return new Response("Unsupported method", { status: 405 });
+  }) as typeof fetch;
 
   const first = saveAffiliateCoreState({
     videoProjects: [{ id: "first" }],
@@ -177,20 +240,110 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
     users: [],
   });
 
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
-  calls[0].release();
-
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].body[0].payload.videoProjects[0].id, "second");
-  calls[1].release();
-
   await Promise.all([first, second]);
+  assert.deepEqual(writes.map((write) => write.method), ["POST", "PATCH"]);
+  assert.equal(writes[0].body[0].revision, 1);
+  assert.match(writes[1].url, /revision=eq\.1$/);
+  assert.equal(writes[1].body.revision, 2);
+  assert.equal(revision, 2);
+  assert.equal(persistedPayload.videoProjects[0].id, "second");
 
   const localStateFile = path.join(process.cwd(), "server", "data", "core_state.json");
   assert.equal(fs.existsSync(localStateFile), false);
+});
+
+test("server blocks application API traffic after a stale snapshot write until reload", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const ownerGate = server.indexOf('app.use("/api", ownerApiGate);');
+  const conflictGate = server.indexOf('isAffiliateCoreSnapshotWriteBlocked()');
+  const jsonParser = server.indexOf('app.use(express.json({ limit: "10mb" }));');
+  assert.ok(ownerGate >= 0);
+  assert.ok(conflictGate > ownerGate);
+  assert.ok(jsonParser > conflictGate);
+  assert.match(server, /SNAPSHOT_WRITE_CONFLICT_RELOAD_REQUIRED/);
+
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.match(routes, /write_conflict_reload_required/);
+  assert.match(routes, /write_blocked: snapshotWriteBlocked/);
+});
+
+test("snapshot conflict blocks the stale API process until a successful reload", async () => {
+  configurePersistence();
+  process.env.NODE_ENV = "production";
+  let revision = 2;
+  globalThis.fetch = (async (input, init) => {
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return Response.json([{ payload: { videoProjects: [], scheduledPosts: [], users: [] }, revision }]);
+    }
+    revision += 1;
+    return Response.json([]);
+  }) as typeof fetch;
+
+  await loadAffiliateCoreState();
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), false);
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "stale" }], scheduledPosts: [], users: [] }),
+    /SNAPSHOT_WRITE_CONFLICT/,
+  );
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), true);
+
+  revision = 3;
+  await loadAffiliateCoreState();
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), false);
+});
+
+test("tenant tables do not rely on the synthetic usr_01 owner fallback", () => {
+  const migration = fs.readFileSync(
+    path.join(process.cwd(), "supabase", "migrations", "20261106140000_remove_synthetic_owner_defaults.sql"),
+    "utf-8",
+  );
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    assert.match(
+      migration,
+      new RegExp("alter table public\\." + table + " alter column owner_id drop default", "i"),
+    );
+  }
+  assert.match(migration, /alter table public\.audit_logs alter column actor_id drop default/i);
+});
+
+test("core snapshot migration adds a positive monotonic CAS revision", () => {
+  const migration = fs.readFileSync(
+    path.join(process.cwd(), "supabase", "migrations", "20261106130000_affiliate_core_snapshot_cas.sql"),
+    "utf-8",
+  );
+  assert.match(migration, /add column if not exists revision bigint not null default 1/i);
+  assert.match(migration, /check \(revision >= 1\)/i);
+  assert.match(migration, /compare-and-swap/i);
+});
+
+test("snapshot compare-and-swap rejects a stale writer instead of overwriting a newer revision", async () => {
+  configurePersistence();
+  process.env.NODE_ENV = "production";
+  let revision = 4;
+  const writes: Array<{ method: string; url: string; body: any }> = [];
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    const method = String(init?.method || "GET").toUpperCase();
+    if (method === "GET") {
+      return Response.json([{ payload: { videoProjects: [], scheduledPosts: [], users: [] }, revision }]);
+    }
+    const body = JSON.parse(String(init?.body || "{}"));
+    writes.push({ method, url: url.toString(), body });
+    // Simulate another application instance winning the write after our load.
+    revision = 5;
+    return Response.json([]);
+  }) as typeof fetch;
+
+  await loadAffiliateCoreState();
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "stale" }], scheduledPosts: [], users: [] }),
+    /SNAPSHOT_WRITE_CONFLICT/,
+  );
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].url, /revision=eq\.4$/);
+  assert.equal(revision, 5);
+  assert.equal(isAffiliateCoreSnapshotWriteBlocked(), true);
 });
 
 test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
@@ -267,6 +420,10 @@ test("Dockerfile and ignore files enforce tsx runtime loader, build verification
   assert.match(dockerfile, /NODE_OPTIONS="--import tsx"/);
   assert.match(dockerfile, /npm run lint && npm run build/);
   assert.match(dockerfile, /HEALTHCHECK/);
+  assert.match(dockerfile, /\/healthz/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_URL/);
+  assert.match(dockerfile, /ARG VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.doesNotMatch(dockerfile, /ARG SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(dockerfile, /CMD \["npm", "run", "start"\]/);
   assert.match(dockerignore, /server\/data\/\*\.json/);
   assert.match(gitignore, /server\/data\/\*\.json/);
@@ -308,6 +465,45 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(sanitizedSecret.owner_id, "owner_tenant_a");
   assert.equal("secret_value" in sanitizedSecret, false);
   assert.equal("access_token" in sanitizedSecret, false);
+
+  const sanitizedNestedJob = sanitizeEntityRowForPersistence(
+    "ai_jobs",
+    {
+      id: "job_nested_secret",
+      token: "SHOULD_NOT_PERSIST",
+      SUPABASE_SERVICE_ROLE_KEY: "SHOULD_NOT_PERSIST",
+      input_payload: {
+        product_id: "safe-product-id",
+        connection_config: {
+          marketplace: "shopee",
+          apiKey: "SHOULD_NOT_PERSIST",
+          refreshToken: "SHOULD_NOT_PERSIST",
+          password: "SHOULD_NOT_PERSIST",
+        },
+        steps: [
+          {
+            authorization: "Bearer SHOULD_NOT_PERSIST",
+            private_key: "SHOULD_NOT_PERSIST",
+            description: "Keep this non-secret description",
+          },
+        ],
+      },
+    },
+    "owner_tenant_a"
+  );
+  assert.equal("token" in sanitizedNestedJob, false);
+  assert.equal("SUPABASE_SERVICE_ROLE_KEY" in sanitizedNestedJob, false);
+  assert.deepEqual(sanitizedNestedJob.input_payload, {
+    product_id: "safe-product-id",
+    connection_config: {
+      marketplace: "shopee",
+    },
+    steps: [
+      {
+        description: "Keep this non-secret description",
+      },
+    ],
+  });
 
   const sanitizedProject = sanitizeEntityRowForPersistence(
     "video_projects",
@@ -373,10 +569,24 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
 });
 
 test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45,920 revenue, and disabled Auto-Pilot defaults", () => {
+  const releaseVerifier = fs.readFileSync(
+    path.join(process.cwd(), "scripts", "verifyReleaseRuntime.ts"),
+    "utf-8"
+  );
+  assert.match(releaseVerifier, /VITE_SUPABASE_URL/);
+  assert.match(releaseVerifier, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(releaseVerifier, /SUPABASE_OWNER_USER_ID/);
+  assert.match(releaseVerifier, /uuidPattern\.test\(workspaceOwnerId\)/);
+  assert.match(releaseVerifier, /protocol === "https:"/);
+
   const flyToml = fs.readFileSync(path.join(process.cwd(), "fly.toml"), "utf-8");
   assert.match(flyToml, /NODE_OPTIONS = "--import tsx"/);
   assert.match(flyToml, /app = "node --import tsx server\.ts"/);
   assert.match(flyToml, /release_command = 'node --import tsx scripts\/verifyReleaseRuntime\.ts'/);
+  assert.match(flyToml, /\[build\.args\]/);
+  assert.match(flyToml, /VITE_SUPABASE_URL = ""/);
+  assert.match(flyToml, /VITE_SUPABASE_PUBLISHABLE_KEY = ""/);
   assert.equal(flyToml.includes("flyctl auth login"), false);
 
   const appTsx = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
