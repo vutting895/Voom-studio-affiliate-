@@ -36,7 +36,7 @@ test('rejects missing or non-numeric run IDs', () => {
 test('redacts credentials and caps annotation text before display', () => {
   const value = sanitizeAnnotationText('Authorization: secret=supersecret Bearer ghp_abcdefghijklmnopqrstuvwxyz123456');
   assert.doesNotMatch(value, /supersecret|ghp_abcdefghijklmnopqrstuvwxyz123456/);
-  assert.match(value, /\\[REDACTED\\]/);
+  assert.match(value, /\[REDACTED\]/);
   assert.equal(sanitizeAnnotationText('x'.repeat(700)).length, 500);
 });
 
