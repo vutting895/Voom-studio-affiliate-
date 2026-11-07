@@ -7,6 +7,7 @@ interface SocialLoginModalProps {
   initialPlatform?: PlatformType;
   channels: ChannelConnection[];
   onClose: () => void;
+  onOpenDashboard: () => void;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
@@ -84,13 +85,22 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full rounded-xl bg-[#C6F24E] text-[#0E0E11] font-bold py-3 hover:bg-[#d4f76e]"
-        >
-          รับทราบ
-        </button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-zinc-700 text-zinc-200 font-bold py-3 hover:border-zinc-500"
+          >
+            ปิดหน้าต่าง
+          </button>
+          <button
+            type="button"
+            onClick={onOpenDashboard}
+            className="rounded-xl bg-[#C6F24E] text-[#0E0E11] font-bold py-3 hover:bg-[#d4f76e]"
+          >
+            ไปหน้าตั้งค่า Social
+          </button>
+        </div>
       </section>
     </div>
   );
