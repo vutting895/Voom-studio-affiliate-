@@ -43,6 +43,7 @@ import { AiCreativeSuite } from "./components/AiCreativeSuite";
 import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
+import { SocialAccountsDashboard } from "./components/SocialAccountsDashboard";
 import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
 import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
@@ -61,7 +62,8 @@ type ActiveView =
   | "fly_infra"
   | "admin"
   | "stage3d"
-  | "media_studio";
+  | "media_studio"
+  | "social_accounts";
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
@@ -531,13 +533,11 @@ export default function App() {
               <div className="h-5 w-px bg-zinc-800 mx-0.5 hidden sm:block" />
 
               <button
-                onClick={() => handleOpenLoginModal("tiktok")}
-                className="px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#0E0E11] text-white border border-zinc-700 hover:border-[#06B6D4]"
+                onClick={() => setActiveView("social_accounts")}
+                className={"px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border " + (activeView === "social_accounts" ? "bg-[#06B6D4] text-[#0E0E11] border-[#06B6D4]" : "bg-[#0E0E11] text-white border-zinc-700 hover:border-[#06B6D4]")}
               >
                 <LogIn className="w-3.5 h-3.5 text-[#06B6D4]" />
-                <span>
-                  ล็อกอิน ({channels.filter((c) => c.status === "connected").length}/4)
-                </span>
+                <span>บัญชี Social</span>
               </button>
 
               <button
@@ -563,6 +563,8 @@ export default function App() {
           </div>
 
           {/* Active Workspace Tab Body */}
+          {activeView === "social_accounts" && <SocialAccountsDashboard onNotify={notify} />}
+
           {activeView === "pipeline" && (
             <PipelineStudio
               projects={projects}
