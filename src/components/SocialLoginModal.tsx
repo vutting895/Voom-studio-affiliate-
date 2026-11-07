@@ -23,6 +23,7 @@ export const SocialLoginModal: React.FC<SocialLoginModalProps> = ({
   isOpen,
   channels,
   onClose,
+  onOpenDashboard,
 }) => {
   if (!isOpen) return null;
 
