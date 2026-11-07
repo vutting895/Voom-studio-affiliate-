@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyJob, classifyLogArchive, parseArgs, sanitizeAnnotationText } from './diagnose-actions-runner.mjs';
+import { classifyJob, classifyLogArchive, extractCheckRunId, parseArgs, sanitizeAnnotationText } from './diagnose-actions-runner.mjs';
 
 test('classifies empty job without runner identity as pre-runner failure', () => {
   assert.equal(classifyJob({ runner_id: 0, runner_name: null, steps: [] }), 'PRE_RUNNER_FAILURE');
@@ -42,4 +42,23 @@ test('redacts credentials and caps annotation text before display', () => {
 
 test('does not expose arbitrary non-string annotation values', () => {
   assert.equal(sanitizeAnnotationText({ secret: 'hidden' }), '');
+});
+
+test('extracts the Check Run ID from the trusted check_run_url, not the Job ID', () => {
+  assert.equal(
+    extractCheckRunId(
+      'https://api.github.com/repos/vutting895/Voom-studio-affiliate-/check-runs/998877',
+      'vutting895/Voom-studio-affiliate-',
+    ),
+    '998877',
+  );
+});
+
+test('rejects check_run_url values outside the trusted GitHub repository origin/path', () => {
+  const repo = 'vutting895/Voom-studio-affiliate-';
+  assert.equal(extractCheckRunId('https://attacker.example/repos/vutting895/Voom-studio-affiliate-/check-runs/123', repo), null);
+  assert.equal(extractCheckRunId('https://api.github.com/repos/other/repo/check-runs/123', repo), null);
+  assert.equal(extractCheckRunId('https://api.github.com@attacker.example/repos/vutting895/Voom-studio-affiliate-/check-runs/123', repo), null);
+  assert.equal(extractCheckRunId('https://api.github.com/repos/vutting895/Voom-studio-affiliate-/check-runs/not-a-number', repo), null);
+  assert.equal(extractCheckRunId('https://api.github.com/repos/vutting895/Voom-studio-affiliate-/check-runs/123?redirect=https://evil.example', repo), null);
 });
