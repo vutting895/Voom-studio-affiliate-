@@ -1,9 +1,11 @@
 import {
   canonicalJson,
+  TASK_TYPES,
   validateCreatePayload,
   validateIdempotencyKey,
   validateResultPayload,
   ValidationError,
+  type JobTaskType,
 } from "./contracts.ts";
 
 type D1Row = Record<string, unknown>;
@@ -410,8 +412,19 @@ async function listJobs(request: Request, env: Env): Promise<Response> {
   });
 }
 
-async function claimJob(request: Request, env: Env): Promise<Response> {
+async function claimJob(
+  request: Request,
+  env: Env,
+  requestedTaskType: string | null,
+): Promise<Response> {
   await authenticateWorker(request, env);
+  let taskType: JobTaskType | undefined;
+  if (requestedTaskType !== null) {
+    if (!TASK_TYPES.has(requestedTaskType as JobTaskType)) {
+      throwHttp(400, "INVALID_TASK_TYPE_FILTER", "The requested claim task_type is not supported.");
+    }
+    taskType = requestedTaskType as JobTaskType;
+  }
   const db = requireDatabase(env);
   const now = new Date();
   const nowText = now.toISOString();
@@ -436,23 +449,25 @@ async function claimJob(request: Request, env: Env): Promise<Response> {
     "result_lease_token_hash = NULL, error_code = NULL, result_json = NULL,",
     "result_checksum = NULL, completed_at = NULL",
     "WHERE id = (",
-    "SELECT id FROM affiliate_jobs WHERE attempts < max_attempts AND",
-    "(status = 'queued' OR (status = 'claimed' AND lease_expires_at <= ?))",
+    "SELECT id FROM affiliate_jobs WHERE attempts < max_attempts",
+    taskType ? "AND task_type = ?" : "",
+    "AND (status = 'queued' OR (status = 'claimed' AND lease_expires_at <= ?))",
     "ORDER BY created_at ASC, id ASC LIMIT 1",
     ") AND attempts < max_attempts AND",
     "(status = 'queued' OR (status = 'claimed' AND lease_expires_at <= ?))",
     "RETURNING id, task_type, input_ref, dataset_version, model_version,",
     "attempts, max_attempts, created_at, claimed_at, lease_expires_at, lease_deadline_at",
   ].join(" ");
-  const claimed = await db.prepare(claimSql).bind(
+  const claimBindings: unknown[] = [
     leaseTokenHash,
     leaseExpiresAt,
     leaseDeadlineAt,
     nowText,
     nowText,
-    nowText,
-    nowText,
-  ).first();
+  ];
+  if (taskType) claimBindings.push(taskType);
+  claimBindings.push(nowText, nowText);
+  const claimed = await db.prepare(claimSql).bind(...claimBindings).first();
 
   if (!claimed) {
     return jsonResponse(request, env, 200, {
@@ -623,7 +638,11 @@ export default {
       }
 
       if (request.method === "POST" && path === "/internal/v1/jobs/claim") {
-        return await claimJob(request, env);
+        const requestedTaskTypes = url.searchParams.getAll("task_type");
+        if (requestedTaskTypes.length > 1) {
+          throwHttp(400, "INVALID_TASK_TYPE_FILTER", "Specify at most one task_type filter.");
+        }
+        return await claimJob(request, env, requestedTaskTypes[0] ?? null);
       }
 
       const heartbeatMatch = /^\/internal\/v1\/jobs\/([0-9a-f-]{36})\/heartbeat$/i.exec(path);
