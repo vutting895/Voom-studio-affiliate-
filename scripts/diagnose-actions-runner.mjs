@@ -43,7 +43,7 @@ export function extractCheckRunId(checkRunUrl, repository) {
     const prefix = `/repos/${repository}/check-runs/`;
     if (!parsed.pathname.startsWith(prefix)) return null;
     const id = parsed.pathname.slice(prefix.length);
-    return /^\\d+$/.test(id) ? id : null;
+    return /^\d+$/.test(id) ? id : null;
   } catch {
     return null;
   }
