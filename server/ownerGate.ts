@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 
 export interface OwnerGateConfig {
   enforced: boolean;
@@ -6,19 +7,16 @@ export interface OwnerGateConfig {
   tokenConfigured: boolean;
 }
 
+/**
+ * Legacy compatibility surface. Owner identity is accepted only from the
+ * Supabase Auth middleware's verified tenant context. This module never
+ * accepts a client-supplied owner token or invents a demo owner.
+ */
 export function getOwnerGateConfig(): OwnerGateConfig {
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
-  const isPlaceholder =
-    !rawToken ||
-    rawToken === "MY_VOOM_OWNER_API_TOKEN" ||
-    rawToken === "YOUR_VOOM_OWNER_API_TOKEN";
-  const ownerEmail =
-    (process.env.VOOM_OWNER_EMAIL || "suwapat787@gmail.com").trim();
-
   return {
-    enforced: !isPlaceholder,
-    ownerEmail,
-    tokenConfigured: !isPlaceholder,
+    enforced: true,
+    ownerEmail: "",
+    tokenConfigured: false,
   };
 }
 
@@ -28,44 +26,21 @@ export function verifyOwnerRequest(req: Request): {
   ownerEmail: string;
   reason?: string;
 } {
-  const config = getOwnerGateConfig();
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
-
-  if (!config.enforced) {
-    return {
-      authorized: true,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
-    };
-  }
-
-  const authHeader = String(req.headers.authorization || "");
-  const bearerToken = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7).trim()
-    : "";
-  const headerToken = String(req.headers["x-owner-token"] || "").trim();
-  const suppliedToken = bearerToken || headerToken;
-
-  if (!suppliedToken || suppliedToken !== rawToken) {
+  try {
+    const ownerId = resolveAuthenticatedOwnerId(req);
+    return { authorized: true, ownerId, ownerEmail: "" };
+  } catch {
     return {
       authorized: false,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
-      reason:
-        "Owner Gate rejected request: valid x-owner-token or Authorization Bearer token is required.",
+      ownerId: "",
+      ownerEmail: "",
+      reason: "A verified Supabase Auth identity is required.",
     };
   }
-
-  return {
-    authorized: true,
-    ownerId: "usr_01",
-    ownerEmail: config.ownerEmail,
-  };
 }
 
 export function createOwnerGateMiddleware() {
   return (req: Request, res: Response, next: NextFunction) => {
-    const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
     const isProtectedPath =
       req.path.startsWith("/api/entities/") ||
       req.path.startsWith("/entities/") ||
@@ -74,15 +49,13 @@ export function createOwnerGateMiddleware() {
       req.path.startsWith("/api/system/") ||
       req.path.startsWith("/api/series/");
 
-    if (!isMutating || !isProtectedPath) {
-      return next();
-    }
+    if (!isProtectedPath) return next();
 
     const check = verifyOwnerRequest(req);
     if (!check.authorized) {
       return res.status(401).json({
         ok: false,
-        code: "OWNER_GATE_UNAUTHORIZED",
+        code: "AUTH_REQUIRED",
         error: check.reason,
       });
     }

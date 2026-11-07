@@ -110,6 +110,57 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     const setupStatusUnauthenticated = await request("/api/system/setup-status", undefined, null);
     assert.equal(setupStatusUnauthenticated.status, 401);
 
+    const projectsBeforeAnalysisResponse = await request("/api/entities/VideoProject");
+    assert.equal(projectsBeforeAnalysisResponse.status, 200);
+    const projectsBeforeAnalysis = await projectsBeforeAnalysisResponse.json() as unknown[];
+
+    const analyzeWithoutProvider = await request("/api/functions/analyzeProduct", {
+      method: "POST",
+      body: JSON.stringify({
+        product_link: "https://shopee.co.th/product/test",
+        marketplace: "shopee",
+        product_name_hint: "Integration test product",
+        verified_product_facts: ["ข้อมูลตัวอย่างจากผู้ทดสอบ"],
+        auto_post: true,
+      }),
+    });
+    assert.equal(analyzeWithoutProvider.status, 201);
+    const scriptDraftPayload = await analyzeWithoutProvider.json() as Record<string, any>;
+    assert.equal(scriptDraftPayload.script_draft_engine, "verified_fact_template");
+    assert.equal(scriptDraftPayload.provider_invoked, false);
+    assert.equal(scriptDraftPayload.cost_incurred, false);
+    assert.equal(scriptDraftPayload.created_by_id, ownerId);
+    assert.equal(scriptDraftPayload.auto_post, false);
+    assert.equal(scriptDraftPayload.video_url, undefined);
+    assert.ok(Array.isArray(scriptDraftPayload.script_scenes));
+    assert.equal(
+      scriptDraftPayload.voiceover_text.includes("ข้อมูลตัวอย่างจากผู้ทดสอบ"),
+      true,
+      "template output must include only the supplied verified fact",
+    );
+
+    const foreignAnalyze = await request(
+      "/api/functions/analyzeProduct",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          product_link: "https://shopee.co.th/product/test",
+          product_name_hint: "Foreign owner test",
+          verified_product_facts: ["test fact"],
+        }),
+      },
+      "foreign-test-token",
+    );
+    assert.equal(foreignAnalyze.status, 403);
+
+    const projectsAfterAnalysisResponse = await request("/api/entities/VideoProject");
+    const projectsAfterAnalysis = await projectsAfterAnalysisResponse.json() as unknown[];
+    assert.equal(
+      projectsAfterAnalysis.length,
+      projectsBeforeAnalysis.length + 1,
+      "the deterministic, zero-cost script template creates one authenticated draft",
+    );
+
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
       body: JSON.stringify([{
@@ -122,21 +173,38 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
       }]),
     });
     assert.equal(createProject.status, 201);
+    const createdProjects = await createProject.json() as Array<Record<string, any>>;
+    assert.equal(createdProjects.length, 1);
+    assert.equal(createdProjects[0].created_by_id, ownerId, "entity owner must come from verified auth, never the client");
+    assert.equal(createdProjects[0].auto_post, false, "entity APIs cannot enable automatic publishing");
+    assert.equal(createdProjects[0].video_url, undefined, "entity APIs cannot attach unverified sample media");
+
     const beforePostsResponse = await request("/api/entities/ScheduledPost");
     assert.equal(beforePostsResponse.status, 200);
     const beforePosts = await beforePostsResponse.json() as unknown[];
+
+    const imageGenerationResponse = await request("/api/ai/generate-image", {
+      method: "POST",
+      body: JSON.stringify({
+        prompt: "Integration test image",
+        engine: "free",
+      }),
+    });
+    assert.equal(imageGenerationResponse.status, 503);
+    const imageGenerationPayload = await imageGenerationResponse.json() as Record<string, any>;
+    assert.equal(imageGenerationPayload.code, "IMAGE_GENERATION_UNAVAILABLE");
+    assert.equal(imageGenerationPayload.execution_implemented, false);
+    assert.equal(imageGenerationPayload.image_url, undefined);
 
     const renderResponse = await request("/api/functions/renderProjectVideo", {
       method: "POST",
       body: JSON.stringify({ project_id: "http-integration-render-project" }),
     });
-    assert.equal(renderResponse.status, 200);
-    const renderResult = await renderResponse.json() as {
-      project: { auto_post?: boolean };
-      auto_published_posts: unknown[];
-    };
-    assert.equal(renderResult.project.auto_post, false);
-    assert.deepEqual(renderResult.auto_published_posts, []);
+    assert.equal(renderResponse.status, 503);
+    const renderResult = await renderResponse.json() as Record<string, any>;
+    assert.equal(renderResult.code, "VIDEO_RENDERING_UNAVAILABLE");
+    assert.equal(renderResult.execution_implemented, false);
+    assert.equal(renderResult.auto_publishing_enabled, false);
 
     const afterRenderPostsResponse = await request("/api/entities/ScheduledPost");
     const afterRenderPosts = await afterRenderPostsResponse.json() as unknown[];
@@ -151,8 +219,16 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
         status: "queued",
       }),
     });
-    assert.equal(createPostResponse.status, 201);
-    const createdPost = await createPostResponse.json();
+    assert.equal(createPostResponse.status, 503);
+    const createPostPayload = await createPostResponse.json() as Record<string, any>;
+    assert.equal(createPostPayload.code, "MEDIA_ARTIFACT_REQUIRED");
+    assert.equal(createPostPayload.publishing_enabled, false);
+
+    const requeueResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post", {
+      method: "PATCH",
+      body: JSON.stringify({ status: "queued" }),
+    });
+    assert.equal(requeueResponse.status, 503);
 
     const publishResponse = await request("/api/functions/publishPost", {
       method: "POST",
@@ -167,13 +243,7 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     assert.equal(publishPayload.publishing_enabled, false);
 
     const persistedPostResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post");
-    assert.equal(persistedPostResponse.status, 200);
-    const persistedPost = await persistedPostResponse.json();
-    assert.deepEqual(
-      persistedPost,
-      createdPost,
-      "rejected publishing must leave every persisted post field unchanged",
-    );
+    assert.equal(persistedPostResponse.status, 404);
 
     const enableWorkflowResponse = await request("/api/workflows/publishDuePosts", {
       method: "POST",
