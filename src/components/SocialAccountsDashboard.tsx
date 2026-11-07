@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowUpRight, Check, Copy, ExternalLink, LockKeyhole, ShieldCheck } from "lucide-react";
 import { getSocialCallbackUri, SOCIAL_PROVIDER_CONFIG, type SocialProvider } from "../services/socialProviderConfig";
 
@@ -14,15 +14,20 @@ const PLATFORM_STYLE: Record<SocialProvider, { accent: string; background: strin
 };
 
 export function SocialAccountsDashboard({ onNotify }: SocialAccountsDashboardProps) {
-  const [origin, setOrigin] = useState("");
   const [copying, setCopying] = useState<SocialProvider | null>(null);
-  useEffect(() => { setOrigin(window.location.origin); }, []);
+  // The OAuth callback belongs to the API origin, not necessarily the frontend host.
+  // Keep it blank until the backend origin is explicitly configured and verified.
+  const callbackOrigin = import.meta.env.VITE_OAUTH_CALLBACK_ORIGIN || "";
   const callbackUris = useMemo(() => {
-    if (!origin) return {} as Partial<Record<SocialProvider, string>>;
-    return Object.fromEntries(SOCIAL_PROVIDER_CONFIG.map((provider) => [
-      provider.id, getSocialCallbackUri(provider.id, origin),
-    ])) as Record<SocialProvider, string>;
-  }, [origin]);
+    if (!callbackOrigin) return {} as Partial<Record<SocialProvider, string>>;
+    try {
+      return Object.fromEntries(SOCIAL_PROVIDER_CONFIG.map((provider) => [
+        provider.id, getSocialCallbackUri(provider.id, callbackOrigin),
+      ])) as Record<SocialProvider, string>;
+    } catch {
+      return {} as Partial<Record<SocialProvider, string>>;
+    }
+  }, [callbackOrigin]);
 
   async function copyCallback(provider: SocialProvider) {
     const value = callbackUris[provider];
@@ -90,7 +95,7 @@ export function SocialAccountsDashboard({ onNotify }: SocialAccountsDashboardPro
               <div className="mt-4 space-y-3 rounded-xl border border-zinc-800 bg-[#0E0E11] p-3">
                 <div>
                   <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Redirect URI (proposed)</div>
-                  <div className="mt-1 break-all font-mono text-xs text-cyan-200">{callback || "กำลังตรวจสอบ origin..."}</div>
+                  <div className="mt-1 break-all font-mono text-xs text-cyan-200">{callback || "ยังไม่ได้กำหนด API callback origin ที่ยืนยันแล้ว"}</div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button type="button" disabled={!callback} onClick={() => void copyCallback(provider.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#06B6D4] disabled:opacity-40">
                       {copying === provider.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copying === provider.id ? "คัดลอกแล้ว" : "คัดลอก URI"}
