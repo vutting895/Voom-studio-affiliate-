@@ -22,7 +22,8 @@ This directory contains a Cloudflare Worker source candidate for the Affiliate-o
 
 | Method | Path | Authentication |
 |---|---|---|
-| GET | /healthz | Public liveness only |
+| GET | /healthz | Public liveness only; no dependency checks |
+| GET | /readyz | Public readiness; verifies the D1 binding and `affiliate_jobs` table |
 | POST | /v1/jobs | Supabase owner bearer |
 | GET | /v1/jobs | Supabase owner bearer |
 | GET | /v1/jobs/{id} | Supabase owner bearer |
