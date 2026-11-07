@@ -49,6 +49,10 @@ test("Affiliate UI does not invent prices, engagement metrics, or connected crea
   assert.equal(app.includes("media_studio"), false);
   assert.equal(app.includes("NovaMediaStudio"), false);
   assert.equal(app.includes("Nova Neural Grid: Online"), false);
+  for (const marker of ["GoogleDriveManager", 'setActiveView("drive")', "activeView === \"drive\"", "Google Drive"]) {
+    assert.equal(app.includes(marker), false, `Unexpected Google Drive OAuth surface: ${marker}`);
+  }
+
 
   for (const marker of ["245K", "4.2K", "18K", "AI_Sales_Agent", "tiktok_creator_showcase_1793450028275.jpg"]) {
     assert.equal(landing.includes(marker), false, `Unexpected synthetic showcase marker: ${marker}`);

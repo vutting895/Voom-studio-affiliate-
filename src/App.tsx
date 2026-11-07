@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Sparkles,
   Bot,
-  HardDrive,
   FlaskConical,
   Box,
   ShieldAlert,
@@ -38,7 +37,6 @@ import { VerticalSeriesStudio } from "./components/VerticalSeriesStudio";
 import { ScheduleQueue } from "./components/ScheduleQueue";
 import { FleetAndUsers } from "./components/FleetAndUsers";
 import { ApiPlayground } from "./components/ApiPlayground";
-import { GoogleDriveManager } from "./components/GoogleDriveManager";
 import { AiCreativeSuite } from "./components/AiCreativeSuite";
 import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
@@ -56,7 +54,6 @@ type ActiveView =
   | "autopilot"
   | "schedule"
   | "ai_suite"
-  | "drive"
   | "fly_infra"
   | "admin"
   | "stage3d";
@@ -474,17 +471,7 @@ export default function App() {
                 <span>AI Studio & Chat</span>
               </button>
 
-              <button
-                onClick={() => setActiveView("drive")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "drive"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <HardDrive className="w-3.5 h-3.5" />
-                <span>Google Drive</span>
-              </button>
+
 
               <button
                 onClick={() => setActiveView("fly_infra")}
@@ -599,9 +586,7 @@ export default function App() {
 
           {activeView === "ai_suite" && <AiCreativeSuite onNotify={notify} />}
 
-          {activeView === "drive" && (
-            <GoogleDriveManager projects={projects} onNotify={notify} />
-          )}
+
 
           {activeView === "fly_infra" && (
             <FlyInfrastructureOverview onNotify={notify} />
@@ -862,12 +847,7 @@ export default function App() {
             >
               AI Studio & Chat
             </button>
-            <button
-              onClick={() => setActiveView("drive")}
-              className="hover:text-zinc-300 transition-colors cursor-pointer"
-            >
-              Google Drive
-            </button>
+
             <button
               onClick={() => setActiveView("admin")}
               className="hover:text-zinc-300 transition-colors cursor-pointer text-[#06B6D4]"
