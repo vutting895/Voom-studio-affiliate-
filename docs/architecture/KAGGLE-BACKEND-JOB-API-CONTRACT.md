@@ -23,7 +23,7 @@ All timestamps are ISO-8601 UTC strings. JSON request bodies are size-limited an
 |---|---|---|
 | GET | /healthz | Minimal liveness response; no secrets/configuration values |
 | POST | /v1/jobs | Create a queued AI job with an owner-scoped idempotency key |
-| GET | /v1/jobs/{job_id} | Read a job belonging to the authenticated owner |
+| GET | /v1/jobs | Read the latest 1–50 jobs belonging to the authenticated owner |\n| GET | /v1/jobs/{job_id} | Read one job belonging to the authenticated owner |
 
 User routes require Authorization: Bearer plus a Supabase access token. The Worker verifies the token through Supabase Auth /auth/v1/user, then compares the returned user ID to SUPABASE_OWNER_USER_ID. It never trusts a caller-supplied owner header or owner field.
 
