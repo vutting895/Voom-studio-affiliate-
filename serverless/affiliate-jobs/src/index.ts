@@ -10,6 +10,7 @@ type D1Row = Record<string, unknown>;
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T extends D1Row = D1Row>(): Promise<T | null>;
+  all<T extends D1Row = D1Row>(): Promise<{ success: boolean; results: T[]; meta?: { changes?: number } }>;
   run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
 }
 interface D1Database {
@@ -201,6 +202,13 @@ function requireDatabase(env: Env): D1Database {
   return env.DB;
 }
 
+function requireJsonContentType(request: Request): void {
+  const contentType = request.headers.get("content-type") || "";
+  if (!/^application\/json(?:\s*;.*)?$/i.test(contentType)) {
+    throwHttp(415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json.");
+  }
+}
+
 async function authenticateOwner(request: Request, env: Env): Promise<string> {
   const supabaseUrl = env.SUPABASE_URL;
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
@@ -326,6 +334,7 @@ function publicJob(row: D1Row): Record<string, unknown> {
 
 async function createJob(request: Request, env: Env): Promise<Response> {
   const ownerId = await authenticateOwner(request, env);
+  requireJsonContentType(request);
   const idempotencyKey = validateIdempotencyKey(request.headers.get("idempotency-key"));
   const input = validateCreatePayload(await readJson(request, MAX_CREATE_BODY_BYTES));
   const db = requireDatabase(env);
@@ -378,6 +387,25 @@ async function getJob(request: Request, env: Env, jobId: string): Promise<Respon
 
   if (!row) throwHttp(404, "JOB_NOT_FOUND", "The requested job was not found.");
   return jsonResponse(request, env, 200, { job: publicJob(row) });
+}
+
+async function listJobs(request: Request, env: Env): Promise<Response> {
+  const ownerId = await authenticateOwner(request, env);
+  const requestedLimit = new URL(request.url).searchParams.get("limit") || "20";
+  if (!/^\d{1,2}$/.test(requestedLimit)) {
+    throwHttp(400, "INVALID_PAGE_SIZE", "limit must be an integer between 1 and 50.");
+  }
+  const limit = Number(requestedLimit);
+  if (limit < 1 || limit > 50) {
+    throwHttp(400, "INVALID_PAGE_SIZE", "limit must be an integer between 1 and 50.");
+  }
+
+  const result = await requireDatabase(env).prepare(
+    "SELECT * FROM affiliate_jobs WHERE owner_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+  ).bind(ownerId, limit).all();
+  return jsonResponse(request, env, 200, {
+    jobs: result.results.map((row) => publicJob(row)),
+  });
 }
 
 async function claimJob(request: Request, env: Env): Promise<Response> {
@@ -467,6 +495,7 @@ async function submitJobResult(
   jobId: string,
 ): Promise<Response> {
   const leaseToken = requireLeaseHeader(request);
+  requireJsonContentType(request);
   const result = validateResultPayload(await readJson(request, MAX_RESULT_BODY_BYTES));
   const resultJson = canonicalJson(result);
   const resultChecksum = await sha256Hex(resultJson);
@@ -560,6 +589,10 @@ export default {
 
       if (request.method === "POST" && path === "/v1/jobs") {
         return await createJob(request, env);
+      }
+
+      if (request.method === "GET" && path === "/v1/jobs") {
+        return await listJobs(request, env);
       }
 
       const getMatch = /^\/v1\/jobs\/([0-9a-f-]{36})$/i.exec(path);
