@@ -1017,11 +1017,18 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     return res.status(400).json({ error: "channels contains an unsupported platform.", code: "CHANNELS_INVALID" });
   }
   const channels = [...new Set(requestedChannels as string[])];
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) {
+    return res.status(401).json({ error: "Authentication required.", code: "AUTH_REQUIRED" });
+  }
   const projectId = body.project_id === undefined ? "" : boundedString(body.project_id, "", 80);
   if (body.project_id !== undefined && !projectId) {
     return res.status(400).json({ error: "project_id is invalid.", code: "PROJECT_ID_INVALID" });
   }
-  const existingIdx = projectId ? videoProjects.findIndex((p) => p.id === projectId) : -1;
+  // A project ID is not proof of ownership. Never update another tenant's project.
+  const existingIdx = projectId
+    ? videoProjects.findIndex((p) => p.id === projectId && p.created_by_id === ownerId)
+    : -1;
   if (projectId && existingIdx === -1) {
     return res.status(404).json({ error: "VideoProject not found.", code: "PROJECT_NOT_FOUND" });
   }
@@ -1163,10 +1170,6 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     data_provenance: "user_hints_only_product_page_not_fetched",
   };
 
-  const ownerId = (req as any).tenantId as string | undefined;
-  if (!ownerId) {
-    return res.status(401).json({ error: "Authentication required.", code: "AUTH_REQUIRED" });
-  }
   const now = new Date().toISOString();
 
   if (existingIdx !== -1) {
