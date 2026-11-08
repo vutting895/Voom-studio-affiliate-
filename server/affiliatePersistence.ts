@@ -194,6 +194,9 @@ async function readSnapshotRows(options?: {
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
+        if (options?.throwOnRemoteFailure) {
+          throw new Error("Supabase state read unauthorized (HTTP " + response.status + ")");
+        }
         return [];
       }
       if (options?.throwOnRemoteFailure) {
@@ -233,7 +236,13 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
   }
 }
 
-export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+export async function loadAffiliateCoreState(options?: {
+  throwOnRemoteFailure?: boolean;
+}): Promise<AffiliateCoreState | null> {
+  if (options?.throwOnRemoteFailure) {
+    const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    return rows[0]?.payload ?? null;
+  }
   try {
     const rows = await readSnapshotRows();
     return rows[0]?.payload ?? null;
