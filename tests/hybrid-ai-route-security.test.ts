@@ -109,3 +109,9 @@ test("Affiliate search grounding never fabricates market findings or homepage ci
   assert.doesNotMatch(groundingRoute, /ยอดค้นหาพุ่ง/);
   assert.doesNotMatch(groundingRoute, /shop\.tiktok\.com/);
 });
+
+test("Affiliate product analysis only updates a project owned by the authenticated tenant", () => {
+  assert.match(analyzeRoute, /const ownerId = \(req as any\)\.tenantId as string \| undefined/);
+  assert.match(analyzeRoute, /p\.id === projectId && p\.created_by_id === ownerId/);
+  assert.match(analyzeRoute, /created_by_id: ownerId/);
+});
