@@ -13,6 +13,7 @@ import {
   saveAffiliateCoreState,
 } from "./server/affiliatePersistence.ts";
 import { GoogleGenAI, Type, Modality } from "@google/genai";
+import { createGeminiProvider } from "./server/ai/geminiProvider.ts";
 import { socialConnectionDisabled, socialOAuthDisabled } from "./functions/socialPublishingGuard.ts";
 import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "./functions/socialPublishingRouteGuards.ts";
 import {
@@ -2319,55 +2320,42 @@ app.post("/api/ai/transcribe", async (req, res) => {
 
 // D. Multi-Turn Gemini Chatbot (Supports gemini-4-argon, gemini-3.8-flash, gemini-3.1-flash-lite)
 app.post("/api/ai/chat", async (req, res) => {
-  const {
-    model = "gemini-3.8-flash",
-    role_persona = "คุณคือ AI Affiliate Director ผู้เชี่ยวชาญการวางกลยุทธ์ปักตะกร้า TikTok Shop, Shopee และ Lazada ให้คำแนะนำการเขียน Hook, บทพากย์ Veo 3.1 และการเลือกสินค้าขายดีอย่างกระชับและนำไปใช้ได้จริง",
-    messages = [],
-  } = req.body || {};
+  const { messages } = req.body || {};
+  const selectedModel = "gemini-3.8-flash";
+  const ai = createGeminiProvider();
 
-  const allowedModels = ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
-  const selectedModel = allowedModels.includes(model) ? model : "gemini-3.8-flash";
-
-  const ai = getGenAI();
   if (!ai) {
     return res.json({
-      reply:
-        "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! (คุณสามารถตั้งค่า GEMINI_API_KEY ใน Settings > Secrets เพื่อเปิดใช้งานการประมวลผลสดจากโมเดล " +
-        selectedModel +
-        ")",
+      reply: "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! ตั้งค่า Gemini Authorization Key ฝั่งเซิร์ฟเวอร์เพื่อเปิดใช้งานการประมวลผลสด",
       model: selectedModel,
     });
   }
 
+  const safeMessages = Array.isArray(messages) ? messages.slice(-20) : [];
+  const conversation = safeMessages
+    .map((item: any) => {
+      const role = item?.role === "user" ? "ผู้ใช้" : "ผู้ช่วย";
+      const content = typeof item?.text === "string" ? item.text.slice(0, 8_000) : "";
+      return content ? `${role}: ${content}` : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+
   try {
-    const historyContents = messages.slice(0, -1).map((m: any) => ({
-      role: m.role === "user" ? "user" : "model",
-      parts: [{ text: m.text }],
-    }));
-    const latestUserMessage =
-      messages[messages.length - 1]?.text || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok หน่อย";
-
-    const chat = ai.chats.create({
-      model: selectedModel,
-      history: historyContents,
-      config: {
-        systemInstruction: role_persona,
-      },
+    const response = await ai.generateText({
+      task: "chat",
+      contents: conversation || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok",
+      systemInstruction: "คุณคือ AI Affiliate Director ผู้เชี่ยวชาญการวางกลยุทธ์คอนเทนต์ Affiliate สำหรับ TikTok Shop, Shopee และ Lazada ให้คำแนะนำอย่างกระชับ ใช้ได้จริง และสร้างเนื้อหาเป็นฉบับร่างเพื่อให้มนุษย์ตรวจทาน ห้ามอ้างว่าได้เผยแพร่เนื้อหาแล้ว",
     });
 
-    const response = await chat.sendMessage({
-      message: latestUserMessage,
+    return res.json({
+      reply: response.text,
+      model: response.model,
     });
-
-    res.json({
-      reply: response.text || "",
-      model: selectedModel,
-    });
-  } catch (err: any) {
-    res.status(400).json({
-      error:
-        err?.message ||
-        `Error calling ${selectedModel}. If using gemini-4-argon, ensure a billing-enabled API key is configured in Settings > Secrets.`,
+  } catch {
+    return res.status(503).json({
+      error: "AI provider is temporarily unavailable.",
+      code: "AI_PROVIDER_UNAVAILABLE",
     });
   }
 });
