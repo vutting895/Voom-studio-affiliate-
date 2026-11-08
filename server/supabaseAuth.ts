@@ -63,9 +63,9 @@ export async function verifySupabaseAccessToken(
       throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
     }
 
+    // Keep the timeout active through body consumption; headers may arrive before a stalled body.
     user = (await response.json()) as VerifiedSupabaseUser;
   } finally {
-    // Keep the deadline active while the response body is consumed, not just until headers arrive.
     clearTimeout(timeout);
   }
   if (
