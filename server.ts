@@ -94,6 +94,11 @@ app.use([
   "/api/functions/runAutoPilotCycle",
   "/api/ai/search-grounding",
   "/api/ai/chat",
+  "/api/ai/generate-video",
+  "/api/ai/generate-image",
+  "/api/ai/transcribe",
+  "/api/ai/generate-music",
+  "/api/ai/live-voice",
 ], affiliateTextAiRateGuard);
 
 app.use(express.json({ limit: "10mb" }));
