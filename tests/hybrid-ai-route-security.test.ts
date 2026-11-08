@@ -34,10 +34,22 @@ test("Affiliate chat validates bounded conversation structure before provider us
   assert.match(chatRoute, /AI_PROVIDER_UNAVAILABLE/);
 });
 
-test("Affiliate chat applies a per-owner request and concurrency guard", () => {
-  assert.match(chatRoute, /chatRequestLimiter\.acquire/);
-  assert.match(chatRoute, /Retry-After/);
-  assert.match(chatRoute, /AI_CHAT_RATE_LIMITED/);
+test("Affiliate AI text routes share one per-owner limiter after owner authentication and before JSON parsing", () => {
+  const apiGate = serverSource.indexOf('app.use("/api", ownerApiGate);');
+  const rateGuard = serverSource.indexOf("const affiliateTextAiRateGuard");
+  const rateMount = serverSource.indexOf('"/api/ai/search-grounding"', rateGuard);
+  const parser = serverSource.indexOf('app.use(express.json({ limit: "10mb" }));');
+  assert.ok(apiGate !== -1 && rateGuard > apiGate);
+  assert.ok(rateMount > rateGuard);
+  assert.ok(parser > rateMount);
+  assert.match(serverSource.slice(rateGuard, parser), /affiliateTextAiLimiter\.acquire\(ownerId\)/);
+  assert.match(serverSource.slice(rateGuard, parser), /AI_TEXT_RATE_LIMITED/);
+  assert.match(serverSource.slice(rateGuard, parser), /Retry-After/);
+  assert.match(serverSource.slice(rateGuard, parser), /analyzeProduct/);
+  assert.match(serverSource.slice(rateGuard, parser), /runAutoPilotCycle/);
+  assert.match(serverSource.slice(rateGuard, parser), /search-grounding/);
+  assert.match(serverSource.slice(rateGuard, parser), /ai\/chat/);
+  assert.doesNotMatch(chatRoute, /chatRequestLimiter/);
 });
 
 
@@ -82,4 +94,18 @@ test("Affiliate product analysis validates product links, channels, and bounded 
   assert.match(analyzeRoute, /rawScenes\.length < 2/);
   assert.match(analyzeRoute, /rawScenes\.length > 4/);
   assert.match(analyzeRoute, /duration > 15/);
+});
+
+const groundingStart = serverSource.indexOf('app.post("/api/ai/search-grounding"');
+const groundingEnd = serverSource.indexOf("// Helper: Synthesize a playable stereo commercial BGM WAV Data-URI", groundingStart);
+const groundingRoute = serverSource.slice(groundingStart, groundingEnd);
+
+test("Affiliate search grounding never fabricates market findings or homepage citations", () => {
+  assert.ok(groundingStart !== -1 && groundingEnd > groundingStart);
+  assert.match(groundingRoute, /SEARCH_GROUNDING_UNAVAILABLE/);
+  assert.match(groundingRoute, /res\.status\(503\)/);
+  assert.match(groundingRoute, /sources: \[\]/);
+  assert.doesNotMatch(groundingRoute, /getGenAI\(\)/);
+  assert.doesNotMatch(groundingRoute, /ยอดค้นหาพุ่ง/);
+  assert.doesNotMatch(groundingRoute, /shop\.tiktok\.com/);
 });
