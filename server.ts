@@ -68,6 +68,34 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
+// One shared per-owner budget for text-generating AI routes. This executes after
+// Supabase owner verification but before JSON parsing and before provider calls.
+const affiliateTextAiLimiter = createInMemoryRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 10,
+  maxConcurrent: 2,
+});
+const affiliateTextAiRateGuard: express.RequestHandler = (req, res, next) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) {
+    return res.status(401).json({ error: "Authentication required", code: "AUTH_REQUIRED" });
+  }
+  const lease = affiliateTextAiLimiter.acquire(ownerId);
+  if (!lease.allowed) {
+    res.setHeader("Retry-After", String(lease.retryAfterSeconds));
+    return res.status(429).json({ error: "AI text request limit exceeded.", code: "AI_TEXT_RATE_LIMITED" });
+  }
+  res.once("finish", lease.release);
+  res.once("close", lease.release);
+  return next();
+};
+app.use([
+  "/api/functions/analyzeProduct",
+  "/api/functions/runAutoPilotCycle",
+  "/api/ai/search-grounding",
+  "/api/ai/chat",
+], affiliateTextAiRateGuard);
+
 app.use(express.json({ limit: "10mb" }));
 app.use("/src/assets", express.static(path.join(process.cwd(), "src/assets")));
 
@@ -2359,31 +2387,9 @@ app.post("/api/ai/transcribe", async (req, res) => {
 });
 
 // D. Multi-Turn Gemini Chatbot (server-owned stable model allowlist)
-const chatRequestLimiter = createInMemoryRateLimiter({
-  windowMs: 60_000,
-  maxRequests: 10,
-  maxConcurrent: 2,
-});
-
 app.post("/api/ai/chat", async (req, res) => {
   // ownerApiGate above this route verifies the Supabase bearer token and the
   // configured workspace owner. Never trust a caller-supplied owner/tenant ID.
-  const ownerId = (req as any).tenantId as string | undefined;
-  if (!ownerId) {
-    return res.status(401).json({ error: "Authentication required", code: "AUTH_REQUIRED" });
-  }
-
-  const lease = chatRequestLimiter.acquire(ownerId);
-  if (!lease.allowed) {
-    res.setHeader("Retry-After", String(lease.retryAfterSeconds));
-    return res.status(429).json({
-      error: "AI chat rate limit exceeded.",
-      code: "AI_CHAT_RATE_LIMITED",
-    });
-  }
-  res.once("finish", lease.release);
-  res.once("close", lease.release);
-
   const { messages } = req.body || {};
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) {
     return res.status(400).json({ error: "Invalid chat messages.", code: "CHAT_MESSAGES_INVALID" });
