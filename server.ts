@@ -961,11 +961,18 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     if (typeof value !== "string" || value.length > maxLength) return "";
     return value.trim();
   };
+  if (
+    body.product_name_hint !== undefined &&
+    body.product_name_hint !== null &&
+    (typeof body.product_name_hint !== "string" || body.product_name_hint.length > 160)
+  ) {
+    return res.status(400).json({ error: "product_name_hint must be a string of at most 160 characters.", code: "CONTENT_INPUT_INVALID" });
+  }
   const productNameHint = boundedString(body.product_name_hint, "", 160);
   const tone = boundedString(body.tone, "ป้ายยาสนุกสนาน กระชับ และตรวจสอบข้อเท็จจริงก่อนเผยแพร่", 120);
   const angle = boundedString(body.angle, "รีวิวสินค้าโดยแยกข้อมูลที่ยืนยันแล้วออกจากข้อมูลที่ยังไม่ทราบ", 220);
   const targetAudience = boundedString(body.target_audience, "นักช้อปออนไลน์", 160);
-  if ([productNameHint, tone, angle, targetAudience].some((v) => !v)) {
+  if ([tone, angle, targetAudience].some((v) => !v)) {
     return res.status(400).json({ error: "One or more content fields are invalid or too long.", code: "CONTENT_INPUT_INVALID" });
   }
 
