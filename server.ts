@@ -2634,8 +2634,10 @@ app.post("/api/ai/generate-music", async (req, res) => {
   );
   return res.json({
     audio_url: wavDataUri,
-    lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: `${selectedModel} (Studio Synth Engine)`,
+    lyrics: `[Local synthesized audio; not model-generated]\nPrompt: ${prompt}\nEngine: VOOM Studio Synth Engine`,
+    model: "voom-studio-synth-engine",
+    provider: "local_synthesizer",
+    is_ai_generated: false,
   });
 });
 
