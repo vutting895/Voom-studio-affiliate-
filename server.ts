@@ -2320,7 +2320,7 @@ app.post("/api/ai/transcribe", async (req, res) => {
   }
 });
 
-// D. Multi-Turn Gemini Chatbot (Supports gemini-4-argon, gemini-3.8-flash, gemini-3.1-flash-lite)
+// D. Multi-Turn Gemini Chatbot (server-owned stable model allowlist)
 const chatRequestLimiter = createInMemoryRateLimiter({
   windowMs: 60_000,
   maxRequests: 10,
