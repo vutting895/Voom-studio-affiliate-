@@ -40,3 +40,9 @@ test("Affiliate chat applies a per-owner request and concurrency guard", () => {
   assert.match(chatRoute, /AI_CHAT_RATE_LIMITED/);
 });
 
+
+test("Affiliate chat fails closed with 503 when Gemini Authorization Key is absent", () => {
+  assert.match(chatRoute, /res\.status\(503\)\.json/);
+  assert.match(chatRoute, /GEMINI_NOT_CONFIGURED/);
+  assert.match(chatRoute, /publishing_enabled: false/);
+});
