@@ -46,3 +46,40 @@ test("Affiliate chat fails closed with 503 when Gemini Authorization Key is abse
   assert.match(chatRoute, /GEMINI_NOT_CONFIGURED/);
   assert.match(chatRoute, /publishing_enabled: false/);
 });
+
+const analyzeStart = serverSource.indexOf('app.post("/api/functions/analyzeProduct"');
+const analyzeEnd = serverSource.indexOf('// 2. POST /api/functions/renderProjectVideo', analyzeStart);
+const analyzeRoute = serverSource.slice(analyzeStart, analyzeEnd);
+
+test("Affiliate product analysis uses the guarded Gemini provider and fails closed", () => {
+  assert.ok(analyzeStart !== -1 && analyzeEnd > analyzeStart);
+  assert.match(analyzeRoute, /createGeminiProvider\(\)/);
+  assert.match(analyzeRoute, /task: "content_generation"/);
+  assert.match(analyzeRoute, /responseMimeType: "application\/json"/);
+  assert.match(analyzeRoute, /GEMINI_NOT_CONFIGURED/);
+  assert.match(analyzeRoute, /AI_PROVIDER_UNAVAILABLE/);
+  assert.match(analyzeRoute, /AI_RESPONSE_INVALID/);
+  assert.doesNotMatch(analyzeRoute, /getGenAI\(\)/);
+});
+
+test("Affiliate product analysis never invents product facts or enables publishing", () => {
+  assert.match(analyzeRoute, /product_facts_verified: false/);
+  assert.match(analyzeRoute, /product_brand_verified: false/);
+  assert.match(analyzeRoute, /product_price_verified: false/);
+  assert.match(analyzeRoute, /key_benefits: \[\]/);
+  assert.match(analyzeRoute, /brand: "ยังไม่ยืนยัน"/);
+  assert.match(analyzeRoute, /price: "ยังไม่ยืนยัน"/);
+  assert.match(analyzeRoute, /auto_post: false/);
+  assert.match(analyzeRoute, /created_by_id: ownerId/);
+  assert.doesNotMatch(analyzeRoute, /เครื่องชงกาแฟแคปซูล/);
+  assert.doesNotMatch(analyzeRoute, /Lazada Mall Official/);
+});
+
+test("Affiliate product analysis validates product links, channels, and bounded scene output", () => {
+  assert.match(analyzeRoute, /parsedLink\.protocol !== "https:"/);
+  assert.match(analyzeRoute, /MARKETPLACE_INVALID/);
+  assert.match(analyzeRoute, /CHANNELS_INVALID/);
+  assert.match(analyzeRoute, /rawScenes\.length < 2/);
+  assert.match(analyzeRoute, /rawScenes\.length > 4/);
+  assert.match(analyzeRoute, /duration > 15/);
+});
