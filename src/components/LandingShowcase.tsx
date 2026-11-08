@@ -16,9 +16,10 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ChannelConnection, VideoProject } from "../types";
+import { ProductPageShowcase } from "./ProductPageShowcase";
 
 interface LandingShowcaseProps {
-  onEnterWorkspace: (initialTab?: "pipeline" | "schedule" | "fleet" | "api") => void;
+  onEnterWorkspace: (initialTab?: string) => void;
   projects: VideoProject[];
   channels: ChannelConnection[];
 }
@@ -483,6 +484,15 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Flagship Product Showcase (Section 7 & 8) matching User Blueprint */}
+      <section id="product-suite" className="py-20 border-t border-slate-800/80 bg-[#07080E]">
+        <div className="max-w-[1200px] mx-auto px-6">
+          <ProductPageShowcase
+            onNavigateTo={(tab) => onEnterWorkspace(tab)}
+          />
         </div>
       </section>
     </div>

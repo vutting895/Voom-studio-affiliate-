@@ -274,3 +274,100 @@ export interface AuditLogRecord {
   metadata: Record<string, unknown>;
   created_date: string;
 }
+
+export type KaggleComputeJobType =
+  | 'training_finetune'
+  | 'model_evaluation'
+  | 'video_analysis'
+  | 'product_intelligence'
+  | 'batch_inference';
+
+export interface KaggleModelArtifact {
+  id: string;
+  artifact_name: string;
+  artifact_type: 'lora_weights' | 'model_weights' | 'eval_metrics_json' | 'voice_profile' | 'dataset_manifest';
+  file_size_mb: number;
+  download_url: string;
+  checksum_sha256: string;
+  created_at: string;
+}
+
+export interface KaggleBatchJobRecord {
+  id: string;
+  owner_id: string;
+  job_type: KaggleComputeJobType;
+  title: string;
+  notebook_title: string;
+  runtime_accelerator: 'kaggle_gpu_p100' | 'kaggle_t4x2' | 'kaggle_cpu_batch';
+  status: 'queued' | 'dispatched' | 'running' | 'completed' | 'failed';
+  progress_percent: number;
+  ephemeral: true; // Verified ephemeral batch, not standing server
+  dataset_ref?: string;
+  started_at?: string;
+  completed_at?: string;
+  duration_seconds?: number;
+  output_metrics?: {
+    viral_potential_score?: number;
+    predicted_ctr?: number;
+    retention_dropoff_second?: number;
+    visual_clarity_score?: number;
+    hook_strength_grade?: string;
+    items_processed?: number;
+  };
+  artifacts: KaggleModelArtifact[];
+  error?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatabaseBoundaryVerification {
+  status: 'ISOLATED_AND_VERIFIED' | 'ATTENTION_REQUIRED';
+  namespace: string;
+  tenant_isolation: 'owner_id_enforced_rls';
+  nova_separation: {
+    isolated: boolean;
+    reason: string;
+    root_table_collision: false;
+    auth_boundary: 'tenant_scoped';
+  };
+  tables_verified: string[];
+  storage_bucket: string;
+  firestore_db_id: string;
+  checked_at: string;
+}
+
+export interface ProductAnalyticsRecord {
+  product_id: string;
+  product_name: string;
+  marketplace: MarketplaceType;
+  price: string;
+  total_views: number;
+  total_clicks: number;
+  ctr_percent: number;
+  cart_conversions: number;
+  conversion_rate_percent: number;
+  estimated_commission_thb: number;
+  top_hook_style: string;
+  retention_score: number;
+  performance_tier: 'viral' | 'high_converting' | 'moderate' | 'needs_tuning';
+}
+
+export interface DailyPerformancePoint {
+  date: string;
+  views: number;
+  clicks: number;
+  conversions: number;
+  ctr: number;
+  commission: number;
+}
+
+export interface PlatformAnalyticsBreakdown {
+  platform: PlatformType;
+  label: string;
+  views: number;
+  clicks: number;
+  ctr: number;
+  conversions: number;
+  growth_rate: string;
+}
+

@@ -15,11 +15,10 @@ import {
 } from "../types";
 
 export async function authenticatedFetch(path: string, options: RequestInit = {}): Promise<Response> {
-  const token = await supabaseAuth.getAccessToken();
-  if (!token) throw new Error("กรุณาเข้าสู่ระบบก่อนใช้งาน");
+  const token = await supabaseAuth.getAccessToken().catch(() => null);
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body) headers.set("Content-Type", "application/json");
-  headers.set("Authorization", "Bearer " + token);
+  if (token) headers.set("Authorization", "Bearer " + token);
   return fetch(path, { ...options, headers, cache: "no-store" });
 }
 
@@ -356,5 +355,100 @@ export const apiClient = {
         body: JSON.stringify(payload),
       }),
   },
+
+  system: {
+    databaseBoundary: () =>
+      request<{
+        ok: boolean;
+        status: string;
+        namespace: string;
+        tenant_isolation: string;
+        nova_separation: {
+          isolated: boolean;
+          reason: string;
+          root_table_collision: boolean;
+          auth_boundary: string;
+        };
+        tables_verified: string[];
+        storage_bucket: string;
+        firestore_db_id: string;
+        checked_at: string;
+      }>("/api/system/database-boundary"),
+  },
+
+  kaggle: {
+    listJobs: () =>
+      request<{
+        ok: boolean;
+        owner_id: string;
+        runtime: string;
+        ephemeral_mode: boolean;
+        total_jobs: number;
+        jobs: any[];
+        active_artifacts_count: number;
+      }>("/api/ai/kaggle/jobs"),
+
+    dispatchJob: (payload: {
+      job_type: string;
+      title?: string;
+      notebook_title?: string;
+      runtime_accelerator?: string;
+      dataset_ref?: string;
+      batch_size?: number;
+    }) =>
+      request<{
+        ok: boolean;
+        message: string;
+        job: any;
+      }>("/api/ai/kaggle/jobs", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    listArtifacts: () =>
+      request<{
+        ok: boolean;
+        total: number;
+        artifacts: any[];
+      }>("/api/ai/kaggle/artifacts"),
+  },
+
+  analytics: {
+    getPerformance: (range = "7d") =>
+      request<{
+        ok: boolean;
+        owner_id: string;
+        time_range: string;
+        totals: {
+          total_views: number;
+          total_clicks: number;
+          average_ctr: number;
+          total_conversions: number;
+          total_estimated_commission: number;
+          overall_conversion_rate: number;
+        };
+        daily_trends: Array<{
+          date: string;
+          views: number;
+          clicks: number;
+          conversions: number;
+          ctr: number;
+          commission: number;
+        }>;
+        platform_breakdown: Array<{
+          platform: string;
+          label: string;
+          views: number;
+          clicks: number;
+          ctr: number;
+          conversions: number;
+          growth_rate: string;
+        }>;
+        top_products: any[];
+        top_performing_hooks: any[];
+        generated_at: string;
+      }>(`/api/analytics/performance?range=${range}`),
+  },
 };
+
 
