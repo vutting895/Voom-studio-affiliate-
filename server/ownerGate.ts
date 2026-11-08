@@ -28,38 +28,27 @@ export function verifyOwnerRequest(req: Request): {
   ownerEmail: string;
   reason?: string;
 } {
-  const config = getOwnerGateConfig();
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
+  const tenantId =
+    typeof (req as any).tenantId === "string" ? (req as any).tenantId.trim() : "";
+  const isValidTenant =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      tenantId
+    );
 
-  if (!config.enforced) {
-    return {
-      authorized: true,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
-    };
-  }
-
-  const authHeader = String(req.headers.authorization || "");
-  const bearerToken = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7).trim()
-    : "";
-  const headerToken = String(req.headers["x-owner-token"] || "").trim();
-  const suppliedToken = bearerToken || headerToken;
-
-  if (!suppliedToken || suppliedToken !== rawToken) {
+  if (!isValidTenant) {
     return {
       authorized: false,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
+      ownerId: "",
+      ownerEmail: "",
       reason:
-        "Owner Gate rejected request: valid x-owner-token or Authorization Bearer token is required.",
+        "Verified Supabase tenant context is required: valid tenant UUID must be established by auth middleware.",
     };
   }
 
   return {
     authorized: true,
-    ownerId: "usr_01",
-    ownerEmail: config.ownerEmail,
+    ownerId: tenantId.toLowerCase(),
+    ownerEmail: "",
   };
 }
 

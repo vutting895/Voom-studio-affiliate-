@@ -19,6 +19,7 @@ import {
   publishDuePosts as runPublishDuePostsFunction,
   type PublishDuePostsExecution,
 } from "./functions/publishDuePosts.ts";
+import { registerV2DomainRoutes } from "./server/v2DomainRoutes.ts";
 
 dotenv.config();
 
@@ -4934,6 +4935,74 @@ app.post("/api/system/setup-config", (req, res) => {
     runtime_config: systemRuntimeConfig,
     marketplace_accounts: marketplaceAccounts,
   });
+});
+
+registerV2DomainRoutes(app, {
+  getVideoProjects: () => videoProjects,
+  getScheduledPosts: () => scheduledPosts,
+  getUsers: () => users,
+  getMarketplaceAccounts: () => marketplaceAccounts,
+  getPulledAffiliateProducts: () => [
+    {
+      id: "prod_shopee_brass_pot",
+      marketplace: "shopee",
+      product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
+      brand: "Siam Brass Craft",
+      price: "฿1,990",
+      commission_rate: "15%",
+      estimated_commission: "฿298.50",
+      rating: 4.9,
+      sold_count: "1.2k",
+      category: "เครื่องครัว & โฮมคาเฟ่",
+      product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
+      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
+    },
+    {
+      id: "prod_lazada_ergo_chair",
+      marketplace: "lazada",
+      product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
+      brand: "ErgoWork Thailand",
+      price: "฿3,490",
+      commission_rate: "18%",
+      estimated_commission: "฿628.20",
+      rating: 4.8,
+      sold_count: "840",
+      category: "ของใช้ในบ้าน & คอนโด",
+      product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
+      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
+    },
+    {
+      id: "prod_shopee_collagen_tripeptide",
+      marketplace: "shopee",
+      product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
+      brand: "Nova Glow Pure",
+      price: "฿790",
+      commission_rate: "22%",
+      estimated_commission: "฿173.80",
+      rating: 4.95,
+      sold_count: "3.4k",
+      category: "บิวตี้ & สกินแคร์กู้ผิว",
+      product_link: "https://shopee.co.th/nova-collagen-pure-tripeptide",
+      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
+    },
+    {
+      id: "prod_tiktok_wireless_mic",
+      marketplace: "shopee",
+      product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
+      brand: "SoundSync Pro",
+      price: "฿1,290",
+      commission_rate: "20%",
+      estimated_commission: "฿258.00",
+      rating: 4.85,
+      sold_count: "2.1k",
+      category: "อุปกรณ์ถ่ายคลิป AI",
+      product_link: "https://shopee.co.th/soundsync-pro-wireless-mic",
+      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
+    },
+  ],
+  getAutoPilotState: () => autoPilotState,
+  getIdeationScheduleState: () => ideationScheduleState,
+  executeContentIdeationBatch,
 });
 
 // ============================================================================

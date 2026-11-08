@@ -371,3 +371,89 @@ export interface PlatformAnalyticsBreakdown {
   growth_rate: string;
 }
 
+export interface ProductItem {
+  id: string;
+  product_name: string;
+  marketplace: MarketplaceType;
+  brand: string;
+  price: string;
+  original_price?: string;
+  category: string;
+  commission_rate: string;
+  commission_rate_num: number;
+  estimated_commission_thb: number;
+  rating: number;
+  sold_count: string;
+  product_link: string;
+  image_url: string;
+  key_benefits: string[];
+  target_audience: string;
+  top_video_angle: string;
+  historical_views: number;
+  conversion_rate_percent: number;
+  stock_status: 'in_stock' | 'low_stock' | 'pre_order';
+  affiliate_sub_id?: string;
+}
+
+export type CampaignStatus = 'draft' | 'active' | 'scheduled' | 'paused' | 'completed';
+export type CampaignObjective = 'affiliate_sales' | 'brand_awareness' | 'traffic_growth' | 'flash_sale';
+
+export interface CampaignRecord {
+  id: string;
+  name: string;
+  objective: CampaignObjective;
+  status: CampaignStatus;
+  start_date: string;
+  end_date: string;
+  target_platforms: PlatformType[];
+  linked_product_ids: string[];
+  budget_thb: number;
+  target_revenue_thb: number;
+  actual_commission_thb: number;
+  total_impressions: number;
+  total_clicks: number;
+  total_conversions: number;
+  roi_percent: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ApprovalState = 'draft' | 'pending_review' | 'approved' | 'rejected' | 'published';
+
+export interface ApprovalQueueItem {
+  id: string;
+  project_id: string;
+  title: string;
+  product_name: string;
+  marketplace: MarketplaceType;
+  target_platforms: PlatformType[];
+  caption: string;
+  hashtags: string[];
+  video_url: string;
+  thumbnail_url?: string;
+  scheduled_time?: string;
+  approval_status: ApprovalState;
+  compliance_checked: boolean;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  rejection_reason?: string;
+  created_at: string;
+  sub_id?: string;
+}
+
+export type SocialConnectionStatus = 'connected' | 'disconnected' | 'authorization_required' | 'token_expired';
+
+export interface SocialPlatformAccount {
+  platform: PlatformType;
+  display_name: string;
+  handle: string;
+  avatar_url: string;
+  status: SocialConnectionStatus;
+  follower_count: string;
+  token_expires_at?: string;
+  scope_permissions: string[];
+  daily_post_limit: number;
+  posts_today: number;
+  last_synced_at?: string;
+}
+

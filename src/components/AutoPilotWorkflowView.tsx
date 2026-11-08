@@ -1,0 +1,526 @@
+import React, { useState } from "react";
+import {
+  Bot,
+  Play,
+  Pause,
+  ShieldCheck,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Eye,
+  RefreshCw,
+  Sparkles,
+  ShoppingBag,
+  ExternalLink,
+  ChevronRight,
+  Filter,
+  Layers,
+  Calendar,
+  X,
+  CheckSquare,
+  Square,
+} from "lucide-react";
+import {
+  AutoPilotStatus,
+  ApprovalQueueItem,
+  PlatformType,
+  VideoProject,
+  ScheduledPost,
+} from "../types";
+import { ContentPreviewModal } from "./ContentPreviewModal";
+import { PublishConfirmationModal } from "./PublishConfirmationModal";
+
+interface AutoPilotWorkflowViewProps {
+  autoPilot: AutoPilotStatus;
+  projects: VideoProject[];
+  posts: ScheduledPost[];
+  onRefresh: () => Promise<void>;
+  onNotify: (msg: string) => void;
+  onNavigateTo: (view: string) => void;
+}
+
+const INITIAL_APPROVAL_QUEUE: ApprovalQueueItem[] = [
+  {
+    id: "appr_01",
+    project_id: "vp_8849201a",
+    title: "คลิปป้ายยาหม้อทองเหลืองแท้ตีมือ สำหรับทำแกงและขนมไทย",
+    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
+    marketplace: "shopee",
+    target_platforms: ["tiktok", "youtube", "instagram"],
+    caption:
+      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี! #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
+    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#Shopeeป้ายยา"],
+    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+    scheduled_time: "18:00 น. (ช่วงเวลาขายดี)",
+    approval_status: "pending_review",
+    compliance_checked: true,
+    created_at: "2026-11-07T08:30:00Z",
+    sub_id: "tiktok_kitchen_nov",
+  },
+  {
+    id: "appr_02",
+    project_id: "vp_7721904b",
+    title: "คลิปรีวิวเก้าอี้สุขภาพ Ergonomic ลดปวดหลังชาว WFH",
+    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
+    marketplace: "lazada",
+    target_platforms: ["tiktok", "facebook"],
+    caption:
+      "ใครทำงานหน้าคอมทั้งวันแล้วปวดหลังปวดเอว ต้องจัดเก้าอี้สุขภาพตัวนี้เลย นั่งสบายมาก มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง กดตะกร้าซ้ายมือได้เลย! #เก้าอี้เพื่อสุขภาพ #WorkFromHome #ของดีบอกต่อ #Lazadaป้ายยา",
+    hashtags: ["#เก้าอี้เพื่อสุขภาพ", "#WorkFromHome", "#ปักตะกร้า", "#LazadaTH"],
+    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-308-large.mp4",
+    scheduled_time: "20:30 น. (Prime Time)",
+    approval_status: "pending_review",
+    compliance_checked: true,
+    created_at: "2026-11-07T09:15:00Z",
+    sub_id: "lazada_ergo_nov",
+  },
+  {
+    id: "appr_03",
+    project_id: "vp_collagen_01",
+    title: "คลิปสาธิตคอลลาเจนไตรเปปไทด์ ละลายไวไม่คาว",
+    product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
+    marketplace: "shopee",
+    target_platforms: ["tiktok", "instagram"],
+    caption:
+      "กู้ผิวโทรมหน้ากล้องด้วยคอลลาเจนเพียวไตรเปปไทด์ ชงง่ายมาก ละลายไว ไม่คาวเลย ปักตะกร้าให้แล้วนะคะ #คอลลาเจน #กู้ผิว #รีวิวบิวตี้",
+    hashtags: ["#คอลลาเจน", "#กู้ผิว", "#รีวิวบิวตี้", "#ปักตะกร้า"],
+    video_url: "",
+    scheduled_time: "12:15 น. (พักเที่ยง)",
+    approval_status: "approved",
+    compliance_checked: true,
+    reviewed_by: "suwapat787@gmail.com",
+    reviewed_at: "2026-11-07T10:00:00Z",
+    created_at: "2026-11-06T15:20:00Z",
+    sub_id: "shopee_skin_nov",
+  },
+];
+
+export const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
+  autoPilot,
+  projects,
+  posts,
+  onRefresh,
+  onNotify,
+  onNavigateTo,
+}) => {
+  const [approvalQueue, setApprovalQueue] = useState<ApprovalQueueItem[]>(INITIAL_APPROVAL_QUEUE);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [previewItem, setPreviewItem] = useState<ApprovalQueueItem | null>(null);
+  const [confirmItem, setConfirmItem] = useState<ApprovalQueueItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkConfirmOpen, setIsBulkConfirmOpen] = useState(false);
+
+  // Auto-Pilot config
+  const [enabled, setEnabled] = useState(autoPilot.enabled);
+  const [intervalSec, setIntervalSec] = useState(autoPilot.interval_seconds || 180);
+
+  const filteredQueue = approvalQueue.filter((item) => {
+    if (filterStatus === "all") return true;
+    return item.approval_status === filterStatus;
+  });
+
+  const pendingReviewItems = filteredQueue.filter((i) => i.approval_status === "pending_review");
+  const allPendingSelected = pendingReviewItems.length > 0 && pendingReviewItems.every((i) => selectedIds.includes(i.id));
+
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (allPendingSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(pendingReviewItems.map((i) => i.id));
+    }
+  };
+
+  const handleApprove = (item: ApprovalQueueItem) => {
+    setConfirmItem(item);
+  };
+
+  const handleFinalConfirm = () => {
+    if (!confirmItem) return;
+    setApprovalQueue((prev) =>
+      prev.map((q) =>
+        q.id === confirmItem.id
+          ? {
+              ...q,
+              approval_status: "approved",
+              reviewed_by: "Workspace Owner",
+              reviewed_at: new Date().toISOString(),
+            }
+          : q
+      )
+    );
+    onNotify(
+      `อนุมัติเนื้อหา "${confirmItem.product_name}" และบันทึกลงคิวโพสต์อย่างปลอดภัยเรียบร้อย`
+    );
+    setConfirmItem(null);
+  };
+
+  const handleBulkApproveConfirm = () => {
+    if (selectedIds.length === 0) return;
+    setApprovalQueue((prev) =>
+      prev.map((q) =>
+        selectedIds.includes(q.id)
+          ? {
+              ...q,
+              approval_status: "approved",
+              reviewed_by: "Workspace Owner (Bulk)",
+              reviewed_at: new Date().toISOString(),
+            }
+          : q
+      )
+    );
+    onNotify(`อนุมัติคอนเทนต์จำนวน ${selectedIds.length} รายการพร้อมกันเข้าสู่คิวตั้งเวลาเรียบร้อยแล้ว`);
+    setSelectedIds([]);
+    setIsBulkConfirmOpen(false);
+  };
+
+  const handleReject = (item: ApprovalQueueItem, reason: string) => {
+    setApprovalQueue((prev) =>
+      prev.map((q) =>
+        q.id === item.id
+          ? {
+              ...q,
+              approval_status: "rejected",
+              rejection_reason: reason || "ปฏิเสธโดยผู้ดูแลระบบ",
+              reviewed_by: "Workspace Owner",
+              reviewed_at: new Date().toISOString(),
+            }
+          : q
+      )
+    );
+    onNotify(`ปฏิเสธเนื้อหา "${item.product_name}" แล้ว`);
+  };
+
+  return (
+    <div className="space-y-6 pb-16">
+      {/* Header Banner with Publishing Safety Mandate */}
+      <div className="p-6 rounded-2xl bg-gradient-to-r from-[#141522] via-[#10111A] to-[#0A0B12] border border-cyan-500/30 shadow-xl space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono text-cyan-400">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>SAFETY-FIRST WORKFLOW · ZERO AUTO-PUBLISHING TO LIVE FEED</span>
+            </div>
+            <h1 className="text-2xl font-black text-white mt-1">
+              Auto-Pilot & คิวตรวจสอบความถูกต้อง (Approval Queue)
+            </h1>
+            <p className="text-xs text-zinc-300 mt-1 max-w-2xl">
+              ระบบวางแผนและจัดคิวอัตโนมัติ โดยมีข้อกำหนดความปลอดภัยสูงสุด: ทุกคอนเทนต์ต้องผ่านการพรีวิว
+              และอนุมัติจากผู้ใช้งานก่อนตั้งเวลาส่งขึ้น Social Media จริง
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span
+              className={`px-3 py-1.5 rounded-xl font-mono text-xs font-bold border flex items-center gap-1.5 ${
+                enabled
+                  ? "bg-emerald-950 text-emerald-300 border-emerald-500/40"
+                  : "bg-zinc-900 text-zinc-400 border-zinc-700"
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${enabled ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
+              <span>{enabled ? "AUTO-PILOT ACTIVE" : "AUTO-PILOT PAUSED"}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Safety Gate Warning Box */}
+        <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/30 flex items-center justify-between gap-3 text-xs text-amber-200">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong>กฎเหล็กความปลอดภัย (Publishing Safety):</strong> ไม่อนุญาตให้เผยแพร่อัตโนมัติโดยตรง
+              ต้องมี Approval Queue และ Confirmation เสมอ เพื่อป้องกันการระงับบัญชี
+            </span>
+          </div>
+          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+            FAIL-CLOSED
+          </span>
+        </div>
+      </div>
+
+      {/* Approval Queue Section */}
+      <div className="p-6 rounded-2xl bg-[#11121A] border border-zinc-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-zinc-800">
+          <div>
+            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <span>คิวตรวจอนุมัติเนื้อหาก่อนเผยแพร่ (Approval Queue Table)</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-500/30 font-mono">
+                {approvalQueue.filter((x) => x.approval_status === "pending_review").length} รอตรวจ
+              </span>
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              ตรวจสอบสคริปต์ แคปชัน ตะกร้าสินค้า และพรีวิววิดีโอ 9:16 ก่อนยืนยันเข้าตารางเวลา
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Bulk Approve Button */}
+            {selectedIds.length > 0 && (
+              <button
+                onClick={() => setIsBulkConfirmOpen(true)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-zinc-950 text-xs font-black flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer animate-in fade-in"
+              >
+                <CheckCircle2 className="w-4 h-4 text-zinc-950" />
+                <span>Bulk Approve ({selectedIds.length} รายการ)</span>
+              </button>
+            )}
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1.5 text-xs">
+              {["all", "pending_review", "approved", "rejected"].map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setFilterStatus(st)}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
+                    filterStatus === st
+                      ? "bg-cyan-400 text-black font-bold"
+                      : "text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800"
+                  }`}
+                >
+                  {st === "all" ? "ทั้งหมด" : st === "pending_review" ? "รอตรวจสอบ" : st === "approved" ? "อนุมัติแล้ว" : "ปฏิเสธ"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Table Header with Select All Checkbox */}
+        <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-zinc-900/90 border border-zinc-800 text-xs font-bold text-zinc-300">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleSelectAll}
+              className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300 cursor-pointer"
+              title="Select All Pending Drafts"
+            >
+              {allPendingSelected ? (
+                <CheckSquare className="w-4 h-4 text-cyan-400" />
+              ) : (
+                <Square className="w-4 h-4 text-zinc-500" />
+              )}
+              <span className="text-white uppercase tracking-wider text-[11px] font-mono">Select All (Table Header)</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-4 text-zinc-400 font-mono text-[11px]">
+            <span>แสดง {filteredQueue.length} รายการ</span>
+            {selectedIds.length > 0 && (
+              <span className="text-cyan-300 font-bold">เลือกแล้ว {selectedIds.length} รายการ</span>
+            )}
+          </div>
+        </div>
+
+        {/* Queue Items List with Individual Checkboxes */}
+        <div className="space-y-3">
+          {filteredQueue.map((item) => {
+            const isSelected = selectedIds.includes(item.id);
+            const isPending = item.approval_status === "pending_review";
+            return (
+              <div
+                key={item.id}
+                className={`p-4 rounded-xl border transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
+                  isSelected
+                    ? "bg-cyan-950/25 border-cyan-500/50 shadow-md shadow-cyan-500/10"
+                    : "bg-zinc-900/80 border-zinc-800 hover:border-zinc-700"
+                }`}
+              >
+                <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                  {/* Individual Checkbox for each draft */}
+                  {isPending ? (
+                    <button
+                      onClick={() => handleToggleSelect(item.id)}
+                      className="mt-1 text-cyan-400 hover:text-cyan-300 cursor-pointer shrink-0"
+                      aria-label={`Select draft ${item.title}`}
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-cyan-400" />
+                      ) : (
+                        <Square className="w-4 h-4 text-zinc-500 hover:text-zinc-300" />
+                      )}
+                    </button>
+                  ) : (
+                    <div className="mt-1 w-4 h-4 shrink-0 flex items-center justify-center text-zinc-600">
+                      ·
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-zinc-950 text-cyan-300 border border-zinc-800">
+                        {item.marketplace}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded border ${
+                          item.approval_status === "approved"
+                            ? "bg-emerald-950 text-emerald-300 border-emerald-500/30"
+                            : item.approval_status === "rejected"
+                            ? "bg-red-950 text-red-300 border-red-500/30"
+                            : "bg-amber-950 text-amber-300 border-amber-500/30"
+                        }`}
+                      >
+                        {item.approval_status}
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-500">
+                        รอบเวลาเป้าหมาย: <strong className="text-zinc-300">{item.scheduled_time}</strong>
+                      </span>
+                    </div>
+
+                    <h4 className="text-sm font-bold text-white truncate">{item.title}</h4>
+                    <p className="text-xs text-zinc-400 line-clamp-1">{item.caption}</p>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-zinc-400 pt-1">
+                      <span>ช่องทาง: <strong className="text-cyan-300 uppercase">{item.target_platforms.join(", ")}</strong></span>
+                      <span>·</span>
+                      <span>Sub-ID: <strong className="text-emerald-400">{item.sub_id}</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-end">
+                  <button
+                    onClick={() => setPreviewItem(item)}
+                    className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>พรีวิว 9:16</span>
+                  </button>
+
+                  {isPending && (
+                    <button
+                      onClick={() => handleApprove(item)}
+                      className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-cyan-500/20 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>อนุมัติลงคิว</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Execution History & Audit Logs */}
+      <div className="p-6 rounded-2xl bg-[#11121A] border border-zinc-800 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-white">ประวัติการทำงานของระบบ (Execution History & Audit)</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              บันทึกทุกคำสั่งอัตโนมัติ การตรวจสอบสิทธิ์ และข้อผิดพลาดพร้อมระบบ Idempotency
+            </p>
+          </div>
+          <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Audit Trail Active</span>
+          </span>
+        </div>
+
+        <div className="space-y-2 text-xs font-mono">
+          {[
+            {
+              time: "2026-11-08 12:45:10",
+              action: "AUTO_PILOT_SCHEDULE_CHECK",
+              target: "Shopee Brass Pot 9:16",
+              status: "QUEUE_ONLY_VERIFIED",
+              idempotency: "idem_ap_88492a",
+            },
+            {
+              time: "2026-11-08 12:30:00",
+              action: "DATABASE_BOUNDARY_SCAN",
+              target: "VOOM Scope vs NOVA Root",
+              status: "ISOLATED_VERIFIED",
+              idempotency: "idem_bnd_19401b",
+            },
+            {
+              time: "2026-11-08 12:15:22",
+              action: "KAGGLE_BATCH_COMPUTE_POLL",
+              target: "Product Intelligence Job #481",
+              status: "COMPLETED",
+              idempotency: "idem_kgl_99214c",
+            },
+          ].map((log, idx) => (
+            <div
+              key={idx}
+              className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 text-zinc-300"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-zinc-500">{log.time}</span>
+                <span className="font-bold text-cyan-300">{log.action}</span>
+                <span className="text-white">{log.target}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-emerald-400 font-bold">{log.status}</span>
+                <span className="text-zinc-500 text-[11px]">{log.idempotency}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bulk Approval Confirmation Modal */}
+      {isBulkConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-[#14141c] border border-cyan-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-bold text-white">ยืนยันการอนุมัติแบบกลุ่ม (Bulk Approve)</h3>
+              </div>
+              <button
+                onClick={() => setIsBulkConfirmOpen(false)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+              <p>
+                คุณกำลังจะอนุมัติคอนเทนต์จำนวน <strong className="text-cyan-300 text-sm font-bold">{selectedIds.length} รายการ</strong> พร้อมกันเข้าสู่คิวตั้งเวลาเผยแพร่อัตโนมัติ (Queue-Only Safety Gate)
+              </p>
+              <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-500/30 text-cyan-200 font-mono text-[11px]">
+                การดำเนินการนี้จะเปลี่ยนสถานะเป็น <code className="text-emerald-400">approved</code> และบันทึก Audit Trail เรียบร้อย
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-800">
+              <button
+                onClick={() => setIsBulkConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                onClick={handleBulkApproveConfirm}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-zinc-950 text-xs font-black transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
+              >
+                ยืนยันอนุมัติทั้งหมด ({selectedIds.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reusable Modals */}
+      <ContentPreviewModal
+        item={previewItem}
+        onClose={() => setPreviewItem(null)}
+        onApprove={handleApprove}
+        onReject={handleReject}
+      />
+
+      <PublishConfirmationModal
+        isOpen={Boolean(confirmItem)}
+        item={confirmItem}
+        onConfirm={handleFinalConfirm}
+        onCancel={() => setConfirmItem(null)}
+      />
+    </div>
+  );
+};

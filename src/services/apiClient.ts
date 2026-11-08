@@ -261,6 +261,11 @@ export const apiClient = {
         body: JSON.stringify(payload || {}),
       }),
 
+    oauthLoginUrl: (platform: PlatformType) =>
+      request<{ url: string; platform: PlatformType }>(
+        `/api/social/oauth-url?platform=${encodeURIComponent(platform)}`
+      ),
+
     autoPilotStatus: () =>
       request<AutoPilotStatus>("/api/functions/autoPilotStatus"),
 

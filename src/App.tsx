@@ -23,6 +23,11 @@ import {
   LayoutDashboard,
   BarChart3,
   Layers,
+  ShoppingBag,
+  Megaphone,
+  Share2,
+  CheckSquare,
+  Activity,
 } from "lucide-react";
 import {
   VideoProject,
@@ -54,15 +59,30 @@ import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
 import { SystemSetupModal } from "./components/SystemSetupModal";
 
+// 7 Core Functional Views for VOOM Studio Affiliate
+import { DashboardView } from "./components/DashboardView";
+import { ProductManagementView } from "./components/ProductManagementView";
+import { AiContentStudioView } from "./components/AiContentStudioView";
+import { SocialMediaManagementView } from "./components/SocialMediaManagementView";
+import { CampaignManagementView } from "./components/CampaignManagementView";
+import { AutoPilotWorkflowView } from "./components/AutoPilotWorkflowView";
+import { AnalyticsComprehensiveView } from "./components/AnalyticsComprehensiveView";
+import { ProjectOperationsDashboard } from "./components/ProjectOperationsDashboard";
+
 type ActiveView =
   | "landing"
-  | "products"
   | "dashboard"
+  | "product_catalog"
+  | "ai_content_studio"
+  | "social_media"
+  | "campaigns"
+  | "autopilot"
   | "analytics"
+  | "project_ops"
+  | "products"
   | "pipeline"
   | "series"
   | "portfolio"
-  | "autopilot"
   | "schedule"
   | "ai_suite"
   | "drive"
@@ -322,22 +342,8 @@ export default function App() {
             </span>
           </a>
 
-          {/* Zone 2: Concise navigation links */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-zinc-400">
-            <a
-              href="#products"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveView("products");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "products"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
-                  : ""
-              }`}
-            >
-              หน้าผลิตภัณฑ์ (4 ระบบ)
-            </a>
+          {/* Zone 2: Concise navigation links for 7 Core Sections */}
+          <nav className="hidden md:flex items-center gap-4 text-sm font-medium text-zinc-400 overflow-x-auto no-scrollbar">
             <a
               href="#dashboard"
               onClick={(e) => {
@@ -353,6 +359,76 @@ export default function App() {
               แดชบอร์ดภาพรวม
             </a>
             <a
+              href="#product_catalog"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("product_catalog");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "product_catalog"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              จัดการสินค้า
+            </a>
+            <a
+              href="#ai_content_studio"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("ai_content_studio");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "ai_content_studio"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              AI Content Studio
+            </a>
+            <a
+              href="#social_media"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("social_media");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "social_media"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              โซเชียลมีเดีย
+            </a>
+            <a
+              href="#campaigns"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("campaigns");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "campaigns"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              แคมเปญ
+            </a>
+            <a
+              href="#autopilot"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("autopilot");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "autopilot"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              Auto-Pilot & คิวอนุมัติ
+            </a>
+            <a
               href="#analytics"
               onClick={(e) => {
                 e.preventDefault();
@@ -364,7 +440,21 @@ export default function App() {
                   : ""
               }`}
             >
-              วิเคราะห์คลิก & Kaggle
+              วิเคราะห์ผล & ROI
+            </a>
+            <a
+              href="#products"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("products");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "products"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              หน้าผลิตภัณฑ์ (4 ระบบ)
             </a>
             <a
               href="#studio"
@@ -381,89 +471,18 @@ export default function App() {
               Video Studio
             </a>
             <a
-              href="#series"
+              href="#project_ops"
               onClick={(e) => {
                 e.preventDefault();
-                setActiveView("series");
+                setActiveView("project_ops");
               }}
               className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "series"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
+                activeView === "project_ops"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
                   : ""
               }`}
             >
-              ทำซีรีส์แนวตั้ง (9:16)
-            </a>
-            <a
-              href="#portfolio"
-              onClick={(e) => {
-                e.preventDefault();
-                setPortfolioInitialTab("projects");
-                setActiveView("portfolio");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "portfolio"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
-                  : ""
-              }`}
-            >
-              คลังผลงาน ({projects.length})
-            </a>
-            <a
-              href="#schedule"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveView("schedule");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "schedule"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
-                  : ""
-              }`}
-            >
-              คิวโพสต์อัตโนมัติ
-            </a>
-            <a
-              href="#autopilot"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveView("autopilot");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "autopilot"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
-                  : ""
-              }`}
-            >
-              คิดคอนเทนต์อัตโนมัติ
-            </a>
-            <a
-              href="#ai-suite"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveView("ai_suite");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "ai_suite"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
-                  : ""
-              }`}
-            >
-              AI Creative & Chat
-            </a>
-            <a
-              href="#media-studio"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveView("media_studio");
-              }}
-              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
-                activeView === "media_studio"
-                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4]"
-                  : ""
-              }`}
-            >
-              Nova Media & 3D
+              Project Operations
             </a>
             <a
               href="#admin"
@@ -550,20 +569,8 @@ export default function App() {
               </h1>
             </div>
 
-            {/* Interactive Creator Workspace Switcher + Dedicated Admin Section Button */}
+            {/* Interactive Creator Workspace Switcher */}
             <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#141419] border border-zinc-800 rounded-xl">
-              <button
-                onClick={() => setActiveView("products")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "products"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>หน้าผลิตภัณฑ์ (4 ระบบ)</span>
-              </button>
-
               <button
                 onClick={() => setActiveView("dashboard")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -577,6 +584,66 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => setActiveView("product_catalog")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "product_catalog"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>จัดการสินค้า & Deep Link</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("ai_content_studio")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "ai_content_studio"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>AI Content Studio</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("social_media")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "social_media"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>โซเชียลมีเดีย (4 ช่องทาง)</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("campaigns")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "campaigns"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Megaphone className="w-3.5 h-3.5" />
+                <span>จัดการแคมเปญ</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("autopilot")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "autopilot"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Auto-Pilot & คิวอนุมัติ</span>
+              </button>
+
+              <button
                 onClick={() => setActiveView("analytics")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "analytics"
@@ -585,7 +652,33 @@ export default function App() {
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
-                <span>วิเคราะห์คลิก & Kaggle</span>
+                <span>วิเคราะห์ผล & ROI</span>
+              </button>
+
+              <button
+                onClick={() => setActiveView("project_ops")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "project_ops"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Project Operations</span>
+              </button>
+
+              <div className="h-5 w-px bg-zinc-800 mx-0.5 hidden sm:block" />
+
+              <button
+                onClick={() => setActiveView("products")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "products"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Showcase (4 ระบบ)</span>
               </button>
 
               <button
@@ -639,66 +732,6 @@ export default function App() {
                 <span>คิวโพสต์ ({posts.length})</span>
               </button>
 
-              <button
-                onClick={() => setActiveView("autopilot")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "autopilot"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>คิดคอนเทนต์อัตโนมัติ</span>
-              </button>
-
-              <button
-                onClick={() => setActiveView("ai_suite")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "ai_suite"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Bot className="w-3.5 h-3.5" />
-                <span>AI Studio & Chat</span>
-              </button>
-
-              <button
-                onClick={() => setActiveView("drive")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "drive"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <HardDrive className="w-3.5 h-3.5" />
-                <span>Google Drive</span>
-              </button>
-
-              <button
-                onClick={() => setActiveView("fly_infra")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "fly_infra"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Server className="w-3.5 h-3.5" />
-                <span>Fly.io Overview</span>
-              </button>
-
-              <button
-                onClick={() => setActiveView("media_studio")}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  activeView === "media_studio"
-                    ? "bg-[#06B6D4] text-[#0E0E11]"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Nova Media & 3D</span>
-              </button>
-
               <div className="h-5 w-px bg-zinc-800 mx-0.5 hidden sm:block" />
 
               <button
@@ -733,7 +766,94 @@ export default function App() {
             </div>
           </div>
 
-          {/* Active Workspace Tab Body */}
+          {/* 1. Dashboard View (Business Overview, Revenue, CVR, Active Campaigns) */}
+          {activeView === "dashboard" && (
+            <DashboardView
+              onNavigateTo={(view) => {
+                if (view === "fleet" || view === "api" || view === "fly_infra") {
+                  setAdminSubTab(view as AdminSubTab);
+                  setActiveView("admin");
+                } else {
+                  setActiveView(view as ActiveView);
+                }
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* 2. Product Management View (Catalog, Deep Links, Commission) */}
+          {activeView === "product_catalog" && (
+            <ProductManagementView
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* 3. AI Content Studio View (Multi-angle Scripts, Captions, Scene Breakdown) */}
+          {activeView === "ai_content_studio" && (
+            <AiContentStudioView
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* 4. Social Media Management View (TikTok, Instagram, YouTube, Facebook & Calendar) */}
+          {activeView === "social_media" && (
+            <SocialMediaManagementView onNotify={notify} />
+          )}
+
+          {/* 5. Campaign Management View (Lifecycle, Goals, ROI) */}
+          {activeView === "campaigns" && (
+            <CampaignManagementView
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* 6. Auto-Pilot Workflow & Approval Queue View (Safety Gate, 9:16 Preview, Execution History) */}
+          {activeView === "autopilot" && (
+            <AutoPilotWorkflowView
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* 7. Comprehensive Analytics View (Clicks, Conversion, Hourly, CSV Export) */}
+          {activeView === "analytics" && (
+            <AnalyticsComprehensiveView
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {/* Project Operations Dashboard */}
+          {activeView === "project_ops" && (
+            <ProjectOperationsDashboard
+              onNotify={notify}
+              onNavigateTo={(view) => {
+                setActiveView(view as ActiveView);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          )}
+
+          {/* Showcase Section: Product Page Showcase (4 ระบบ) */}
           {activeView === "products" && (
             <ProductPageShowcase
               onNavigateTo={(view) => {
@@ -746,36 +866,6 @@ export default function App() {
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               onNotify={notify}
-            />
-          )}
-
-          {activeView === "dashboard" && (
-            <MasterControlDashboard
-              projects={projects}
-              posts={posts}
-              channels={channels}
-              autoPilot={autoPilot}
-              onNavigate={(v) => {
-                if (v === "fleet" || v === "api" || v === "fly_infra") {
-                  setAdminSubTab(v);
-                  setActiveView("admin");
-                } else {
-                  setActiveView(v as ActiveView);
-                }
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              onRefresh={loadAllData}
-              onNotify={notify}
-            />
-          )}
-
-          {activeView === "analytics" && (
-            <AnalyticsPerformanceView
-              onNotify={notify}
-              onNavigateToStudio={() => {
-                setActiveView("pipeline");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
             />
           )}
 
@@ -831,7 +921,8 @@ export default function App() {
             />
           )}
 
-          {activeView === "autopilot" && (
+          {/* Legacy AutoPilot Engine Monitor */}
+          {activeView === ("autopilot_hub" as any) && (
             <AutoPilotHub
               autoPilot={autoPilot}
               projects={projects}

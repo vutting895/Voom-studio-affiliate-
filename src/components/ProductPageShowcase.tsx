@@ -42,7 +42,7 @@ const PRODUCT_MODULES: ProductModule[] = [
     title: "AI Content Studio",
     subtitle: "สร้างบทความและโฆษณา",
     image: AI_CONTENT_STUDIO_IMG,
-    targetView: "ai_suite",
+    targetView: "ai_content_studio",
     badge: "พร้อมใช้งาน",
     summary:
       "สตูดิโอสร้างเนื้อหาครบวงจรด้วย AI — ดึงคีย์เวิร์ดสินค้า เขียนบทความ แคปชันป้ายยา และจัดตาราง Content Calendar อัตโนมัติ",
