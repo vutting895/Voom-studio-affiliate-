@@ -2084,22 +2084,21 @@ app.post("/api/ai/generate-video", async (req, res) => {
         });
       }
     } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+      console.error("Video generation provider failed; details suppressed.");
+      return res.status(503).json({
+        error: "Verified video generation is temporarily unavailable.",
+        code: "VIDEO_PROVIDER_UNAVAILABLE",
+        video_url: null,
+        publishing_enabled: false,
       });
     }
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
+  return res.status(503).json({
+    error: "Verified video generation is not configured.",
+    code: "VIDEO_PROVIDER_UNAVAILABLE",
+    video_url: null,
+    publishing_enabled: false,
   });
 });
 
@@ -2333,13 +2332,11 @@ app.post("/api/ai/generate-image", async (req, res) => {
     // Fall through to Instant Studio SVG synthesizer
   }
 
-  // 4. Instant Hermetic Fallback: Dynamic Studio Poster Data-URI (Always succeeds 100% Free)
-  const svgDataUri = buildFreeStudioSvgDataUri(prompt, style_preset, aspect_ratio, seed);
-  return res.json({
-    image_url: svgDataUri,
-    model: "voom-free-studio-ai (สร้างรูปฟรี)",
-    aspect_ratio,
-    is_free: true,
+  // Never present a generated SVG placeholder as a product image.
+  return res.status(503).json({
+    error: "Verified image generation is temporarily unavailable.",
+    code: "IMAGE_PROVIDER_UNAVAILABLE",
+    image_url: null,
   });
 });
 
@@ -2384,13 +2381,23 @@ app.post("/api/ai/transcribe", async (req, res) => {
       }
     }
 
-    res.json({
-      transcript: transcript.trim() || "(ไม่พบเสียงพูดในไฟล์เสียง)",
+    if (!transcript.trim()) {
+      return res.status(422).json({
+        error: "The transcription provider returned no transcript.",
+        code: "TRANSCRIPTION_EMPTY",
+        transcript: null,
+      });
+    }
+    return res.json({
+      transcript: transcript.trim(),
       model: "gemini-3.5-transcribe",
     });
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Transcription failed",
+  } catch {
+    console.error("Audio transcription provider failed; details suppressed.");
+    return res.status(503).json({
+      error: "Audio transcription is temporarily unavailable.",
+      code: "TRANSCRIPTION_PROVIDER_UNAVAILABLE",
+      transcript: null,
     });
   }
 });
@@ -2757,22 +2764,36 @@ app.post("/api/ai/live-voice", async (req, res) => {
         }
       });
 
+      if (!liveResult.audioDataUri || !liveResult.transcript.trim()) {
+        return res.status(503).json({
+          error: "Live voice provider returned an incomplete response.",
+          code: "LIVE_VOICE_INCOMPLETE",
+          reply_text: null,
+          audio_url: null,
+        });
+      }
       return res.json({
         reply_text: liveResult.transcript,
-        audio_url: liveResult.audioDataUri || buildSynthesizedMusicWavDataUri(3, 130),
+        audio_url: liveResult.audioDataUri,
         model: "gemini-3.8-live",
         voice_name,
       });
-    } catch (err: any) {
-      console.error("gemini-3.8-live error:", err?.message || err);
+    } catch {
+      console.error("Live voice provider failed; details suppressed.");
+      return res.status(503).json({
+        error: "Live voice is temporarily unavailable.",
+        code: "LIVE_VOICE_PROVIDER_UNAVAILABLE",
+        reply_text: null,
+        audio_url: null,
+      });
     }
   }
 
-  return res.json({
-    reply_text: `โค้ชเสียง voom (gemini-3.8-live - ${voice_name}): แนะนำให้เปิดคลิปด้วยคำถามที่ตรงกับปัญหาลูกค้า เช่น "ใครยังเจอปัญหานี้อยู่บ้าง?" แล้วโชว์สินค้าใช้งานจริงทันทีภายใน 3 วินาทีแรกครับ!`,
-    audio_url: buildSynthesizedMusicWavDataUri(3, 128),
-    model: "gemini-3.8-live",
-    voice_name,
+  return res.status(503).json({
+    error: "Live voice provider is not configured.",
+    code: "LIVE_VOICE_NOT_CONFIGURED",
+    reply_text: null,
+    audio_url: null,
   });
 });
 
