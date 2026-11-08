@@ -457,7 +457,16 @@ app.use((req, res, next) => {
     req.path.startsWith("/entities/") ||
     req.path === "/api/functions/analyzeProduct";
 
-  if (!mutatingMethod || !persistablePath || !isAffiliatePersistenceConfigured()) {
+  if (!mutatingMethod || !persistablePath) {
+    return next();
+  }
+  if (!isAffiliatePersistenceConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({
+        error: "Persistent storage is unavailable; the mutation was not accepted.",
+        code: "PERSISTENCE_UNAVAILABLE",
+      });
+    }
     return next();
   }
 
