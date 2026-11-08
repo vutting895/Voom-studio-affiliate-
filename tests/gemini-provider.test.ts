@@ -60,3 +60,27 @@ test("redacts raw provider exceptions behind a stable error", async () => {
     (error: unknown) => error instanceof GeminiProviderError && !error.message.includes("must-not-leak"),
   );
 });
+
+test("uses JSON response mode only when selected by the server-side task caller", async () => {
+  let captured: any;
+  const provider = createGeminiProvider({
+    apiKey: "test-only-not-a-real-key",
+    clientFactory: () => ({
+      models: {
+        generateContent: async (input) => {
+          captured = input;
+          return { text: '{"draft":true}' };
+        },
+      },
+    }),
+  });
+  assert.ok(provider);
+  const result = await provider.generateText({
+    task: "content_generation",
+    contents: '{"productNameHint":"test"}',
+    responseMimeType: "application/json",
+  });
+  assert.equal(captured.config.responseMimeType, "application/json");
+  assert.equal(captured.config.maxOutputTokens, 1_000);
+  assert.equal(result.text, '{"draft":true}');
+});
