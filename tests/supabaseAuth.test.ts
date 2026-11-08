@@ -22,6 +22,45 @@ test("verifies bearer token against Supabase Auth /user", async () => {
   assert.deepEqual(user, { id: userId, email: "owner@example.test", is_anonymous: false });
 });
 
+test("requires HTTPS Supabase Auth origin and rejects embedded credentials before network access", async () => {
+  let calls = 0;
+  for (const supabaseUrl of [
+    "http://affiliate-test.supabase.co",
+    "https://user:password@affiliate-test.supabase.co",
+    "not-a-url",
+  ]) {
+    await assert.rejects(
+      () => verifySupabaseAccessToken("valid-token", {
+        supabaseUrl,
+        publicApiKey: "test-key",
+        fetchImpl: (async () => {
+          calls += 1;
+          return Response.json({ id: userId });
+        }) as typeof fetch,
+      }),
+      /Supabase Auth verification is not configured/
+    );
+  }
+  assert.equal(calls, 0);
+});
+
+test("rejects Supabase Auth redirects without following them", async () => {
+  let calls = 0;
+  await assert.rejects(
+    () => verifySupabaseAccessToken("valid-token", {
+      supabaseUrl: "https://affiliate-test.supabase.co",
+      publicApiKey: "test-key",
+      fetchImpl: (async (_input, init) => {
+        calls += 1;
+        assert.equal(init?.redirect, "manual");
+        return new Response(null, { status: 302, headers: { Location: "https://attacker.example/collect" } });
+      }) as typeof fetch,
+    }),
+    /redirect rejected/
+  );
+  assert.equal(calls, 1);
+});
+
 test("rejects invalid or expired access tokens", async () => {
   const user = await verifySupabaseAccessToken("expired-token", {
     supabaseUrl: "https://affiliate-test.supabase.co",
