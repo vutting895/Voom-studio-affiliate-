@@ -49,6 +49,11 @@ test("Affiliate AI text routes share one per-owner limiter after owner authentic
   assert.match(serverSource.slice(rateGuard, parser), /runAutoPilotCycle/);
   assert.match(serverSource.slice(rateGuard, parser), /search-grounding/);
   assert.match(serverSource.slice(rateGuard, parser), /ai\/chat/);
+  assert.match(serverSource.slice(rateGuard, parser), /generate-video/);
+  assert.match(serverSource.slice(rateGuard, parser), /generate-image/);
+  assert.match(serverSource.slice(rateGuard, parser), /transcribe/);
+  assert.match(serverSource.slice(rateGuard, parser), /generate-music/);
+  assert.match(serverSource.slice(rateGuard, parser), /live-voice/);
   assert.doesNotMatch(chatRoute, /chatRequestLimiter/);
 });
 
