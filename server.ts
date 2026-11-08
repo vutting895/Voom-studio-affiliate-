@@ -2339,7 +2339,8 @@ app.post("/api/ai/chat", async (req, res) => {
       return content ? `${role}: ${content}` : "";
     })
     .filter(Boolean)
-    .join("\n");
+    .join("\n")
+    .slice(-24_000);
 
   try {
     const response = await ai.generateText({
