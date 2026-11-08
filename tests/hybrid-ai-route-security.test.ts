@@ -120,3 +120,17 @@ test("Affiliate product analysis only updates a project owned by the authenticat
   assert.match(analyzeRoute, /p\.id === projectId && p\.created_by_id === ownerId/);
   assert.match(analyzeRoute, /created_by_id: ownerId/);
 });
+
+const transcriptionStart = serverSource.indexOf('app.post("/api/ai/transcribe-audio"');
+const transcriptionEnd = serverSource.indexOf("// Shopee & Lazada Affiliate Auto-Pull Store & Endpoints", transcriptionStart);
+const transcriptionRoute = serverSource.slice(transcriptionStart, transcriptionEnd);
+
+test("Affiliate audio transcription fails closed instead of returning a fabricated transcript", () => {
+  assert.ok(transcriptionStart !== -1 && transcriptionEnd > transcriptionStart);
+  assert.match(transcriptionRoute, /AUDIO_TRANSCRIPTION_UNAVAILABLE/);
+  assert.match(transcriptionRoute, /res\.status\(503\)/);
+  assert.match(transcriptionRoute, /transcript: null/);
+  assert.match(transcriptionRoute, /hooks_extracted: \[\]/);
+  assert.doesNotMatch(transcriptionRoute, /หยุดเลื่อนก่อน/);
+  assert.doesNotMatch(transcriptionRoute, /model_used: "gemini/);
+});
