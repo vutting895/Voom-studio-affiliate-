@@ -97,6 +97,7 @@ app.use([
   "/api/ai/generate-video",
   "/api/ai/generate-image",
   "/api/ai/transcribe",
+  "/api/ai/transcribe-audio",
   "/api/ai/generate-music",
   "/api/ai/live-voice",
 ], affiliateTextAiRateGuard);
@@ -4213,36 +4214,16 @@ app.post("/api/ai/generate-video", async (req, res) => {
 });
 
 app.post("/api/ai/transcribe-audio", async (req, res) => {
-  const { language = "th-TH" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "gemini-3-flash-preview",
-    language,
-    transcript:
-      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
-    hooks_extracted: [
-      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
-      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
-    ],
-    captions_srt:
-      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
-  });
-});
-
-app.post("/api/ai/generate-music", async (req, res) => {
-  const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "lyria-3-pro-preview",
-    track: {
-      title: `Nova Affiliate Beat — ${genre}`,
-      bpm: Number(bpm) || 124,
-      duration_seconds: 30,
-      key_signature: "C Minor",
-      mood,
-      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
-      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
-    },
+  // This route previously returned a hard-coded sample transcript without inspecting audio.
+  // Fail closed until a real authenticated transcription provider is connected.
+  return res.status(503).json({
+    ok: false,
+    error: "Verified audio transcription is not configured for this runtime.",
+    code: "AUDIO_TRANSCRIPTION_UNAVAILABLE",
+    transcript: null,
+    hooks_extracted: [],
+    captions_srt: null,
+    publishing_enabled: false,
   });
 });
 
