@@ -134,3 +134,63 @@ test("Affiliate audio transcription fails closed instead of returning a fabricat
   assert.doesNotMatch(transcriptionRoute, /หยุดเลื่อนก่อน/);
   assert.doesNotMatch(transcriptionRoute, /model_used: "gemini/);
 });
+
+const videoStart = serverSource.indexOf('app.post("/api/ai/generate-video"');
+const videoEnd = serverSource.indexOf("// Helper: Generate a bespoke high-res Studio Commercial Poster", videoStart);
+const videoRoute = serverSource.slice(videoStart, videoEnd);
+
+test("Affiliate video generation never returns stock footage as generated output", () => {
+  assert.ok(videoStart !== -1 && videoEnd > videoStart);
+  assert.match(videoRoute, /VIDEO_PROVIDER_UNAVAILABLE/);
+  assert.match(videoRoute, /res\.status\(503\)/);
+  assert.match(videoRoute, /video_url: null/);
+  assert.doesNotMatch(videoRoute, /mixkit\.co/);
+  assert.doesNotMatch(videoRoute, /fallback_video_url/);
+});
+
+const imageStart = serverSource.indexOf('app.post("/api/ai/generate-image"');
+const imageEnd = serverSource.indexOf("// C. Audio Transcription", imageStart);
+const imageRoute = serverSource.slice(imageStart, imageEnd);
+
+test("Affiliate image generation does not present SVG placeholders as generated product images", () => {
+  assert.ok(imageStart !== -1 && imageEnd > imageStart);
+  assert.match(imageRoute, /IMAGE_PROVIDER_UNAVAILABLE/);
+  assert.match(imageRoute, /res\.status\(503\)/);
+  assert.match(imageRoute, /image_url: null/);
+  assert.doesNotMatch(imageRoute, /voom-free-studio-ai/);
+});
+
+const transcriptionStartV1 = serverSource.indexOf('app.post("/api/ai/transcribe"');
+const transcriptionEndV1 = serverSource.indexOf("// D. Multi-Turn Gemini Chatbot", transcriptionStartV1);
+const transcriptionRouteV1 = serverSource.slice(transcriptionStartV1, transcriptionEndV1);
+
+test("Affiliate audio transcription sanitizes provider failures and rejects empty transcripts", () => {
+  assert.ok(transcriptionStartV1 !== -1 && transcriptionEndV1 > transcriptionStartV1);
+  assert.match(transcriptionRouteV1, /TRANSCRIPTION_PROVIDER_UNAVAILABLE/);
+  assert.match(transcriptionRouteV1, /TRANSCRIPTION_EMPTY/);
+  assert.doesNotMatch(transcriptionRouteV1, /err\?\.message/);
+});
+
+const musicStart = serverSource.indexOf('app.post("/api/ai/generate-music"');
+const musicEnd = serverSource.indexOf("// G. Real-Time Voice Conversation", musicStart);
+const musicRoute = serverSource.slice(musicStart, musicEnd);
+
+test("Affiliate local music fallback is identified as synthesized audio, not Gemini output", () => {
+  assert.match(musicRoute, /voom-studio-synth-engine/);
+  assert.match(musicRoute, /is_ai_generated: false/);
+  assert.match(musicRoute, /provider: "local_synthesizer"/);
+});
+
+const liveVoiceStart = serverSource.indexOf('app.post("/api/ai/live-voice"');
+const liveVoiceEnd = serverSource.indexOf("// Fly.io Read-Only MCP Connector", liveVoiceStart);
+const liveVoiceRoute = serverSource.slice(liveVoiceStart, liveVoiceEnd);
+
+test("Affiliate live voice never returns fabricated text or synthesized music as a voice response", () => {
+  assert.ok(liveVoiceStart !== -1 && liveVoiceEnd > liveVoiceStart);
+  assert.match(liveVoiceRoute, /LIVE_VOICE_PROVIDER_UNAVAILABLE/);
+  assert.match(liveVoiceRoute, /LIVE_VOICE_NOT_CONFIGURED/);
+  assert.match(liveVoiceRoute, /LIVE_VOICE_INCOMPLETE/);
+  assert.match(liveVoiceRoute, /audio_url: null/);
+  assert.doesNotMatch(liveVoiceRoute, /buildSynthesizedMusicWavDataUri/);
+  assert.doesNotMatch(liveVoiceRoute, /โค้ชเสียง voom/);
+});
