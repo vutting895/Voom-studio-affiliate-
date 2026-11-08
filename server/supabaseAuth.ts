@@ -32,13 +32,24 @@ export async function verifySupabaseAccessToken(
     return null;
   }
 
-  const supabaseUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
-  const publicApiKey =
+  const configuredUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").trim();
+  const publicApiKey = (
     options.publicApiKey ??
     process.env.SUPABASE_PUBLISHABLE_KEY ??
     process.env.SUPABASE_ANON_KEY ??
-    "";
-  if (!supabaseUrl || !publicApiKey) {
+    ""
+  ).trim();
+  if (!configuredUrl || !publicApiKey) {
+    throw new Error("Supabase Auth verification is not configured");
+  }
+
+  let authUrl: URL;
+  try {
+    authUrl = new URL("/auth/v1/user", configuredUrl);
+    if (authUrl.protocol !== "https:" || authUrl.username || authUrl.password) {
+      throw new Error("invalid Supabase Auth origin");
+    }
+  } catch {
     throw new Error("Supabase Auth verification is not configured");
   }
 
@@ -47,7 +58,7 @@ export async function verifySupabaseAccessToken(
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 5_000);
   let user: VerifiedSupabaseUser;
   try {
-    const response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
+    const response = await fetchImpl(authUrl, {
       method: "GET",
       headers: {
         apikey: publicApiKey,
@@ -55,9 +66,13 @@ export async function verifySupabaseAccessToken(
         Accept: "application/json",
       },
       cache: "no-store",
+      redirect: "manual",
       signal: controller.signal,
     });
 
+    if (response.status >= 300 && response.status < 400) {
+      throw new Error("Supabase Auth verification redirect rejected");
+    }
     if (response.status === 401 || response.status === 403) return null;
     if (!response.ok) {
       throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
