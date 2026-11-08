@@ -5078,7 +5078,7 @@ registerV2DomainRoutes(app, {
 
 async function startServer() {
   if (isAffiliatePersistenceConfigured()) {
-    const persistedState = await loadAffiliateCoreState();
+    const persistedState = await loadAffiliateCoreState({ throwOnRemoteFailure: true });
     if (persistedState) {
       videoProjects = Array.isArray(persistedState.videoProjects)
         ? (persistedState.videoProjects as VideoProject[])
