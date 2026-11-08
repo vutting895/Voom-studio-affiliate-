@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "migrate:base44-export": "tsx scripts/importBase44Export.ts",
     "test": "tsx --test tests/*.test.ts && node --test scripts/diagnose-actions-runner.test.mjs",
-    "diagnose:actions": "node scripts/diagnose-actions-runner.mjs"
+    "diagnose:actions": "node scripts/diagnose-actions-runner.mjs",
+    "test:hybrid-ai": "tsx --test tests/gemini-provider.test.ts tests/request-limiter.test.ts tests/hybrid-ai-route-security.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
