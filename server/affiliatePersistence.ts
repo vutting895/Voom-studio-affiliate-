@@ -44,7 +44,23 @@ export const SUPABASE_MEDIA_BUCKET = "voom-media";
 let unauthorizedConfigSignature: string | null = null;
 
 function getPersistenceConfig() {
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const configuredSupabaseUrl = (process.env.SUPABASE_URL || "").trim();
+  let supabaseUrl = "";
+  try {
+    const parsedUrl = new URL(configuredSupabaseUrl);
+    if (
+      parsedUrl.protocol === "https:" &&
+      !parsedUrl.username &&
+      !parsedUrl.password &&
+      parsedUrl.pathname === "/" &&
+      !parsedUrl.search &&
+      !parsedUrl.hash
+    ) {
+      supabaseUrl = parsedUrl.origin;
+    }
+  } catch {
+    // Invalid or non-HTTPS Supabase URLs remain unconfigured; never send the service-role key.
+  }
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const isPlaceholder =
     !serviceRoleKey ||
