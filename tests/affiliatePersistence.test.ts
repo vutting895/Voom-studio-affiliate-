@@ -141,6 +141,22 @@ test("strict production snapshot loading throws on invalid Supabase credentials"
 });
 
 
+test("snapshot writes reject unauthorized Supabase responses instead of acknowledging unpersisted state", async () => {
+  configurePersistence();
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("Unauthorized", { status: 401 });
+  }) as typeof fetch;
+
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "must-not-be-acknowledged" }], scheduledPosts: [], users: [] }),
+    /Supabase state write unauthorized \(HTTP 401\)/
+  );
+  assert.equal(calls, 1);
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
 test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
   configurePersistence();
   const calls: Array<{ body: any; release: () => void }> = [];
