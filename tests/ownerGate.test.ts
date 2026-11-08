@@ -44,3 +44,32 @@ test("legacy owner gate rejects malformed tenant identity", () => {
   assert.equal(result.authorized, false);
   assert.equal(result.ownerId, "");
 });
+
+test("legacy owner gate ignores client owner headers when verified tenant context exists", () => {
+  const spoofedOwnerId = "22222222-2222-4222-8222-222222222222";
+  const request = {
+    tenantId: authenticatedOwnerId,
+    headers: {
+      "x-owner-id": spoofedOwnerId,
+      "x-tenant-id": spoofedOwnerId,
+      "x-owner-token": "attacker-controlled-token",
+    },
+  } as unknown as Request;
+
+  const result = verifyOwnerRequest(request);
+  assert.equal(result.authorized, true);
+  assert.equal(result.ownerId, authenticatedOwnerId);
+});
+
+test("legacy owner gate rejects non-UUID tenant identities even with valid-looking owner headers", () => {
+  for (const tenantId of ["usr_01", "not-a-uuid", "", "11111111-1111-1111-1111-111111111111"]) {
+    const request = {
+      tenantId,
+      headers: { "x-owner-id": authenticatedOwnerId },
+    } as unknown as Request;
+
+    const result = verifyOwnerRequest(request);
+    assert.equal(result.authorized, false, `tenant identity should be rejected: ${tenantId}`);
+    assert.equal(result.ownerId, "");
+  }
+});
