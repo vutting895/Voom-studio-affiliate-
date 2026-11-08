@@ -2382,10 +2382,13 @@ app.post("/api/ai/chat", async (req, res) => {
   const selectedModel = "gemini-3.8-flash";
   const ai = createGeminiProvider();
   if (!ai) {
-    return res.json({
-      reply: "ระบบพร้อมช่วยวางกลยุทธ์คอนเทนต์แล้ว แต่ยังไม่ได้ตั้งค่า Gemini Authorization Key ฝั่งเซิร์ฟเวอร์ จึงยังไม่ได้เรียกโมเดล",
+    return res.status(503).json({
+      error: "Gemini Authorization Key is not configured on the server.",
+      code: "GEMINI_NOT_CONFIGURED",
       model: selectedModel,
       provider_status: "not_configured",
+      content_status: "draft_only",
+      publishing_enabled: false,
     });
   }
 
