@@ -121,6 +121,26 @@ test("load reads the persisted core snapshot", async () => {
   assert.deepEqual(await loadAffiliateCoreState(), expected);
 });
 
+test("strict production snapshot loading throws on Supabase read failures instead of treating them as first boot", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Service Unavailable", { status: 503 })) as typeof fetch;
+  await assert.rejects(
+    () => loadAffiliateCoreState({ throwOnRemoteFailure: true }),
+    /Supabase state read failed \(HTTP 503\)/
+  );
+});
+
+test("strict production snapshot loading throws on invalid Supabase credentials", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+  await assert.rejects(
+    () => loadAffiliateCoreState({ throwOnRemoteFailure: true }),
+    /Supabase state read unauthorized \(HTTP 401\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+
 test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
   configurePersistence();
   const calls: Array<{ body: any; release: () => void }> = [];
