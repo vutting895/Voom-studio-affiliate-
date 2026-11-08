@@ -43,6 +43,28 @@ test("persistence is not configured when the URL is missing, even if a key exist
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
+test("refuses non-HTTPS, credential-bearing, or malformed Supabase URLs before sending the service-role key", async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-placeholder";
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  }) as typeof fetch;
+
+  for (const url of [
+    "http://affiliate-test.supabase.co",
+    "https://user:password@affiliate-test.supabase.co",
+    "not-a-url",
+    "https://affiliate-test.supabase.co/unexpected-path",
+    "https://affiliate-test.supabase.co?redirect=attacker",
+  ]) {
+    process.env.SUPABASE_URL = url;
+    resetAffiliatePersistenceStateForTests();
+    assert.equal(isAffiliatePersistenceConfigured(), false);
+  }
+  assert.equal(calls, 0);
+});
+
 test("health reports an unconfigured local-memory state without making a request", async () => {
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
