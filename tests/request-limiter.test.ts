@@ -34,3 +34,23 @@ test("caps request frequency per owner while keeping owners isolated", () => {
   now += 60_001;
   assert.equal(limiter.acquire("owner-a").allowed, true);
 });
+
+test("preserves active concurrency slots when the request window rolls over", () => {
+  let now = 10_000;
+  const limiter = createInMemoryRateLimiter({
+    windowMs: 1_000,
+    maxRequests: 10,
+    maxConcurrent: 1,
+    now: () => now,
+  });
+  const first = limiter.acquire("owner-a");
+  assert.equal(first.allowed, true);
+
+  now += 1_001;
+  assert.deepEqual(limiter.acquire("owner-a"), { allowed: false, retryAfterSeconds: 1 });
+
+  if (first.allowed) first.release();
+  const afterRelease = limiter.acquire("owner-a");
+  assert.equal(afterRelease.allowed, true);
+  if (afterRelease.allowed) afterRelease.release();
+});
