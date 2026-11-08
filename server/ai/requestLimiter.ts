@@ -24,9 +24,14 @@ export function createInMemoryRateLimiter(options: InMemoryRateLimiterOptions = 
       }
 
       let entry = entries.get(ownerId);
-      if (!entry || currentTime - entry.windowStart >= windowMs) {
+      if (!entry) {
         entry = { windowStart: currentTime, requests: 0, active: 0 };
         entries.set(ownerId, entry);
+      } else if (currentTime - entry.windowStart >= windowMs) {
+        // Reset only the request budget. In-flight work belongs to the owner across
+        // window boundaries and must continue counting toward maxConcurrent.
+        entry.windowStart = currentTime;
+        entry.requests = 0;
       }
 
       if (entry.active >= maxConcurrent) return { allowed: false, retryAfterSeconds: 1 };
