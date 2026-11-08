@@ -26,7 +26,9 @@ test("Affiliate chat does not accept a caller-selected model or system persona",
 
 test("Affiliate chat validates bounded conversation structure before provider use", () => {
   assert.match(chatRoute, /Array\.isArray\(messages\)/);
-  assert.match(chatRoute, /slice\(-20\)/);
+  assert.match(chatRoute, /messages\.length > 20/);
+  assert.match(chatRoute, /serializedConversation = JSON\.stringify/);
+  assert.match(chatRoute, /serializedConversation\.length > 24_000/);
   assert.match(chatRoute, /8_000/);
   assert.match(chatRoute, /24_000/);
   assert.match(chatRoute, /AI_PROVIDER_UNAVAILABLE/);
