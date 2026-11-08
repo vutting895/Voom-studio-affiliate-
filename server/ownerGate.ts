@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 
 export interface OwnerGateConfig {
   enforced: boolean;
@@ -6,19 +7,16 @@ export interface OwnerGateConfig {
   tokenConfigured: boolean;
 }
 
+/**
+ * The legacy owner-token gate has been retired. Owner authorization is
+ * exclusively based on the tenantId attached by verified Supabase Auth
+ * middleware. Keep this status shape for existing readiness consumers.
+ */
 export function getOwnerGateConfig(): OwnerGateConfig {
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
-  const isPlaceholder =
-    !rawToken ||
-    rawToken === "MY_VOOM_OWNER_API_TOKEN" ||
-    rawToken === "YOUR_VOOM_OWNER_API_TOKEN";
-  const ownerEmail =
-    (process.env.VOOM_OWNER_EMAIL || "suwapat787@gmail.com").trim();
-
   return {
-    enforced: !isPlaceholder,
-    ownerEmail,
-    tokenConfigured: !isPlaceholder,
+    enforced: true,
+    ownerEmail: "",
+    tokenConfigured: false,
   };
 }
 
@@ -28,39 +26,32 @@ export function verifyOwnerRequest(req: Request): {
   ownerEmail: string;
   reason?: string;
 } {
-  const config = getOwnerGateConfig();
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
+  try {
+    // resolveAuthenticatedOwnerId validates the UUID and reads only req.tenantId,
+    // which is assigned by requireSupabaseAuth after Supabase /auth/v1/user
+    // verification. Client-supplied owner/tenant headers and legacy tokens
+    // are deliberately ignored.
+    const ownerId = resolveAuthenticatedOwnerId(
+      req as Request & { tenantId?: string }
+    );
+    const authUser = (
+      req as Request & { authUser?: { email?: string } }
+    ).authUser;
 
-  if (!config.enforced) {
     return {
       authorized: true,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
+      ownerId,
+      ownerEmail: typeof authUser?.email === "string" ? authUser.email : "",
     };
-  }
-
-  const authHeader = String(req.headers.authorization || "");
-  const bearerToken = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7).trim()
-    : "";
-  const headerToken = String(req.headers["x-owner-token"] || "").trim();
-  const suppliedToken = bearerToken || headerToken;
-
-  if (!suppliedToken || suppliedToken !== rawToken) {
+  } catch {
     return {
       authorized: false,
-      ownerId: "usr_01",
-      ownerEmail: config.ownerEmail,
+      ownerId: "",
+      ownerEmail: "",
       reason:
-        "Owner Gate rejected request: valid x-owner-token or Authorization Bearer token is required.",
+        "Owner Gate rejected request: verified Supabase tenant UUID is required.",
     };
   }
-
-  return {
-    authorized: true,
-    ownerId: "usr_01",
-    ownerEmail: config.ownerEmail,
-  };
 }
 
 export function createOwnerGateMiddleware() {
