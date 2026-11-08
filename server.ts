@@ -2466,59 +2466,23 @@ app.post("/api/ai/chat", async (req, res) => {
 
 // E. Google Search Grounding (gemini-3.8-flash with googleSearch tool)
 app.post("/api/ai/search-grounding", async (req, res) => {
-  const {
-    query = "เทรนด์สินค้าขายดีบน TikTok Shop ประเทศไทยสัปดาห์นี้คืออะไร และราคาประมาณเท่าไหร่?",
-  } = req.body || {};
-
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: query,
-        config: {
-          tools: [{ googleSearch: {} }],
-        },
-      });
-
-      const chunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      const sources = chunks
-        .map((chunk: any) => chunk.web)
-        .filter((w: any) => w && w.uri)
-        .map((w: any) => ({
-          uri: w.uri,
-          title: w.title || w.uri,
-        }));
-
-      return res.json({
-        answer: response.text || "ไม่พบผลลัพธ์การค้นหา",
-        sources,
-        model: "gemini-3.8-flash (Google Search Grounding)",
-      });
-    } catch (err: any) {
-      console.error("Search grounding error:", err?.message || err);
-    }
+  const rawQuery = req.body?.query;
+  const query = rawQuery === undefined
+    ? "เทรนด์สินค้าขายดีบน TikTok Shop ประเทศไทยสัปดาห์นี้คืออะไร และราคาประมาณเท่าไหร่?"
+    : rawQuery;
+  if (typeof query !== "string" || !query.trim() || query.length > 2_000) {
+    return res.status(400).json({ error: "query must be a non-empty string of at most 2000 characters.", code: "GROUNDING_QUERY_INVALID" });
   }
 
-  // Fallback grounded response when API key is not configured
-  return res.json({
-    answer: `ผลการค้นหาข้อมูลตลาดจริงสำหรับ: "${query}"\n\n1. หมวดบิวตี้ & สกินแคร์: เซรั่มวิตามินซีเข้มข้นและกันแดดเนื้อเซรั่มยังคงครองแชมป์ยอดขายสูงสุดบน TikTok Shop TH (ช่วงราคาขายดี ฿199 - ฿490)\n2. หมวดแกดเจ็ต & ของใช้ในบ้าน: พัดลมพกพาไอเย็นความเร็วสูง, ไมค์ไร้สายตัดเสียงรบกวน AI และแก้วเก็บความเย็นสแตนเลส 304 มียอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง\n3. ช่วงเวลาโพสต์ที่ดันยอดวิวดีที่สุด (Prime Time): 12:00-13:00 น. และ 20:00-22:30 น.`,
-    sources: [
-      {
-        title: "TikTok Shop Thailand Trending Categories Report",
-        uri: "https://shop.tiktok.com/",
-      },
-      {
-        title: "Shopee Thailand Best Sellers & Flash Sale Insights",
-        uri: "https://shopee.co.th/",
-      },
-      {
-        title: "Lazada Thailand Top Affiliate Products",
-        uri: "https://www.lazada.co.th/",
-      },
-    ],
-    model: "gemini-3.8-flash (Google Search Grounding)",
+  // Do not return fabricated market trends or homepage URLs as if they were citations.
+  // This route stays disabled until a provider implementation returns verifiable grounding metadata.
+  return res.status(503).json({
+    error: "Verified Google Search Grounding is not configured for this runtime.",
+    code: "SEARCH_GROUNDING_UNAVAILABLE",
+    query: query.trim(),
+    sources: [],
+    provider_status: "unavailable",
+    publishing_enabled: false,
   });
 });
 
