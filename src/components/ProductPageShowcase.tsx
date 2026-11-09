@@ -43,17 +43,17 @@ const PRODUCT_MODULES: ProductModule[] = [
     subtitle: "สร้างบทความและโฆษณา",
     image: AI_CONTENT_STUDIO_IMG,
     targetView: "ai_content_studio",
-    badge: "พร้อมใช้งาน",
+    badge: "อยู่ระหว่างพัฒนา",
     summary:
-      "สตูดิโอสร้างเนื้อหาครบวงจรด้วย AI — ดึงคีย์เวิร์ดสินค้า เขียนบทความ แคปชันป้ายยา และจัดตาราง Content Calendar อัตโนมัติ",
+      "หน้าจอสำหรับร่างคอนเทนต์ด้วย AI โดยการเชื่อมต่อโมเดลและผลลัพธ์จริงยังต้องผ่านการทดสอบ",
     highlights: [
-      "AI Content Generator สำหรับ TikTok, Shopee, Lazada",
-      "วางแผนลงปฏิทินโพสต์ Content Calendar แบบ Multi-Platform",
-      "สร้าง Hook ดึงดูดและแคปชัน SEO สำหรับดันยอดขาย",
+      "หน้าจอร่างเนื้อหาสำหรับหลายช่องทาง (การสร้างจริงขึ้นกับ AI Provider)",
+      "ออกแบบขั้นตอน Content Calendar (การบันทึกถาวรยังไม่ยืนยัน)",
+      "สร้างร่าง Hook และ Caption โดยต้องตรวจสอบข้อเท็จจริงก่อนใช้",
     ],
     specs: [
-      { label: "AI Engine", value: "Gemini 3.8 Flash" },
-      { label: "ความเร็วสร้างเนื้อหา", value: "< 2.5 วินาที/ชิ้น" },
+      { label: "AI Engine", value: "Provider integration pending" },
+      { label: "ความเร็วสร้างเนื้อหา", value: "ยังไม่ผ่าน Benchmark" },
       { label: "ช่องทางที่รองรับ", value: "TikTok, Reels, Shorts, FB" },
     ],
   },
@@ -64,18 +64,18 @@ const PRODUCT_MODULES: ProductModule[] = [
     subtitle: "ผลิตวิดีโอสินค้า",
     image: AI_VIDEO_STUDIO_IMG,
     targetView: "pipeline",
-    badge: "โมดูลหลัก",
+    badge: "ยังไม่ยืนยัน",
     summary:
-      "เครื่องยนต์ผลิตวิดีโอแนวตั้ง 9:16 ด้วย AI — อวตารนำเสนอสินค้า ไทม์ไลน์ตัดต่อหลายฉาก และเสียงพากย์ภาษาไทยตรงปากคมชัด",
+      "หน้าจอ Pipeline สำหรับวางขั้นตอนผลิตวิดีโอ แต่ยังไม่มีหลักฐานยืนยัน Production Renderer และการส่งออกวิดีโอจริง",
     highlights: [
-      "เรนเดอร์วิดีโอแนวตั้ง 9:16 รองรับความคมชัดระดับ Full HD",
-      "AI Avatar Presenter พร้อมโมเดลเสียงพากย์ไทย Veo 3.1",
-      "ตัดต่อจัดลำดับฉาก (Scene Sequence) และพรีวิวได้ทันที",
+      "โครง UI สำหรับงานวิดีโอ 9:16; Renderer ยังไม่ผ่านการยืนยัน",
+      "AI Avatar และเสียงพากย์ยังต้องเชื่อมต่อ Provider ที่ได้รับอนุญาต",
+      "การจัดลำดับฉากเป็น workflow draft; ยังไม่ยืนยันการ render",
     ],
     specs: [
       { label: "สัดส่วนวิดีโอ", value: "9:16 Vertical Video" },
-      { label: "เครื่องมือสร้างวิดีโอ", value: "Veo 3.1 & Nano-Banana" },
-      { label: "ความเร็วในการประมวลผล", value: "ประมาณ 45 วินาที/คลิป" },
+      { label: "เครื่องมือสร้างวิดีโอ", value: "ยังไม่ยืนยัน Provider" },
+      { label: "ความเร็วในการประมวลผล", value: "ยังไม่มีผลทดสอบจริง" },
     ],
   },
   {
@@ -85,16 +85,16 @@ const PRODUCT_MODULES: ProductModule[] = [
     subtitle: "วิเคราะห์สินค้าและรายได้",
     image: AFFILIATE_INTELLIGENCE_IMG,
     targetView: "analytics",
-    badge: "วิเคราะห์ขั้นสูง",
+    badge: "รอข้อมูลจริง",
     summary:
-      "ศูนย์กลางวิเคราะห์ประสิทธิภาพ Affiliate — ติดตามยอดคลิก ยอดขาย อัตราการกดซื้อ (CTR) และจัดอันดับสินค้าขายดีเรียลไทม์",
+      "หน้าจอ Analytics สำหรับแสดงผลเมื่อเชื่อมต่อข้อมูล Marketplace และธุรกรรมที่ตรวจสอบได้",
     highlights: [
-      "ติดตาม Clicks, Orders, Sales และ Conversion Rate",
-      "จัดอันดับสินค้าและหมวดหมู่ที่ทำกำไรสูงสุดประจำสัปดาห์",
+      "แสดง Clicks, Orders, Sales และ Conversion Rate เมื่อ API ส่งข้อมูลจริง",
+      "จัดอันดับสินค้าเมื่อมีข้อมูลธุรกรรมที่ยืนยันแล้ว",
       "วิเคราะห์ Hook Retention คะแนนดึงดูดผู้ชมใน 3 วินาทีแรก",
     ],
     specs: [
-      { label: "การอัปเดตข้อมูล", value: "เรียลไทม์ Real-time Tracking" },
+      { label: "การอัปเดตข้อมูล", value: "ขึ้นกับ API ที่เชื่อมต่อ" },
       { label: "การเชื่อมต่อ", value: "REST API & Batch Analytics" },
       { label: "การวิเคราะห์แนวโน้ม", value: "30 วัน & เปรียบเทียบรายสัปดาห์" },
     ],
@@ -106,18 +106,18 @@ const PRODUCT_MODULES: ProductModule[] = [
     subtitle: "วางแผนและจัดคิวเผยแพร่",
     image: AUTOPILOT_WORKFLOW_IMG,
     targetView: "autopilot",
-    badge: "ระบบอัตโนมัติ",
+    badge: "ปิดใช้งาน",
     summary:
-      "ระบบบริหารงานอัตโนมัติเต็มรูปแบบ — วางแผนไอเดีย ผลิตวิดีโอ ตรวจสอบความถูกต้อง และจัดคิวเผยแพร่ข้าม 4 แพลตฟอร์ม",
+      "หน้าจอควบคุม Workflow โดย Auto-Pilot และการเผยแพร่จริงยังปิดใช้งานจนกว่าจะผ่าน Security และ Provider Verification",
     highlights: [
-      "Pipeline อัตโนมัติ: Idea Capture → Draft → Review → Schedule → Publish",
+      "Workflow ที่ออกแบบไว้: Idea Capture → Draft → Review → Schedule → Publish (ยังไม่เปิดใช้ครบวงจร)",
       "ระบบ Safety Gate ควบคุมการโพสต์ปลอดภัย ป้องกันบัญชีถูกระงับ",
-      "กระจายคอนเทนต์อัตโนมัติลง TikTok, IG Reels, YT Shorts, Facebook",
+      "การเผยแพร่หลายช่องทางยังปิดอยู่จนกว่า OAuth และ Provider จะผ่านการตรวจสอบ",
     ],
     specs: [
-      { label: "ช่วงเวลาทำงาน", value: "ทุก 3 นาที หรือตามรอบเวลาขายดี" },
+      { label: "ช่วงเวลาทำงาน", value: "Scheduler ยังไม่เปิดใช้ Production" },
       { label: "ความปลอดภัย", value: "Queue-First Safety Gate" },
-      { label: "การควบคุม", value: "เปิด-ปิด Auto-Pilot ได้ทันที" },
+      { label: "การควบคุม", value: "ปิดใช้งานโดยค่าเริ่มต้น" },
     ],
   },
 ];
@@ -126,49 +126,49 @@ interface EvaluationItem {
   topic: string;
   status: string;
   statusColor: string;
-  badgeType: "ready" | "in_progress" | "verified";
+  badgeType: "in_progress" | "in_progress" | "verified";
   note: string;
 }
 
 const EVALUATION_SUMMARY: EvaluationItem[] = [
   {
     topic: "แนวทางและสถาปัตยกรรม",
-    status: "วางไว้แล้ว",
+    status: "กำหนดขอบเขตแล้ว",
     statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
     badgeType: "ready",
     note: "กำหนด Blueprint ชัดเจน: VOOM 4-Platform Engine, Ephemeral Batch Compute และ Multi-Tenant RLS",
   },
   {
     topic: "Frontend",
-    status: "มีฐานระบบ",
+    status: "มี UI/Code Base",
     statusColor: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
     badgeType: "ready",
     note: "React 19 + TypeScript + Tailwind CSS พร้อมระบบ Dashboard, Studios, Analytics และ Admin Console",
   },
   {
     topic: "Backend",
-    status: "กำลังพัฒนา / ใช้งานจริง",
+    status: "กำลังพัฒนา; ยังไม่ยืนยัน Runtime",
     statusColor: "text-indigo-300 bg-indigo-500/10 border-indigo-500/30",
     badgeType: "in_progress",
     note: "REST API v2 ครบ 11 โมดูลหลัก (Projects, AI Jobs, Scheduler, Social, Secret Connections, Boundary Verification)",
   },
   {
     topic: "ขอบเขตฐานข้อมูล (Database Boundary)",
-    status: "แยกอิสระจาก NOVA",
+    status: "กำหนด API Boundary; ต้องยืนยัน Runtime",
     statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
-    badgeType: "verified",
-    note: "ตรวจสอบผ่าน /api/system/database-boundary: Isolated Entity Store, Multi-tenant RLS และ Bucket แยก 'voom-media'",
+    badgeType: "in_progress",
+    note: "มี API boundary checks ใน source; Production schema, RLS, grants และ runtime isolation ยังต้องตรวจสอบแยก",
   },
   {
     topic: "AI Compute Runtime (Kaggle Batch)",
-    status: "พร้อมเชื่อมต่อแบบ Batch",
+    status: "ยังไม่ยืนยัน Batch Runtime",
     statusColor: "text-purple-300 bg-purple-500/10 border-purple-500/30",
     badgeType: "ready",
     note: "ทำงานแบบ Ephemeral Batch Job (Training, Video Analysis, Product Intelligence) ส่ง Model Artifacts กลับ Backend",
   },
   {
     topic: "ระบบเผยแพร่อัตโนมัติ & ความปลอดภัย",
-    status: "Queue-Only Safety Gate",
+    status: "Publishing Disabled",
     statusColor: "text-amber-300 bg-amber-500/10 border-amber-500/30",
     badgeType: "ready",
     note: "จัดคิวงานก่อนการเผยแพร่จริง มีกลไก Idempotency และ Audit Log บันทึกทุกความเคลื่อนไหว",
@@ -208,7 +208,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
         </div>
       </div>
 
-      {/* Section 7: ระบบหลักสมบูรณ์ (2x2 Grid of 4 Core Products) */}
+      {/* Section 7: โมดูลหลักที่อยู่ระหว่างพัฒนา (2x2 Grid of 4 Core Products) */}
       <section className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
           <div>
@@ -221,13 +221,13 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-              4 เสาหลักของแพลตฟอร์ม VOOM — พร้อมรูปภาพตัวอย่างหน้าจออินเทอร์เฟซและฟังก์ชันการใช้งานจริง
+              4 เสาหลักของแพลตฟอร์ม VOOM — พร้อมภาพประกอบ UI ซึ่งไม่ใช่หลักฐานว่าฟังก์ชันเชื่อมต่อ Provider หรือทำงานจริง
             </p>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>สถานะระบบ: พร้อมใช้งานครบทุกโมดูล</span>
+            <span>สถานะระบบ: อยู่ระหว่างพัฒนา / ยังไม่ Production Ready</span>
           </div>
         </div>
 
