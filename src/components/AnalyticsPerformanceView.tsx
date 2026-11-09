@@ -242,7 +242,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
               <div className="text-2xl font-extrabold text-white font-mono">
                 {hasPerformanceData ? totals.total_views.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -286,7 +286,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
               <div className="text-2xl font-extrabold text-emerald-400 font-mono">
                 {hasPerformanceData ? `฿${totals.total_estimated_commission.toLocaleString()}` : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลแยกตาม Marketplace</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">รอข้อมูลแยกตาม Marketplace</p>
             </div>
           </div>
 
