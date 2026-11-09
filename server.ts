@@ -316,12 +316,12 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
     product_link: req.body.product_link || "",
     marketplace: req.body.marketplace || (req.body.product_link?.includes("lazada") ? "lazada" : "shopee"),
-    product_name: req.body.product_name || "สินค้าใหม่จากลิงก์",
-    brand: req.body.brand || "Affiliate Partner",
-    price: req.body.price || "฿990",
+    product_name: req.body.product_name || "",
+    brand: req.body.brand || "",
+    price: req.body.price || "",
     key_benefits: req.body.key_benefits || [],
-    target_audience: req.body.target_audience || "ลูกค้าทั่วไป",
-    tone: req.body.tone || "ป้ายยา กระชับ น่าสนใจ",
+    target_audience: req.body.target_audience || "",
+    tone: req.body.tone || "",
     hook: req.body.hook || "",
     voiceover_text: req.body.voiceover_text || "",
     video_prompt: req.body.video_prompt || "",
@@ -330,15 +330,15 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     caption_youtube: req.body.caption_youtube || "",
     caption_instagram: req.body.caption_instagram || "",
     caption_facebook: req.body.caption_facebook || "",
-    hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
+    hashtags: Array.isArray(req.body.hashtags) ? req.body.hashtags : [],
     video_url: req.body.video_url || "",
-    channels: req.body.channels || ["tiktok"],
+    channels: Array.isArray(req.body.channels) ? req.body.channels : [],
     auto_post: req.body.auto_post ?? false,
     status: req.body.status || "analyzing",
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: (req as any).tenantId,
   };
 
   videoProjects.unshift(newRecord);
@@ -387,7 +387,7 @@ app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], asy
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
+    created_by_id: (req as any).tenantId,
     ...item,
   }));
   videoProjects = [...created, ...videoProjects];
@@ -501,11 +501,11 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
   const newPost: ScheduledPost = {
     id: req.body.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
     project_id: req.body.project_id || "",
-    product_name: req.body.product_name || "สินค้าปักตะกร้า",
+    product_name: req.body.product_name || "",
     platform: req.body.platform || "tiktok",
     caption: req.body.caption || "",
     video_url: req.body.video_url || "",
-    scheduled_at: req.body.scheduled_at || "20:30",
+    scheduled_at: req.body.scheduled_at || "",
     status: "queued",
     published_url: undefined,
     error: req.body.error,
@@ -560,7 +560,7 @@ app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (
     published_url: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
+    created_by_id: (req as any).tenantId,
   }));
   scheduledPosts = [...created, ...scheduledPosts];
   res.status(201).json(created);
@@ -1528,101 +1528,17 @@ app.post("/api/ai/search-grounding", async (req, res) => {
     }
   }
 
-  // Fallback grounded response when API key is not configured
-  return res.json({
-    answer: `ผลการค้นหาข้อมูลตลาดจริงสำหรับ: "${query}"\n\n1. หมวดบิวตี้ & สกินแคร์: เซรั่มวิตามินซีเข้มข้นและกันแดดเนื้อเซรั่มยังคงครองแชมป์ยอดขายสูงสุดบน TikTok Shop TH (ช่วงราคาขายดี ฿199 - ฿490)\n2. หมวดแกดเจ็ต & ของใช้ในบ้าน: พัดลมพกพาไอเย็นความเร็วสูง, ไมค์ไร้สายตัดเสียงรบกวน AI และแก้วเก็บความเย็นสแตนเลส 304 มียอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง\n3. ช่วงเวลาโพสต์ที่ดันยอดวิวดีที่สุด (Prime Time): 12:00-13:00 น. และ 20:00-22:30 น.`,
-    sources: [
-      {
-        title: "TikTok Shop Thailand Trending Categories Report",
-        uri: "https://shop.tiktok.com/",
-      },
-      {
-        title: "Shopee Thailand Best Sellers & Flash Sale Insights",
-        uri: "https://shopee.co.th/",
-      },
-      {
-        title: "Lazada Thailand Top Affiliate Products",
-        uri: "https://www.lazada.co.th/",
-      },
-    ],
-    model: "gemini-3.8-flash (Google Search Grounding)",
+  return res.status(503).json({
+    ok: false,
+    code: "MARKET_RESEARCH_UNAVAILABLE",
+    error: "Market research is unavailable until Google Search grounding returns a verified response and source links.",
+    production_ready: false,
   });
+
 });
 
-// Helper: Synthesize a playable stereo commercial BGM WAV Data-URI when Lyria stream is offline/no-billing
-function buildSynthesizedMusicWavDataUri(durationSec = 6, bpm = 120): string {
-  const sampleRate = 22050;
-  const numSamples = sampleRate * durationSec;
-  const buffer = Buffer.alloc(44 + numSamples * 2);
 
-  // WAV Header (16-bit mono PCM, 22050 Hz)
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + numSamples * 2, 4);
-  buffer.write("WAVE", 8);
-  buffer.write("fmt ", 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // 1 channel
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(numSamples * 2, 40);
 
-  // Upbeat commercial chord progression (C major9 -> A minor7 -> F major7 -> G6)
-  const chordRoots = [261.63, 220.0, 174.61, 196.0];
-  const beatDuration = 60 / bpm;
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const barIdx = Math.floor(t / (beatDuration * 2)) % chordRoots.length;
-    const root = chordRoots[barIdx];
-    const third = root * 1.2599;
-    const fifth = root * 1.4983;
-    const arpFreq = [root * 2, third * 2, fifth * 2, root * 4][
-      Math.floor(t / (beatDuration / 2)) % 4
-    ];
-
-    const beatPhase = (t % beatDuration) / beatDuration;
-    const env = Math.exp(-beatPhase * 4.5);
-    const kick = Math.sin(2 * Math.PI * (110 * Math.exp(-beatPhase * 18)) * t) * Math.exp(-beatPhase * 10);
-
-    const pad =
-      (Math.sin(2 * Math.PI * root * t) +
-        Math.sin(2 * Math.PI * third * t) * 0.7 +
-        Math.sin(2 * Math.PI * fifth * t) * 0.7) *
-      0.16;
-    const arp = Math.sin(2 * Math.PI * arpFreq * t) * env * 0.22;
-
-    const sampleVal = Math.max(-0.95, Math.min(0.95, pad + arp + kick * 0.35));
-    buffer.writeInt16LE(Math.floor(sampleVal * 32767), 44 + i * 2);
-  }
-
-  return `data:audio/wav;base64,${buffer.toString("base64")}`;
-}
-
-// Helper: Wrap raw 16-bit PCM buffer into a browser-playable WAV Data-URI
-function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
-  const wavBuffer = Buffer.alloc(44 + pcmBuffer.length);
-  wavBuffer.write("RIFF", 0);
-  wavBuffer.writeUInt32LE(36 + pcmBuffer.length, 4);
-  wavBuffer.write("WAVE", 8);
-  wavBuffer.write("fmt ", 12);
-  wavBuffer.writeUInt32LE(16, 16);
-  wavBuffer.writeUInt16LE(1, 20);
-  wavBuffer.writeUInt16LE(1, 22);
-  wavBuffer.writeUInt32LE(sampleRate, 24);
-  wavBuffer.writeUInt32LE(sampleRate * 2, 28);
-  wavBuffer.writeUInt16LE(2, 32);
-  wavBuffer.writeUInt16LE(16, 34);
-  wavBuffer.write("data", 36);
-  wavBuffer.writeUInt32LE(pcmBuffer.length, 40);
-  pcmBuffer.copy(wavBuffer, 44);
-  return `data:audio/wav;base64,${wavBuffer.toString("base64")}`;
-}
-
-// F. Music Generation (lyria-3-clip-preview for 30s clips & lyria-3-pro-preview for full tracks)
 app.post("/api/ai/generate-music", async (req, res) => {
   const {
     prompt = "Upbeat modern Thai pop commercial background music with bright synth plucks and warm bass, 120 BPM",
@@ -1674,15 +1590,11 @@ app.post("/api/ai/generate-music", async (req, res) => {
     }
   }
 
-  // Playable commercial BGM fallback so the user always gets a working audio track
-  const wavDataUri = buildSynthesizedMusicWavDataUri(
-    selectedModel === "lyria-3-pro-preview" ? 10 : 6,
-    122
-  );
-  return res.json({
-    audio_url: wavDataUri,
-    lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: `${selectedModel} (Studio Synth Engine)`,
+  return res.status(503).json({
+    ok: false,
+    code: "MUSIC_PROVIDER_UNAVAILABLE",
+    error: "Music generation is unavailable until the selected provider returns verified audio. No synthetic track is substituted.",
+    production_ready: false,
   });
 });
 
