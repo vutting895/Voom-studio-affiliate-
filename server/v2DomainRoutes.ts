@@ -92,8 +92,8 @@ export interface SecretConnectionMetadata {
   configured: boolean;
   storage_location: "server_env_only";
   fingerprint_masked: string | null;
-  status: "ready" | "unconfigured" | "degraded" | "enforced";
-  last_verified_at: string;
+  status: "configured_unverified" | "unconfigured" | "degraded";
+  last_verified_at: string | null;
   created_date: string;
   updated_date: string;
 }
@@ -146,8 +146,8 @@ export function buildSecretConnectionsMetadata(
       configured: gemini.configured,
       storage_location: "server_env_only",
       fingerprint_masked: gemini.fingerprint,
-      status: gemini.configured ? "ready" : "unconfigured",
-      last_verified_at: now,
+      status: gemini.configured ? "configured_unverified" : "unconfigured",
+      last_verified_at: null,
       created_date: now,
       updated_date: now,
     },
@@ -161,9 +161,9 @@ export function buildSecretConnectionsMetadata(
       fingerprint_masked: supabase.fingerprint,
       status:
         supabase.configured && isAffiliatePersistenceConfigured()
-          ? "ready"
+          ? "configured_unverified"
           : "unconfigured",
-      last_verified_at: now,
+      last_verified_at: null,
       created_date: now,
       updated_date: now,
     },
@@ -175,8 +175,8 @@ export function buildSecretConnectionsMetadata(
       configured: ownerToken.configured,
       storage_location: "server_env_only",
       fingerprint_masked: ownerToken.fingerprint,
-      status: ownerToken.configured ? "enforced" : "unconfigured",
-      last_verified_at: now,
+      status: ownerToken.configured ? "configured_unverified" : "unconfigured",
+      last_verified_at: null,
       created_date: now,
       updated_date: now,
     },
@@ -188,8 +188,8 @@ export function buildSecretConnectionsMetadata(
       configured: flyToken.configured,
       storage_location: "server_env_only",
       fingerprint_masked: flyToken.fingerprint,
-      status: flyToken.configured ? "ready" : "unconfigured",
-      last_verified_at: now,
+      status: flyToken.configured ? "configured_unverified" : "unconfigured",
+      last_verified_at: null,
       created_date: now,
       updated_date: now,
     },
