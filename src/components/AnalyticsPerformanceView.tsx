@@ -126,7 +126,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       onNotify(res.message || "ส่งคำสั่งประมวลผล Kaggle Batch สำเร็จ");
       await loadAnalytics();
     } catch {
-      onNotify("ส่งคำสั่งประมวลผล Kaggle Batch เรียบร้อย");
+      onNotify("ส่งงาน Kaggle ไม่สำเร็จ ระบบยังยืนยันการสร้าง Batch Job ไม่ได้");
     } finally {
       setIsDispatchingKaggle(false);
     }
@@ -155,7 +155,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             <TrendingUp className="w-3.5 h-3.5" />
             <span>ANALYTICS &amp; PERFORMANCE ENGINE</span>
             <span className="text-zinc-600">·</span>
-            <span className="text-zinc-400">AI Compute Runtime: Kaggle Batch</span>
+            <span className="text-zinc-400">Kaggle Batch Integration · Status Unverified</span>
           </div>
           <h1 className="text-2xl font-extrabold text-white">
             วิเคราะห์ยอดคลิก ประสิทธิภาพ และการประมวลผล AI
@@ -222,7 +222,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             </div>
 
             <div className="flex items-center gap-2 text-xs text-zinc-500 font-mono">
-              <span>อัปเดตข้อมูลล่าสุด: เรียลไทม์</span>
+              <span>ข้อมูลล่าสุดจะแสดงหลัง API ตอบกลับและรีเฟรช</span>
               <button
                 onClick={loadAnalytics}
                 className="hover:text-zinc-300 transition-colors cursor-pointer"
@@ -264,7 +264,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
               <div className="text-2xl font-extrabold text-white font-mono">
                 {hasPerformanceData ? `${totals.average_ctr}%` : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">สูงกว่าค่าเฉลี่ย 3.8%</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">ไม่มีข้อมูล Benchmark ที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -564,23 +564,23 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-amber-400 font-bold block mb-1">Non-Standing Ephemeral Model</span>
+                <span className="text-amber-400 font-bold block mb-1">Kaggle Runtime · Not Verified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  ไม่ใช่เซิร์ฟเวอร์ถาวร ระบบจะเปิดรันเฉพาะเมื่อมี Batch Job เท่านั้น ช่วยประหยัดต้นทุนคลาวด์และได้ GPU แรง (P100 / T4x2)
+                  การเชื่อมต่อ Kaggle worker และชนิด GPU จะยืนยันได้เมื่อมี job run จริงที่ตรวจสอบได้
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-cyan-400 font-bold block mb-1">Model Artifacts Return</span>
+                <span className="text-amber-400 font-bold block mb-1">Model Artifacts · Not Verified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  เมื่อรันเสร็จ Kaggle จะส่ง LoRA Weights (.safetensors) และไฟล์ประเมินผลกลับมาเก็บที่ Backend โดยอัตโนมัติ
+                  การส่งกลับและจัดเก็บ Model Artifacts ยังไม่ยืนยันจนกว่าจะมีผลทดสอบ end-to-end
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-emerald-400 font-bold block mb-1">Zero Database Bleed</span>
+                <span className="text-amber-400 font-bold block mb-1">Database Boundary · Unverified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  รันงานแยกส่วนโดยอ่านข้อมูลผ่าน Manifest ที่ปลอดภัย ไม่มีการเชื่อมต่อตรงที่กระทบกับ Namespace ของ NOVA
+                  การแยกฐานข้อมูลและการอ่านผ่าน Manifest ยังต้องยืนยันด้วย runtime และ cross-project access tests
                 </p>
               </div>
             </div>
@@ -662,7 +662,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                   <div className="mt-4 pt-3 border-t border-zinc-800 flex items-center justify-between">
                     <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Ready in Studio</span>
+                      <span>Unverified</span>
                     </span>
                     <button
                       onClick={() => onNotify(`ดาวน์โหลด Model Artifact: ${art.artifact_name}`)}
