@@ -214,7 +214,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     }
   };
 
-  // Trigger Text-to-Video or Image-to-Video via gemini-omni-1.1-flash
+  // Trigger provider-backed video generation; availability and cost are unverified.
   const handleGenerateVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsGeneratingVideo(true);
@@ -452,21 +452,19 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
 
   return (
     <div className="space-y-8">
-      {/* Section 1: Free Unlimited AI Image Generator & Editor Studio */}
+      {/* Section 1: Provider-backed image generation; cost/quota unverified */}
       <section className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase tracking-wider mb-1">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>VOOM FREE AI IMAGE STUDIO · สร้างและแก้ไขรูปฟรีไม่จำกัด</span>
+              <span>GEMINI IMAGE STUDIO · PROVIDER COST/QUOTA UNVERIFIED</span>
             </div>
             <h2 className="text-xl font-bold text-white">
-              AI สร้างรูปสินค้า & แต่งภาพปกคลิปปักตะกร้าฟรี
+              AI Image Generation & Editing · Provider Availability Unverified
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              รองรับทั้งโหมดสร้างรูปฟรีไม่จำกัด (Free Flux AI), โมเดลฟรีมาตรฐาน{" "}
-              <code className="text-[#06B6D4]">gemini-nano-banana-1.5</code> และโหมดสร้าง/แก้ไขภาพ{" "}
-              <code className="text-sky-400">gemini-nano-banana-2.1</code>
+              รองรับเฉพาะ Gemini provider ที่เลือกได้; ค่าใช้จ่าย quota และ model access ยังไม่ผ่านการยืนยัน
             </p>
           </div>
 
@@ -474,8 +472,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex flex-wrap items-center gap-1.5 bg-[#0E0E11] p-1 rounded-xl border border-zinc-800">
             {(
               [
-                { id: "free", label: "สร้างรูปฟรีไม่จำกัด (Free AI)" },
-                { id: "gemini-nano-banana-1.5", label: "Nano Banana 1.5 (ฟรี)" },
+                { id: "gemini-nano-banana-1.5", label: "Gemini Nano Banana 1.5 · unverified" },
                 { id: "gemini-nano-banana-2.1", label: "Nano Banana 2.1 (สร้าง/แต่งรูป)" },
               ] as const
             ).map((eng) => (
@@ -517,7 +514,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             {/* Quick Prompt Chips */}
             <div>
               <span className="block text-[11px] text-zinc-500 mb-1.5">
-                ตัวอย่างคำสั่งยอดฮิต (คลิกเพื่อลองสร้างรูปฟรี):
+                ตัวอย่าง Prompt (คลิกเพื่อเติมข้อความ; ไม่ได้สร้างผลลัพธ์อัตโนมัติ):
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_IMAGE_PROMPTS.map((q, i) => (
@@ -628,7 +625,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                     <span>
                       {editImageBase64
                         ? "แก้ไขรูปภาพด้วย AI (Nano Banana 2.1)"
-                        : "สร้างรูปภาพ AI ฟรีทันที"}
+                        : "สร้างรูปภาพผ่าน Gemini · ตรวจสอบค่าใช้จ่ายก่อนใช้"}
                     </span>
                   </>
                 )}
@@ -658,12 +655,18 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "aspect-square"
               }`}
             >
-              <img
-                src={generatedImageUrl}
-                alt="AI generated product"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
+              {generatedImageUrl ? (
+                <img
+                  src={generatedImageUrl}
+                  alt="Provider-returned AI image"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-zinc-500">
+                  ยังไม่มีภาพที่ provider ส่งกลับมา
+                </div>
+              )}
             </div>
 
             <div className="w-full mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -671,28 +674,29 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 Engine: {lastImageModel}
               </span>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={generatedImageUrl}
-                  download={`voom-ai-${Date.now()}.png`}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                  <span>ดาวน์โหลด</span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => handleUseImageForVideo(generatedImageUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-[#06B6D4] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Film className="w-3.5 h-3.5" />
-                  <span>ทำคลิปเคลื่อนไหว</span>
-                </button>
-              </div>
+              {generatedImageUrl && (
+                <div className="flex items-center gap-2">
+                  <a
+                    href={generatedImageUrl}
+                    download={`voom-ai-${Date.now()}.png`}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
+                    <span>ดาวน์โหลด</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleUseImageForVideo(generatedImageUrl)}
+                    className="px-3 py-1.5 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-[#06B6D4] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>ทำคลิปเคลื่อนไหว</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Recent Free Generated Images Strip */}
+            {/* Recent provider-returned images */}
             {imageGallery.length > 0 && (
               <div className="w-full mt-4 pt-3 border-t border-zinc-800/80">
                 <p className="text-[11px] text-zinc-400 mb-2">
@@ -834,7 +838,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             </button>
           </form>
 
-          {/* Video Output Player */}
+          {/* Video Output · provider response only */}
           <div className="pt-2 flex justify-center">
             <div
               className={`rounded-xl overflow-hidden bg-[#0E0E11] border border-zinc-800 ${
@@ -843,15 +847,21 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "w-full aspect-video"
               }`}
             >
-              <video
-                key={generatedVideoUrl}
-                src={generatedVideoUrl}
-                controls
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
+              {generatedVideoUrl ? (
+                <video
+                  key={generatedVideoUrl}
+                  src={generatedVideoUrl}
+                  controls
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-zinc-500">
+                  ยังไม่มีวิดีโอที่ provider ส่งกลับมา
+                </div>
+              )}
             </div>
           </div>
         </section>
