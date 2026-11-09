@@ -422,8 +422,9 @@ export function registerV2DomainRoutes(
       owner_id: ownerId,
       table: "marketplace_accounts",
       accounts,
-      products: ctx.getPulledAffiliateProducts(),
-      products_source: "demo_fixture",
+      products: [],
+      products_source: "not_configured",
+      live_products_verified: false,
     });
   });
 
@@ -793,6 +794,6 @@ export function registerV2DomainRoutes(
       top_performing_hooks: [],
       error: "Performance analytics are unavailable until verified marketplace and publishing metrics are connected.",
     });
-  });;
+  });
 }
 
