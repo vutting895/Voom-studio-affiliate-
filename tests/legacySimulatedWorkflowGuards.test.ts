@@ -59,3 +59,16 @@ test("AI media endpoints never substitute stock clips or synthetic SVGs as provi
   assert.doesNotMatch(imageRoute, /buildFreeStudioSvgDataUri\(prompt/);
   assert.doesNotMatch(imageRoute, /voom-free-studio-ai/);
 });
+
+test("legacy audio transcription and series listing expose no canned or seeded records", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const transcriptionStart = source.indexOf('app.post("/api/ai/transcribe-audio"');
+  const marketplaceStart = source.indexOf("// Shopee & Lazada Affiliate Auto-Pull Store", transcriptionStart);
+  assert.ok(transcriptionStart >= 0 && marketplaceStart > transcriptionStart);
+  const transcriptionRoute = source.slice(transcriptionStart, marketplaceStart);
+  assert.match(transcriptionRoute, /AUDIO_TRANSCRIPTION_UNAVAILABLE/);
+  assert.doesNotMatch(transcriptionRoute, /สวัสดีค่ะทุกคน|hooks_extracted|captions_srt/);
+
+  assert.match(source, /let verticalSeriesProjects:\s*VerticalSeriesRecord\[\]\s*=\s*\[\]\s*;/);
+  assert.doesNotMatch(source, /series_916_ceo_01/);
+});
