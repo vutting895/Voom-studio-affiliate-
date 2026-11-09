@@ -757,9 +757,11 @@ app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
   res.json(users[idx]);
 });
 
-app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
-  users = users.filter((u) => u.id !== req.params.id);
-  res.json({ deleted: true, id: req.params.id });
+app.delete(["/api/entities/User/:id", "/entities/User/:id"], (_req, res) => {
+  return res.status(409).json({
+    error: "Owner profile deletion is disabled in single-owner mode.",
+    code: "OWNER_PROFILE_DELETE_DISABLED",
+  });
 });
 
 // ============================================================================
