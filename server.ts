@@ -1461,9 +1461,9 @@ app.post("/api/ai/generate-image", async (req, res) => {
           const mime = part.inlineData.mimeType || "image/png";
           return res.json({
             image_url: `data:${mime};base64,${part.inlineData.data}`,
-            model: "gemini-nano-banana-1.5 (สร้างรูปฟรี)",
+            model: "gemini-nano-banana-1.5",
             aspect_ratio,
-            is_free: true,
+
           });
         }
       }
@@ -1520,57 +1520,10 @@ app.post("/api/ai/generate-image", async (req, res) => {
     }
   }
 
-  // 3. Free Unlimited AI Image Engine (Pollinations Flux Server-Side Fetch -> Base64)
-  try {
-    let englishPrompt = `${prompt}, ${style_preset}, commercial product photography, studio lighting, ultra detailed, 8k`;
-    if (ai) {
-      try {
-        const trans = await ai.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: `Translate and expand this product image prompt into a concise English studio photography prompt (max 35 words, plain text only): "${prompt}" with style "${style_preset}"`,
-        });
-        if (trans.text) {
-          englishPrompt = trans.text.trim();
-        }
-      } catch {
-        // keep original prompt
-      }
-    }
-
-    const dims: Record<string, { w: number; h: number }> = {
-      "1:1": { w: 768, h: 768 },
-      "9:16": { w: 576, h: 1024 },
-      "16:9": { w: 1024, h: 576 },
-      "3:4": { w: 768, h: 1024 },
-    };
-    const { w, h } = dims[aspect_ratio] || dims["1:1"];
-    const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-      englishPrompt
-    )}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const imgResp = await fetch(fluxUrl, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (imgResp.ok) {
-      const arrayBuf = await imgResp.arrayBuffer();
-      const base64 = Buffer.from(arrayBuf).toString("base64");
-      const contentType = imgResp.headers.get("content-type") || "image/jpeg";
-      return res.json({
-        image_url: `data:${contentType};base64,${base64}`,
-        model: "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)",
-        aspect_ratio,
-        is_free: true,
-      });
-    }
-  } catch {
-    // Fall through to Instant Studio SVG synthesizer
-  }
-
-  return res.status(502).json({
-    error: "Image provider did not return an image. No synthetic poster was substituted.",
-    code: "AI_EMPTY_OUTPUT",
+  return res.status(503).json({
+    error: "No approved image provider returned an image. External fallback providers are disabled.",
+    code: "IMAGE_GENERATION_UNAVAILABLE",
+    execution_implemented: false,
   });
 });
 
@@ -3564,7 +3517,7 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
 
 app.get("/api/system/setup-status", async (_req, res) => {
   const geminiKey = process.env.GEMINI_API_KEY;
-  const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
+  const geminiConfigured = Boolean(geminiKey && !["MY_GEMINI_API_KEY", "YOUR_GEMINI_API_KEY"].includes(geminiKey));
   const persistenceHealth = await checkAffiliatePersistence();
 
   res.json({
@@ -3574,7 +3527,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "fallback_preview",
+        status: geminiConfigured ? "configured_unverified" : "unconfigured",
         models: [
           "gemini-3-flash-preview",
           "gemini-3.1-flash-image-preview",
@@ -3582,8 +3535,8 @@ app.get("/api/system/setup-status", async (_req, res) => {
           "lyria-3-pro-preview",
         ],
         note: geminiConfigured
-          ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+          ? "พบ GEMINI_API_KEY ใน Environment แล้ว แต่ยังไม่ได้ยืนยัน provider authentication และ model access"
+          : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ไม่มีการใช้ข้อมูลจำลองแทนผลลัพธ์ AI",
       },
       firebase_cloud: {
         configured: false,
