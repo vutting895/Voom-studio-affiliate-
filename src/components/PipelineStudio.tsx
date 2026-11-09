@@ -124,43 +124,9 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const [publishMode, setPublishMode] = useState<"now" | "schedule">("now");
   const [scheduleTime, setScheduleTime] = useState("20:30");
 
-  const handleConnectAllChannels = async () => {
-    setConnectingAll(true);
-    try {
-      await apiClient.functions.channelStatus({ action: "connect_all" });
-      setSelectedChannels(["tiktok", "youtube", "instagram", "facebook"]);
-      setAutoPost(true);
-      await onRefresh();
-      onNotify(
-        "เชื่อมต่อครบทั้ง 4 บัญชี (TikTok, YouTube Shorts, IG Reels, Facebook Page) พร้อมเปิดระบบโพสต์อัตโนมัติทันทีที่สร้างคลิปเสร็จ!"
-      );
-    } catch (err: any) {
-      onNotify(`เชื่อมต่อไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setConnectingAll(false);
-    }
+  const handleConnectAllChannels = () => {
+    onNotify("Social OAuth and channel connection are disabled until provider and token-storage verification is complete.");
   };
-
-  // Shopee & Lazada Affiliate Login & Auto-Pull State
-  const [mpAccounts, setMpAccounts] = useState<MarketplaceAccount[]>([]);
-  const [pulledProducts, setPulledProducts] = useState<PulledAffiliateProduct[]>([]);
-  const [mpFilter, setMpFilter] = useState<"all" | MarketplaceType>("all");
-  const [mpModalOpen, setMpModalOpen] = useState(false);
-  const [mpModalInitial, setMpModalInitial] = useState<MarketplaceType>("shopee");
-  const [isPullingMp, setIsPullingMp] = useState(false);
-  const [showAffiliateDrawer, setShowAffiliateDrawer] = useState(true);
-
-  useEffect(() => {
-    authenticatedFetch("/api/marketplace/accounts")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.ok) {
-          setMpAccounts(data.accounts || []);
-          setPulledProducts(data.products || []);
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   const handleOpenMpModal = (mp: MarketplaceType = "shopee") => {
     setMpModalInitial(mp);
@@ -399,34 +365,8 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   };
 
   // Publish or Schedule from PublishPanel
-  const handlePublishPanelSubmit = async (project: VideoProject) => {
-    if (publishChannels.length === 0) {
-      onNotify("กรุณาเลือกอย่างน้อย 1 ช่องทางสำหรับโพสต์");
-      return;
-    }
-    setPublishingId(project.id);
-    try {
-      await apiClient.functions.publishPost({
-        project_id: project.id,
-        platforms: publishChannels,
-        scheduled_at: publishMode === "schedule" ? scheduleTime : "ทันที",
-        publish_immediately: publishMode === "now",
-      });
-      await onRefresh();
-      onNotify(
-        publishMode === "now"
-          ? `โพสต์คลิปไปยัง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-          : `ตั้งเวลาโพสต์ (${scheduleTime} น.) ลง ${publishChannels
-              .map((c) => PLATFORM_META[c].short)
-              .join(", ")} เรียบร้อยแล้ว`
-      );
-    } catch (err: any) {
-      onNotify(`โพสต์ไม่สำเร็จ: ${err.message}`);
-    } finally {
-      setPublishingId(null);
-    }
+  const handlePublishPanelSubmit = (_project: VideoProject) => {
+    onNotify("Social publishing is disabled until OAuth, durable scheduling, and publisher-worker verification are complete.");
   };
 
   const handleCopyCaption = async (plat: PlatformType, project: VideoProject) => {
