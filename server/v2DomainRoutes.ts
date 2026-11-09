@@ -350,9 +350,9 @@ export function registerV2DomainRoutes(
           : "not_ready",
       checked_at: new Date().toISOString(),
       architecture: {
-        owner_id_enforced: "request_owner_resolution_used; tenant isolation not independently verified",
+        owner_id_enforced: "not_verified",
         rls_enabled: "not_verified",
-        server_only_tokens: "implementation_claim; secret-vault verification pending",
+        server_only_tokens: "not_verified",
         local_json_fallback_removed: "not_verified",
         storage_bucket: SUPABASE_MEDIA_BUCKET,
         queue_retry_idempotency: "in_memory_only; durable worker not verified",
@@ -360,7 +360,7 @@ export function registerV2DomainRoutes(
       },
       readiness_matrix: {
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
+          status: ownerGate.enforced ? "enforced" : "not_enforced",
           mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
         },
         video_project_api: {
@@ -373,7 +373,7 @@ export function registerV2DomainRoutes(
             ? persistence.reachable
               ? "ready"
               : "unreachable"
-            : "unconfigured_dev",
+            : "unconfigured",
           configured: persistence.configured,
           reachable: persistence.reachable,
           has_snapshot: persistence.hasSnapshot,
