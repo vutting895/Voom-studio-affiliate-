@@ -572,21 +572,21 @@ app.delete(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res
 app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
-  const created = items.map((item) => ({
-    id: item.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
+  const tenantId = (req as any).tenantId as string;
+  const created = items.map((item) => normalizeUnverifiedScheduledPost({
+    ...item,
+    id: item.id || ("sp_" + crypto.randomUUID()),
     project_id: item.project_id || "",
     platform: item.platform || "tiktok",
-    ...item,
-    status: "queued",
+    status: "needs_connection",
     published_url: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: (req as any).tenantId,
+    created_by_id: tenantId,
   }));
   scheduledPosts = [...created, ...scheduledPosts];
-  res.status(201).json(created);
+  return res.status(201).json(created);
 });
-
 app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
