@@ -575,3 +575,17 @@ test("fleet and automation screens expose read-only state without OAuth or publi
   assert.equal(automationSource.includes("?? 4"), false);
   assert.match(automationSource, /Auto-Pilot · Disabled/);
 });
+
+
+test("schedule queue is read-only while publishing and connector setup are disabled", () => {
+  const scheduleSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "ScheduleQueue.tsx"),
+    "utf-8"
+  );
+  assert.equal(scheduleSource.includes("apiClient"), false);
+  assert.equal(scheduleSource.includes("publishDuePosts"), false);
+  assert.equal(scheduleSource.includes("connectorToken"), false);
+  assert.equal(scheduleSource.includes("window.open"), false);
+  assert.match(scheduleSource, /Scheduling and Publishing · Disabled/);
+  assert.match(scheduleSource, /Scheduled Post Records · Read Only/);
+});
