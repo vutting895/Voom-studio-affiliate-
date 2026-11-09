@@ -10,7 +10,6 @@ interface SeriesEpisodeRecord {
   video_url?: string;
   keyframe_url?: string;
   scheduled_time_slot?: string;
-  estimated_views?: string;
 }
 
 interface VerticalSeriesRecord {
@@ -42,7 +41,7 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
   const [seriesList, setSeriesList] = useState<VerticalSeriesRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadSeries = async () => {
+  const loadSeries = React.useCallback(async () => {
     setLoading(true);
     try {
       const response = await authenticatedFetch("/api/series");
@@ -59,11 +58,11 @@ export const VerticalSeriesStudio: React.FC<VerticalSeriesStudioProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [onNotify]);
 
   useEffect(() => {
     void loadSeries();
-  }, []);
+  }, [loadSeries]);
 
   const refresh = async () => {
     await loadSeries();
