@@ -395,7 +395,7 @@ export function registerV2DomainRoutes(
       session: {
         owner_id: ownerId,
         owner_email: verification.ownerEmail,
-        role: "admin",
+        role: "unverified",
       },
     });
   });
