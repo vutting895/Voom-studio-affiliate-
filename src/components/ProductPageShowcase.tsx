@@ -217,7 +217,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
                 SECTION 07
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                7. ระบบหลักสมบูรณ์
+                7. โมดูลหลักที่อยู่ระหว่างพัฒนา
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1">
