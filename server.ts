@@ -4279,7 +4279,6 @@ app.post("/api/marketplace/logout", (req, res) => {
     ...marketplaceAccounts[mp],
     status: "disconnected",
     auto_pull_enabled: false,
-    last_synced_at: new Date().toISOString(),
   };
 
   res.json({
@@ -4814,7 +4813,8 @@ app.get("/api/system/setup-status", async (_req, res) => {
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "fallback_preview",
+        status: geminiConfigured ? "configured_unverified" : "unconfigured",
+        models_verified: false,
         models: [
           "gemini-3-flash-preview",
           "gemini-3.1-flash-image-preview",
@@ -4822,8 +4822,8 @@ app.get("/api/system/setup-status", async (_req, res) => {
           "lyria-3-pro-preview",
         ],
         note: geminiConfigured
-          ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+          ? "พบ GEMINI_API_KEY ใน environment แต่ยังไม่ได้ยืนยัน provider authentication, model access หรือการเรียกใช้งานจริง"
+          : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ไม่มีการรับรองผลลัพธ์ AI จาก fallback preview",
       },
       firebase_cloud: {
         configured: false,
@@ -4834,39 +4834,41 @@ app.get("/api/system/setup-status", async (_req, res) => {
         note: "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime",
       },
       marketplace_affiliate: {
-        configured:
-          marketplaceAccounts.shopee.status === "connected" ||
-          marketplaceAccounts.lazada.status === "connected",
+        configured: false,
         status: "not_connected",
+        provider_connection_verified: false,
         shopee: marketplaceAccounts.shopee,
         lazada: marketplaceAccounts.lazada,
-        pulled_products_count: pulledAffiliateProducts.length,
+        pulled_products_count: 0,
+        products_source: "not_configured",
+        note: "Marketplace OAuth/API integration is disabled; affiliate IDs or tracking tags do not establish provider authentication.",
       },
       supabase_persistence: {
         configured: persistenceHealth.configured,
         reachable: persistenceHealth.reachable,
         status: persistenceHealth.configured
           ? persistenceHealth.reachable
-            ? "ready"
+            ? "reachable_unverified"
             : "degraded"
-          : "in_memory_dev",
-        note: persistenceHealth.configured
-          ? "เชื่อมต่อฐานข้อมูลหลัก Supabase สำเร็จ"
-          : "โหมดพัฒนาใช้ In-Memory Store (กำหนดค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY สำหรับ Production)",
+          : "unconfigured",
+        note: persistenceHealth.configured && persistenceHealth.reachable
+          ? "Supabase endpoint/snapshot store is reachable; domain schema, RLS, tenant isolation, backup and restore are not verified."
+          : "Supabase persistence is not verified; production readiness remains blocked.",
       },
       social_safety_gate: {
         configured: true,
         status: "enforced_queue_only",
         publishing_enabled: false,
         auto_post_forced_false: true,
-        note: "เปิดระบบนิรภัย Fail-Closed Queue-Only: คิวโพสต์ทั้งหมดถูกจัดเก็บในสถานะ queued เพื่อตรวจสอบก่อนเผยแพร่จริง",
+        note: "Publishing and auto-publishing are disabled. Queued-post persistence and provider-side publishing are separate release gates and are not verified here.",
       },
     },
     counts: {
       video_projects: videoProjects.length,
       vertical_series: verticalSeriesProjects.length,
       scheduled_posts: scheduledPosts.length,
-      affiliate_products: pulledAffiliateProducts.length,
+      affiliate_products: 0,
+      affiliate_products_source: "not_configured",
     },
   });
 });
@@ -4894,21 +4896,19 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
     };
   }
 
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
     };
   }
 
