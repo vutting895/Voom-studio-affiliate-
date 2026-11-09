@@ -160,15 +160,15 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
-test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
+test("local and database boot states never synthesize demo business records", () => {
   const demo = createDemoSeedState();
-  assert.ok(demo.videoProjects.length >= 3);
+  assert.deepEqual(demo.videoProjects, []);
   for (const project of demo.videoProjects) {
     assert.equal(project.auto_post, false, `Demo project ${project.id} must have auto_post=false`);
   }
   assert.deepEqual(demo.scheduledPosts, []);
 
-  // Database-backed first boot starts clean without demo seed leakage
+  assert.equal(demo.users.length, 0);\n  assert.deepEqual(demo.scheduledPosts, []);\n\n  // Database-backed first boot starts clean without demo seed leakage
   const cleanDbBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
@@ -179,7 +179,7 @@ test("demo seed state enforces auto_post=false and isolates demo records from da
   assert.deepEqual(cleanDbBoot.scheduledPosts, []);
   assert.deepEqual(cleanDbBoot.users, []);
 
-  // Persisted snapshot normalizes unverified posted statuses to needs_connection
+  const localBoot = resolveInitialAffiliateState({ nodeEnv: "development", persistenceConfigured: false, persistedState: null });\n  assert.equal(localBoot.source, "clean_local_init");\n  assert.deepEqual(localBoot.videoProjects, []);\n  assert.deepEqual(localBoot.users, []);\n\n  // Persisted snapshot normalizes unverified posted statuses to needs_connection
   const persistedBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
@@ -336,3 +336,17 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 });
 
 
+
+test("server startup collections contain no fabricated business, media, automation, or Kaggle records", () => {
+ const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+ const routesSource = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+ assert.match(serverSource, /let videoProjects: VideoProject\\[\\] = \\[\\];/);
+ assert.match(serverSource, /let users: UserRecord\\[\\] = \\[\\];/);
+ assert.match(serverSource, /let verticalSeriesProjects: VerticalSeriesRecord\\[\\] = \\[\\];/);
+ assert.equal(serverSource.includes("auto_post: true"), false);
+ assert.match(routesSource, /const initialMedia: MediaAssetRecord\\[\\] = \\[\\];/);
+ assert.match(routesSource, /const automationRules: AutomationRuleRecord\\[\\] = \\[\\];/);
+ assert.match(routesSource, /const auditLogs: AuditLogRecord\\[\\] = \\[\\];/);
+ assert.match(routesSource, /const kaggleArtifacts = \\[\\];/);
+ assert.match(routesSource, /const initialKaggleJobs: any\\[\\] = \\[\\];/);
+});
