@@ -164,7 +164,7 @@ const LEGACY_DEMO_VIDEO_PROJECT_IDS = new Set([
 ]);
 
 function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
-  const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\\.co|sampleVideos)/i.test(project.video_url);
+  const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(project.video_url);
   const unverifiedReadyState = project.status === "ready" || project.status === "rendering";
   return {
     ...project,
@@ -178,7 +178,7 @@ function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
 }
 
 function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
-  const hasStockMedia = typeof post.video_url === "string" && /(?:mixkit\\.co|sampleVideos)/i.test(post.video_url);
+  const hasStockMedia = typeof post.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(post.video_url);
   return {
     ...post,
     status: post.status === "failed" ? "failed" : "needs_connection",
