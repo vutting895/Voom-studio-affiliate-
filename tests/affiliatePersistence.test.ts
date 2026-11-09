@@ -455,3 +455,28 @@ test("active Affiliate routes fail closed instead of fabricating owner, product,
   assert.match(dashboardSource, /useState<string>\("UNVERIFIED"\)/);
   assert.equal(dashboardSource.includes("DATABASE: ISOLATED FROM NOVA"), false);
 });
+
+
+test("server AI and publishing fallbacks never fabricate successful outputs", () => {
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const v2RoutesSource = fs.readFileSync(
+    path.join(process.cwd(), "server", "v2DomainRoutes.ts"),
+    "utf-8"
+  );
+
+  assert.equal(serverSource.includes("pollinations.ai"), false);
+  assert.equal(serverSource.includes("buildSynthesizedMusicWavDataUri"), false);
+  assert.equal(serverSource.includes("พร้อมลุยเลยครับ!"), false);
+  assert.equal(serverSource.includes("fallback_video_url"), false);
+  assert.match(serverSource, /status: "needs_connection"/);
+  assert.match(serverSource, /auto_post: false/);
+  assert.match(serverSource, /configured_unverified/);
+
+  assert.equal(v2RoutesSource.includes("usr_01"), false);
+  assert.equal(v2RoutesSource.includes("vp_8849201a"), false);
+  assert.equal(v2RoutesSource.includes("kaggle_gpu_p100"), false);
+  assert.equal(v2RoutesSource.includes("demo_fixture"), false);
+  assert.match(v2RoutesSource, /data_source: "no_verified_metrics"/);
+  assert.match(v2RoutesSource, /code: "KAGGLE_DISPATCH_UNAVAILABLE"/);
+  assert.match(v2RoutesSource, /code: "MEDIA_STORAGE_UNAVAILABLE"/);
+});
