@@ -527,11 +527,24 @@ test("dashboard, analytics, and showcase expose no fabricated performance or rea
     assert.equal(dashboardSource.includes(sample), false);
     assert.equal(analyticsSource.includes(sample), false);
   }
-  assert.equal(analyticsSource.includes("Veo 3.8 Flash อิงตามพฤติกรรมผู้บริโภค"), false);
+  assert.equal(analyticsSource.includes("วิเคราะห์โดย Gemini 3.8 Flash อิงตามพฤติกรรมผู้บริโภคในไทย"), false);
   assert.equal(analyticsSource.includes("โพสต์ช่วงเวลา 12:15 และ 20:45"), false);
   assert.equal(landingSource.includes("ทุก 3 นาที auto-pilot"), false);
   assert.equal(landingSource.includes("Pipeline ที่ทำงานจริง"), false);
   assert.equal(productPageSource.includes("2026-11-07 · Verified"), false);
   assert.equal(productPageSource.includes("RLS สมบูรณ์"), false);
   assert.match(productPageSource, /Source review only/);
+});
+
+
+test("social channel UI does not initiate OAuth or imply provider verification", () => {
+  const socialSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "SocialMediaManagementView.tsx"),
+    "utf-8"
+  );
+  assert.equal(socialSource.includes("apiClient.functions.oauthLoginUrl"), false);
+  assert.equal(socialSource.includes("window.open("), false);
+  assert.equal(socialSource.includes("เชื่อมต่อ OAuth ปลอดภัย"), false);
+  assert.match(socialSource, /OAuth ปิดใช้งาน/);
+  assert.match(socialSource, /API CONNECTED · UNVERIFIED/);
 });
