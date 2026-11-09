@@ -136,6 +136,7 @@ interface ScheduledPost {
   platform: "tiktok" | "youtube" | "instagram" | "facebook";
   caption?: string;
   video_url?: string;
+  legacy_video_url?: string;
   scheduled_at?: string;
   status: "queued" | "posted" | "failed" | "needs_connection";
   legacy_status?: "queued" | "posted" | "failed" | "needs_connection";
@@ -200,6 +201,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
     verification_status: mustDowngrade ? "not_verified" : post.verification_status,
     status: post.status === "failed" ? "failed" : "needs_connection",
     video_url: hasStockMedia ? undefined : post.video_url,
+    legacy_video_url: hasStockMedia ? (post.legacy_video_url || post.video_url) : post.legacy_video_url,
     published_url: undefined,
     error: mustDowngrade
       ? "Legacy publication or queue state is unverified; historical status and URL are retained for audit."
