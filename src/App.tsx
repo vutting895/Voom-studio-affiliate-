@@ -93,92 +93,6 @@ type ActiveView =
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
-const INITIAL_DEMO_PROJECTS: VideoProject[] = [
-  {
-    id: "vp_8849201a",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    marketplace: "shopee",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    tone: "อบอุ่น น่าเชื่อถือ ป้ายยาของใช้ในครัวคุณภาพพรีเมียม",
-    hook: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองแท้ตีมือใบนี้เลย กระจายความร้อนดีมาก!",
-    voiceover_text:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี!",
-    video_prompt:
-      "Close-up cinematic shot of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a sunlit modern kitchen, warm steam rising, 9:16 vertical video.",
-    caption_tiktok:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    channels: ["tiktok", "youtube", "instagram"],
-    auto_post: false,
-    status: "ready",
-    created_date: "2026-10-30T08:15:00Z",
-    updated_date: "2026-10-30T08:18:22Z",
-  },
-  {
-    id: "vp_7721904b",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    marketplace: "lazada",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    tone: "กระชับ ทันสมัย แก้ปัญหาปวดหลังตรงจุด",
-    hook: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม? เปลี่ยนเก้าอี้ตัวเดียวจบ!",
-    voiceover_text:
-      "ชาวออฟฟิศที่นั่งหน้าคอมนานๆ จนปวดเอว ต้องลองเก้าอี้ Ergonomic ตัวนี้เลย มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง เอนนอนพักสายตาได้ถึง 135 องศา กดตะกร้าซ้ายมือได้เลย!",
-    video_prompt:
-      "Modern home office desk setup with Thai creator reclining comfortably on a sleek black ergonomic chair with lumbar support, 9:16 vertical video.",
-    caption_tiktok:
-      "ใครทำงานหน้าคอมทั้งวันแล้วปวดหลังปวดเอว ต้องจัดเก้าอี้สุขภาพตัวนี้เลย นั่งสบายมาก #เก้าอี้เพื่อสุขภาพ #WorkFromHome #ของดีบอกต่อ #Lazadaป้ายยา",
-    hashtags: ["#เก้าอี้เพื่อสุขภาพ", "#WorkFromHome", "#ปักตะกร้า", "#LazadaTH"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-308-large.mp4",
-    channels: ["tiktok", "facebook"],
-    auto_post: false,
-    status: "ready",
-    created_date: "2026-10-30T09:20:00Z",
-    updated_date: "2026-10-30T09:24:10Z",
-  },
-];
-
-const INITIAL_DEMO_CHANNELS: ChannelConnection[] = [
-  {
-    id: "ch_01",
-    platform: "tiktok",
-    account_handle: "@thai_kitchen_living (ครัวไทยแม่บ้าน)",
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    status: "connected",
-    proxy_region: "Bangkok (AIS Fiber)",
-    daily_limit: 6,
-    posts_today: 0,
-
-  },
-  {
-    id: "ch_02",
-    platform: "tiktok",
-    account_handle: "@ergowork_official (รีวิวโต๊ะคอมชาวออฟฟิศ)",
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    status: "connected",
-    proxy_region: "Chiang Mai (True Giga)",
-    daily_limit: 6,
-    posts_today: 0,
-
-  },
-];
-
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("products");
   const [portfolioInitialTab, setPortfolioInitialTab] = useState<
@@ -188,10 +102,10 @@ export default function App() {
     string | undefined
   >(undefined);
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
-  const [projects, setProjects] = useState<VideoProject[]>(INITIAL_DEMO_PROJECTS);
+  const [projects, setProjects] = useState<VideoProject[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
-  const [channels, setChannels] = useState<ChannelConnection[]>(INITIAL_DEMO_CHANNELS);
+  const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
     enabled: false,
     interval_seconds: 180,
