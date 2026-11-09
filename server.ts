@@ -1625,11 +1625,10 @@ app.post("/api/ai/chat", async (req, res) => {
       reply: response.text || "",
       model: selectedModel,
     });
-  } catch (err: any) {
-    res.status(400).json({
-      error:
-        err?.message ||
-        `Error calling ${selectedModel}. If using gemini-4-argon, ensure a billing-enabled API key is configured in Settings > Secrets.`,
+  } catch {
+    res.status(502).json({
+      error: "Gemini chat provider failed.",
+      code: "AI_PROVIDER_FAILED",
     });
   }
 });
