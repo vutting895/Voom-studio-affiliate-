@@ -1452,14 +1452,21 @@ app.post("/api/ai/chat", async (req, res) => {
   const allowedModels = ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
   const selectedModel = allowedModels.includes(model) ? model : "gemini-3.8-flash";
 
+  const latestUserMessage =
+    Array.isArray(messages) && typeof messages[messages.length - 1]?.text === "string"
+      ? messages[messages.length - 1].text.trim()
+      : "";
+  if (!latestUserMessage) {
+    return res.status(400).json({ ok: false, code: "CHAT_MESSAGE_REQUIRED", error: "A non-empty latest user message is required." });
+  }
+
   const ai = getGenAI();
   if (!ai) {
-    return res.json({
-      reply:
-        "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! (คุณสามารถตั้งค่า GEMINI_API_KEY ใน Settings > Secrets เพื่อเปิดใช้งานการประมวลผลสดจากโมเดล " +
-        selectedModel +
-        ")",
-      model: selectedModel,
+    return res.status(503).json({
+      ok: false,
+      code: "AI_PROVIDER_NOT_CONFIGURED",
+      error: "AI chat is unavailable until a Gemini API key is configured and verified.",
+      production_ready: false,
     });
   }
 
@@ -1468,9 +1475,6 @@ app.post("/api/ai/chat", async (req, res) => {
       role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.text }],
     }));
-    const latestUserMessage =
-      messages[messages.length - 1]?.text || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok หน่อย";
-
     const chat = ai.chats.create({
       model: selectedModel,
       history: historyContents,
