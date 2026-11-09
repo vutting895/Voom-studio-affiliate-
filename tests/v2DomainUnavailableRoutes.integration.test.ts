@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
@@ -44,6 +45,19 @@ async function withTestServer(run: (baseUrl: string) => Promise<void>) {
     });
   }
 }
+
+
+test("active server V2 routes use only the verified marketplace product store", async () => {
+  const serverSource = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const routeRegistrationStart = serverSource.indexOf("registerV2DomainRoutes(app, {");
+  assert.notEqual(routeRegistrationStart, -1, "active server must register V2 routes");
+  const routeRegistrationEnd = serverSource.indexOf("getAutoPilotState:", routeRegistrationStart);
+  assert.notEqual(routeRegistrationEnd, -1, "V2 route registration must include its state providers");
+  const registration = serverSource.slice(routeRegistrationStart, routeRegistrationEnd);
+
+  assert.match(registration, /getPulledAffiliateProducts:\s*\(\)\s*=>\s*pulledAffiliateProducts/);
+  assert.doesNotMatch(registration, /prod_shopee_brass_pot|prod_lazada_ergo_chair|prod_shopee_collagen_tripeptide|prod_tiktok_wireless_mic/);
+});
 
 test("unsupported AI, media, and Kaggle operations fail closed instead of fabricating success", { timeout: 15000 }, async () => {
   await withTestServer(async (baseUrl) => {
