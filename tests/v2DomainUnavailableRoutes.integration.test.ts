@@ -77,14 +77,28 @@ test("session metadata does not claim unverified RLS or token isolation", { time
     assert.equal(response.status, 200);
     const body = await response.json() as {
       session?: {
+        role?: string;
         multi_tenant_isolation?: string;
         server_token_isolation?: string;
         rls_claim_sub?: string;
       };
     };
+    assert.equal(body.session?.role, "unverified");
     assert.equal(body.session?.multi_tenant_isolation, "not_verified");
     assert.equal(body.session?.server_token_isolation, "not_verified");
     assert.equal(body.session?.rls_claim_sub, undefined);
+
+    const socialResponse = await fetch(baseUrl + "/api/social/accounts");
+    assert.equal(socialResponse.status, 200);
+    const social = await socialResponse.json() as { server_token_isolation?: string; publishing_enabled?: boolean };
+    assert.equal(social.server_token_isolation, "not_verified");
+    assert.equal(social.publishing_enabled, false);
+
+    const secretsResponse = await fetch(baseUrl + "/api/secrets/connections");
+    assert.equal(secretsResponse.status, 200);
+    const secrets = await secretsResponse.json() as { server_only_token_storage?: string; raw_secrets_exposed?: boolean };
+    assert.equal(secrets.server_only_token_storage, "not_verified");
+    assert.equal(secrets.raw_secrets_exposed, false);
   });
 });
 
