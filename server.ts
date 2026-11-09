@@ -596,13 +596,13 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
     if (!patch || !patch.id) continue;
     const idx = scheduledPosts.findIndex((p) => p.id === patch.id);
     if (idx !== -1) {
-      scheduledPosts[idx] = {
+      scheduledPosts[idx] = normalizeUnverifiedScheduledPost({
         ...scheduledPosts[idx],
         ...patch,
-        status: patch.status === "posted" ? "queued" : (patch.status || scheduledPosts[idx].status),
+        created_by_id: scheduledPosts[idx].created_by_id,
         published_url: undefined,
         updated_date: now,
-      };
+      });
       updatedRecords.push(scheduledPosts[idx]);
     }
   }
@@ -626,13 +626,13 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = {
+      const next = normalizeUnverifiedScheduledPost({
         ...item,
         ...cleanPatch,
-        status: cleanPatch.status === "posted" ? "queued" : (cleanPatch.status || item.status),
+        created_by_id: item.created_by_id,
         published_url: undefined,
         updated_date: now,
-      };
+      });
       updatedRecords.push(next);
       return next;
     }
