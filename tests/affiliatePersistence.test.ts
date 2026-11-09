@@ -340,13 +340,13 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 test("server startup collections contain no fabricated business, media, automation, or Kaggle records", () => {
  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
  const routesSource = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
- assert.match(serverSource, /let videoProjects: VideoProject\\[\\] = \\[\\];/);
- assert.match(serverSource, /let users: UserRecord\\[\\] = \\[\\];/);
- assert.match(serverSource, /let verticalSeriesProjects: VerticalSeriesRecord\\[\\] = \\[\\];/);
+ assert.ok(serverSource.includes("let videoProjects: VideoProject[] = [];"));
+ assert.ok(serverSource.includes("let users: UserRecord[] = [];"));
+ assert.ok(serverSource.includes("let verticalSeriesProjects: VerticalSeriesRecord[] = [];"));
  assert.equal(serverSource.includes("auto_post: true"), false);
- assert.match(routesSource, /const initialMedia: MediaAssetRecord\\[\\] = \\[\\];/);
- assert.match(routesSource, /const automationRules: AutomationRuleRecord\\[\\] = \\[\\];/);
- assert.match(routesSource, /const auditLogs: AuditLogRecord\\[\\] = \\[\\];/);
- assert.match(routesSource, /const kaggleArtifacts = \\[\\];/);
- assert.match(routesSource, /const initialKaggleJobs: any\\[\\] = \\[\\];/);
+ assert.ok(routesSource.includes("const initialMedia: MediaAssetRecord[] = [];"));
+ assert.ok(routesSource.includes("const automationRules: AutomationRuleRecord[] = [];"));
+ assert.ok(routesSource.includes("const auditLogs: AuditLogRecord[] = [];"));
+ assert.ok(routesSource.includes("const kaggleArtifacts = [];"));
+ assert.ok(routesSource.includes("const initialKaggleJobs: any[] = [];"));
 });
