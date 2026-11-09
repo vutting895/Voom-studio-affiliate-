@@ -418,3 +418,40 @@ test("server startup collections contain no fabricated business, media, automati
  assert.ok(routesSource.includes("const kaggleArtifacts = [];"));
  assert.ok(routesSource.includes("const initialKaggleJobs: any[] = [];"));
 });
+
+
+test("active Affiliate routes fail closed instead of fabricating owner, product, video, series, or analytics data", () => {
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const analyticsSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "AnalyticsPerformanceView.tsx"),
+    "utf-8"
+  );
+  const dashboardSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "DashboardView.tsx"),
+    "utf-8"
+  );
+
+  assert.equal(serverSource.includes("usr_01"), false);
+  assert.equal(serverSource.includes("vp_01"), false);
+  assert.equal(serverSource.includes("sp_01"), false);
+  assert.equal(serverSource.includes("fallback_video_url"), false);
+  assert.equal(serverSource.includes("Preview Fallback"), false);
+  assert.equal(serverSource.includes("restored-affiliate-product"), false);
+  assert.equal(serverSource.includes("สินค้าใหม่จากลิงก์"), false);
+  assert.equal(serverSource.includes("สินค้า Bulk Import"), false);
+  assert.equal(serverSource.includes("สินค้าปักตะกร้า"), false);
+
+  assert.match(serverSource, /code: "PRODUCT_ANALYSIS_UNAVAILABLE"/);
+  assert.match(serverSource, /code: "VIDEO_RENDERING_NOT_IMPLEMENTED"/);
+  assert.match(serverSource, /code: "CONTENT_IDEATION_NOT_IMPLEMENTED"/);
+  assert.match(serverSource, /code: "IDEATION_EXECUTION_DISABLED"/);
+  assert.match(serverSource, /code: "SERIES_GENERATION_NOT_IMPLEMENTED"/);
+  assert.match(serverSource, /code: "SERIES_EXPORT_DISABLED"/);
+  assert.match(serverSource, /created_by_id: ownerId/);
+
+  assert.equal(analyticsSource.includes("สูงกว่าค่าเฉลี่ย 3.8%"), false);
+  assert.equal(analyticsSource.includes("อัปเดตข้อมูลล่าสุด: เรียลไทม์"), false);
+  assert.match(analyticsSource, /ส่งงาน Kaggle ไม่สำเร็จ/);
+  assert.match(dashboardSource, /useState<string>\("UNVERIFIED"\)/);
+  assert.equal(dashboardSource.includes("DATABASE: ISOLATED FROM NOVA"), false);
+});
