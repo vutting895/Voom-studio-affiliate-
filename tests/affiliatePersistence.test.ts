@@ -589,3 +589,21 @@ test("schedule queue is read-only while publishing and connector setup are disab
   assert.match(scheduleSource, /Scheduling and Publishing · Disabled/);
   assert.match(scheduleSource, /Scheduled Post Records · Read Only/);
 });
+
+
+test("pipeline studio and product analysis do not infer product facts from a URL", () => {
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const pipelineSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "PipelineStudio.tsx"),
+    "utf-8"
+  );
+
+  assert.match(serverSource, /code: "PRODUCT_SOURCE_NOT_VERIFIED"/);
+  assert.equal(serverSource.includes("สกัดจาก URL และบริบทสินค้า"), false);
+  assert.equal(pipelineSource.includes("apiClient"), false);
+  assert.equal(pipelineSource.includes("authenticatedFetch"), false);
+  assert.equal(pipelineSource.includes("@suwapat_"), false);
+  assert.equal(pipelineSource.includes("฿1,990"), false);
+  assert.equal(pipelineSource.includes("MarketplaceAffiliateModal"), false);
+  assert.match(pipelineSource, /Pipeline Studio · Read Only/);
+});
