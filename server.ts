@@ -1410,15 +1410,13 @@ app.post("/api/ai/generate-video", async (req, res) => {
   }
 });
 
-// Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
-
-// B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
+// B. Create & Edit Images (Gemini provider-backed only)
 app.post("/api/ai/generate-image", async (req, res) => {
   const {
     prompt,
     aspect_ratio = "1:1",
     style_preset = "Photorealistic Commercial Studio",
-    engine = "free",
+    engine = "gemini-nano-banana-1.5",
     image_size = "1K",
     image_base64,
     image_mime_type = "image/png",
@@ -1431,7 +1429,7 @@ app.post("/api/ai/generate-image", async (req, res) => {
   const seed = Math.floor(100000 + Math.random() * 900000);
 
   // 1. Try Free Default Gemini Image Model (gemini-nano-banana-1.5) when API key is available
-  if (ai && (engine === "gemini-nano-banana-1.5" || engine === "free" || image_base64)) {
+  if (ai && (engine === "gemini-nano-banana-1.5" || image_base64)) {
     try {
       const parts: any[] = [];
       if (image_base64) {
@@ -1680,8 +1678,6 @@ app.post("/api/ai/search-grounding", async (req, res) => {
     sources: [],
   });
 });
-
-// Helper: Synthesize a playable stereo commercial BGM WAV Data-URI when Lyria stream is offline/no-billing
 
 // Helper: Wrap raw 16-bit PCM buffer into a browser-playable WAV Data-URI
 function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
