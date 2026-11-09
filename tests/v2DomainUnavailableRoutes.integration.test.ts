@@ -101,8 +101,14 @@ test("read-only job and media endpoints expose no seeded fixture records", { tim
 
 test("readiness endpoint never claims production readiness without verified release gates", { timeout: 15000 }, async () => {
   await withTestServer(async (baseUrl) => {
+    const livenessResponse = await fetch(baseUrl + "/api/healthz");
+    assert.equal(livenessResponse.status, 200);
+    const liveness = await livenessResponse.json() as { status?: string; production_ready?: boolean };
+    assert.equal(liveness.status, "not_ready");
+    assert.equal(liveness.production_ready, false);
+
     const response = await fetch(baseUrl + "/api/health/readiness");
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 503);
     const readiness = await response.json() as {
       status?: string;
       production_ready?: boolean;
