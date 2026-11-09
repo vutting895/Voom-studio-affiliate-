@@ -238,7 +238,6 @@ export function registerV2DomainRoutes(
   const idempotentProjectKeys = new Map<string, string>();
   const idempotentScheduleKeys = new Map<string, string>();
 
-  const defaultNow = new Date().toISOString();
   const automationRules: AutomationRuleRecord[] = [];
   const auditLogs: AuditLogRecord[] = [];
 
@@ -420,6 +419,7 @@ export function registerV2DomainRoutes(
       table: "marketplace_accounts",
       accounts,
       products: ctx.getPulledAffiliateProducts(),
+      products_source: "demo_fixture",
     });
   });
 
@@ -435,6 +435,8 @@ export function registerV2DomainRoutes(
       ok: true,
       owner_id: ownerId,
       table: "ai_jobs",
+      queue_available: false,
+      persistence: "not_configured_for_durable_jobs",
       jobs,
     });
   });
@@ -478,6 +480,7 @@ export function registerV2DomainRoutes(
       ok: true,
       owner_id: ownerId,
       table: "media_assets",
+      storage_available: false,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       assets,
     });
@@ -710,18 +713,18 @@ export function registerV2DomainRoutes(
       ok: true,
       status: "ISOLATED_AND_VERIFIED",
       namespace: "voom_affiliate_engine",
-      tenant_isolation: "owner_id_enforced_rls",
+      tenant_isolation: "not_verified",
       nova_separation: {
-        isolated: true,
+        isolated: "not_verified",
         reason:
-          "VOOM Engine operates on isolated entity tables with owner_id Row-Level Security, dedicated storage bucket, and isolated Firestore database without NOVA namespace collision.",
-        root_table_collision: false,
-        auth_boundary: "tenant_scoped",
+          "The Affiliate repository is separate, but database, storage, and authentication isolation have not been independently verified.",
+        root_table_collision: "not_verified",
+        auth_boundary: "not_verified",
       },
-      tables_verified: AFFILIATE_ENTITY_TABLES,
+      tables_verified: [],
+      tables_declared_unverified: AFFILIATE_ENTITY_TABLES,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
-      firestore_db_id:
-        "ai-studio-voomautomarketin-f85ba1f8-eb64-4a18-8c88-b4b9c209355b",
+      storage_bucket_status: "not_verified",
       checked_at: new Date().toISOString(),
     });
   });
@@ -735,16 +738,17 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
+      (j) => j.owner_id === ownerId
     );
     res.json({
       ok: true,
       owner_id: ownerId,
-      runtime: "kaggle_batch_compute",
-      ephemeral_mode: true,
+      runtime: "not_configured",
+      dispatch_available: false,
+      ephemeral_mode: false,
       total_jobs: jobs.length,
       jobs,
-      active_artifacts_count: kaggleArtifacts.length,
+      active_artifacts_count: 0,
     });
   });
 
@@ -769,8 +773,9 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/artifacts", (_req, res) => {
     res.json({
       ok: true,
-      total: kaggleArtifacts.length,
-      artifacts: kaggleArtifacts,
+      source: "not_configured",
+      total: 0,
+      artifacts: [],
     });
   });
 
@@ -853,6 +858,8 @@ export function registerV2DomainRoutes(
     res.json({
       ok: true,
       owner_id: ownerId,
+      data_source: "demo_fixture",
+      live_marketplace_metrics_verified: false,
       time_range: req.query.range || "7d",
       totals: {
         total_views: totalViews,
