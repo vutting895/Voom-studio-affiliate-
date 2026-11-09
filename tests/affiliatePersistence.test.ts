@@ -345,6 +345,25 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 
 
 
+test("frontend starts without fabricated projects, channels, catalog products, campaigns, or analytics", () => {
+ const appSource = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
+ const productSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "ProductManagementView.tsx"), "utf-8");
+ const dashboardSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "DashboardView.tsx"), "utf-8");
+ const analyticsSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "AnalyticsPerformanceView.tsx"), "utf-8");
+ assert.equal(appSource.includes("INITIAL_DEMO_PROJECTS"), false);
+ assert.equal(appSource.includes("INITIAL_DEMO_CHANNELS"), false);
+ assert.ok(appSource.includes("useState<VideoProject[]>([])"));
+ assert.ok(appSource.includes("useState<ChannelConnection[]>([])"));
+ assert.ok(productSource.includes("const INITIAL_PRODUCTS: ProductItem[] = [];"));
+ assert.ok(productSource.includes("ยังไม่มีสินค้าในแคตตาล็อก"));
+ assert.ok(dashboardSource.includes("const REVENUE_TREND_DATA:"));
+ assert.ok(dashboardSource.includes("const CAMPAIGN_SUMMARY_LIST: CampaignRecord[] = [];"));
+ assert.ok(dashboardSource.includes("const totalGMV: number | null = null;"));
+ assert.ok(analyticsSource.includes("total_views: 0"));
+ assert.ok(analyticsSource.includes("const [hasPerformanceData, setHasPerformanceData] = useState(false);"));
+ assert.equal(analyticsSource.includes("108420"), false);
+});
+
 test("server startup collections contain no fabricated business, media, automation, or Kaggle records", () => {
  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
  const routesSource = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
