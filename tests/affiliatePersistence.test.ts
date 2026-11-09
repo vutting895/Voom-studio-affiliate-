@@ -345,6 +345,20 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 
 
 
+test("campaign and social views never synthesize accounts, campaigns, or scheduled posts", () => {
+ const campaignSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "CampaignManagementView.tsx"), "utf-8");
+ const socialSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "SocialMediaManagementView.tsx"), "utf-8");
+ const appSource = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
+ assert.ok(campaignSource.includes("const INITIAL_CAMPAIGNS: CampaignRecord[] = [];"));
+ assert.ok(campaignSource.includes("ยังไม่มีข้อมูลแคมเปญ"));
+ assert.ok(campaignSource.includes("ยังไม่ได้บันทึกถาวร"));
+ assert.equal(socialSource.includes("INITIAL_SOCIAL_ACCOUNTS"), false);
+ assert.equal(socialSource.includes("CALENDAR_SLOTS"), false);
+ assert.ok(socialSource.includes("channels.map((acc) => ("));
+ assert.ok(socialSource.includes("scheduledPosts.map((post) => ("));
+ assert.ok(appSource.includes("<SocialMediaManagementView scheduledPosts={posts} channels={channels} onOpenLoginModal={handleOpenLoginModal} onNotify={notify} />"));
+});
+
 test("frontend starts without fabricated projects, channels, catalog products, campaigns, or analytics", () => {
  const appSource = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
  const productSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "ProductManagementView.tsx"), "utf-8");
