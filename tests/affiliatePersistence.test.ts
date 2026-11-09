@@ -22,6 +22,7 @@ import {
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -29,6 +30,8 @@ afterEach(() => {
   else process.env.SUPABASE_URL = originalUrl;
   if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   else process.env.SUPABASE_SERVICE_ROLE_KEY = originalKey;
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
   resetAffiliatePersistenceStateForTests();
 });
 
@@ -85,31 +88,34 @@ test("health reports configured but unreachable when Supabase returns 503", asyn
   });
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("unauthorized Supabase credentials fail closed in production without disabling later persistence checks", async () => {
   configurePersistence();
+  process.env.NODE_ENV = "production";
   let calls = 0;
   globalThis.fetch = (async () => {
     calls += 1;
     return new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 });
   }) as typeof fetch;
 
-  const loaded = await loadAffiliateCoreState();
-  assert.equal(loaded, null);
+  await assert.rejects(loadAffiliateCoreState(), /Supabase state read unauthorized/);
   assert.equal(calls, 1);
-  assert.equal(isAffiliatePersistenceConfigured(), false);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
 
-  // Subsequent health checks or writes do not hit the unauthorized endpoint again
   assert.deepEqual(await checkAffiliatePersistence(), {
-    configured: false,
+    configured: true,
     reachable: false,
     hasSnapshot: false,
   });
-  await saveAffiliateCoreState({
-    videoProjects: [{ id: "local-only" }],
-    scheduledPosts: [],
-    users: [],
-  });
-  assert.equal(calls, 1);
+
+  await assert.rejects(
+    saveAffiliateCoreState({
+      videoProjects: [{ id: "must-not-be-acknowledged" }],
+      scheduledPosts: [],
+      users: [],
+    }),
+    /Supabase state write unauthorized/
+  );
+  assert.equal(calls, 2, "a rejected credential must not poison configuration and bypass later write checks");
 });
 
 test("load reads the persisted core snapshot", async () => {
