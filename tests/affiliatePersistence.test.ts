@@ -294,6 +294,13 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
 
+  const spoofedOwner = sanitizeEntityRowForPersistence(
+    "video_projects",
+    { id: "vp_spoof", owner_id: "attacker-controlled-owner", created_by_id: "attacker-created-by" },
+    "verified-owner"
+  );
+  assert.equal(spoofedOwner.owner_id, "verified-owner");
+
   assert.throws(
     () => sanitizeEntityRowForPersistence("video_projects", { id: "no-owner" }),
     /verified owner ID is required/
