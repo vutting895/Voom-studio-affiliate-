@@ -118,3 +118,25 @@ test("market research, music, and live voice never return canned or synthetic su
   assert.doesNotMatch(searchRoute, /ยอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง/);
   assert.doesNotMatch(musicRoute + liveRoute, /buildSynthesizedMusicWavDataUri|Studio Synth Engine/);
 });
+
+test("persisted legacy projects and posts are normalized before serving", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  assert.match(source, /function normalizeUnverifiedVideoProject\(/);
+  assert.match(source, /function normalizeUnverifiedScheduledPost\(/);
+  assert.match(source, /persistedState\.videoProjects as VideoProject\[\]\)\.filter\(\(project\) => !LEGACY_DEMO_VIDEO_PROJECT_IDS\.has\(project\.id\)\)\.map\(normalizeUnverifiedVideoProject\)/);
+  assert.match(source, /persistedState\.scheduledPosts as ScheduledPost\[\]\)\.map\(normalizeUnverifiedScheduledPost\)/);
+  assert.match(source, /videoProjects\.unshift\(normalizeUnverifiedVideoProject\(rp as VideoProject\)\)/);
+  assert.match(source, /scheduledPosts\.unshift\(normalizeUnverifiedScheduledPost\(sp as ScheduledPost\)\)/);
+  assert.match(source, /auto_post:\s*false/);
+  assert.match(source, /Legacy media completion is unverified/);
+});
+
+test("project and post mutations cannot claim auto-publish, rendered, queued, or published states", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /vp_01|sp_01|usr_01/);
+  assert.match(source, /created_by_id:\s*\(req as any\)\.tenantId/);
+  assert.match(source, /const safeRecord = normalizeUnverifiedVideoProject\(newRecord\)/);
+  assert.match(source, /const safePost = normalizeUnverifiedScheduledPost\(newPost\)/);
+  assert.match(source, /status:\s*"needs_connection"/);
+  assert.match(source, /auto_post:\s*false/);
+});
