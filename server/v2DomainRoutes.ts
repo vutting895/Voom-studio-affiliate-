@@ -451,137 +451,12 @@ export function registerV2DomainRoutes(
     res.json({ ok: true, job });
   });
 
-  app.post("/api/ai/jobs", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "aijob");
-
-    // Idempotency check: prevent duplicate execution of the same job
-    const existing = aiJobsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
-    if (existing) {
-      return res.status(200).json({
-        ok: true,
-        idempotent_replay: true,
-        job: existing,
-      });
-    }
-
-    const now = new Date().toISOString();
-    const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
-    const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
-    const simulateFailureOnce = Boolean(req.body?.simulate_transient_error);
-
-    const job: AiJobRecord = {
-      id: `job_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 6)}`,
-      owner_id: ownerId,
-      idempotency_key: idempotencyKey,
-      job_type: jobType,
-      status: simulateFailureOnce ? "retrying" : "succeeded",
-      attempts: 1,
-      max_attempts: maxAttempts,
-      next_retry_at: simulateFailureOnce
-        ? new Date(Date.now() + 2000).toISOString()
-        : undefined,
-      locked_at: now,
-      input_payload: sanitizeEntityRowForPersistence(
-        "ai_jobs",
-        req.body?.input_payload || req.body || {},
-        ownerId
-      ),
-      output_payload: simulateFailureOnce
-        ? undefined
-        : {
-            completed_at: now,
-            auto_post: false,
-            queue_mode: "durable_worker",
-          },
-      error: simulateFailureOnce
-        ? "Transient upstream timeout; scheduled automatic retry with backoff."
-        : undefined,
-      created_date: now,
-      updated_date: now,
-    };
-
-    aiJobsById.set(job.id, job);
-    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: `ai_job.${jobType}.enqueued`,
-      resource_type: "ai_jobs",
-      resource_id: job.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: { status: job.status, attempts: job.attempts },
-    });
-
-    res.status(201).json({
-      ok: true,
-      idempotent_replay: false,
-      job,
-    });
+  app.post("/api/ai/jobs", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "AI_QUEUE_UNAVAILABLE", error: "AI job creation is disabled until a durable queue, worker, persisted lifecycle, and verified completion callback are implemented.", retryable: false });
   });
 
-  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
-    if (!job || job.owner_id !== ownerId) {
-      return res.status(404).json({ ok: false, error: "AI job not found" });
-    }
-    if (job.attempts >= job.max_attempts) {
-      job.status = "failed";
-      job.error = `Max retry attempts (${job.max_attempts}) reached.`;
-      return res.status(409).json({
-        ok: false,
-        error: job.error,
-        job,
-      });
-    }
-
-    const now = new Date().toISOString();
-    job.attempts += 1;
-    job.status = "succeeded";
-    job.next_retry_at = undefined;
-    job.error = undefined;
-    job.output_payload = {
-      completed_at: now,
-      retried_attempt: job.attempts,
-      auto_post: false,
-    };
-    job.updated_date = now;
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "ai_job.retry.succeeded",
-      resource_type: "ai_jobs",
-      resource_id: job.id,
-      status: "succeeded",
-      idempotency_key: job.idempotency_key,
-      metadata: { attempts: job.attempts },
-    });
-
-    res.json({ ok: true, job });
+  app.post("/api/ai/jobs/:jobId/retry", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "AI_QUEUE_UNAVAILABLE", error: "AI job retry is disabled until durable queue and worker execution are available.", retryable: false });
   });
 
   // --------------------------------------------------------------------------
@@ -601,86 +476,8 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/media", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "media");
-    const existing = mediaAssetsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
-    if (existing) {
-      return res.status(200).json({
-        ok: true,
-        idempotent_replay: true,
-        asset: existing,
-      });
-    }
-
-    const now = new Date().toISOString();
-    const fileName = String(req.body?.file_name || "asset-916.mp4")
-      .replace(/[^a-zA-Z0-9._-]/g, "_");
-    const assetId = `med_${Date.now().toString(36)}_${Math.random()
-      .toString(36)
-      .slice(2, 6)}`;
-    const projectId = req.body?.project_id
-      ? String(req.body.project_id)
-      : undefined;
-    const relativePath = `${projectId || "general"}/${assetId}_${fileName}`;
-    const scopedStoragePath = `${ownerId}/${relativePath}`;
-
-    const asset: MediaAssetRecord = {
-      id: assetId,
-      owner_id: ownerId,
-      idempotency_key: idempotencyKey,
-      project_id: projectId,
-      asset_type: (req.body?.asset_type || "video") as MediaAssetRecord["asset_type"],
-      file_name: fileName,
-      mime_type: String(req.body?.mime_type || "video/mp4"),
-      size_bytes: Number(req.body?.size_bytes) || 0,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: scopedStoragePath,
-      public_url:
-        req.body?.public_url ||
-        getSupabaseStorageObjectUrl(ownerId, relativePath),
-      checksum_sha256: crypto
-        .createHash("sha256")
-        .update(`${ownerId}:${scopedStoragePath}:${idempotencyKey}`)
-        .digest("hex")
-        .slice(0, 32),
-      status: "ready",
-      created_date: now,
-      updated_date: now,
-    };
-
-    mediaAssetsById.set(asset.id, asset);
-    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "media_assets",
-        asset as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "media.storage.registered",
-      resource_type: "media_assets",
-      resource_id: asset.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: {
-        bucket: SUPABASE_MEDIA_BUCKET,
-        storage_path: asset.storage_path,
-      },
-    });
-
-    res.status(201).json({
-      ok: true,
-      idempotent_replay: false,
-      asset,
-    });
+  app.post("/api/media", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "MEDIA_STORAGE_UNAVAILABLE", error: "Media registration is disabled until actual bytes are uploaded and verified in the configured storage bucket.", retryable: false });
   });
 
   // --------------------------------------------------------------------------
@@ -796,26 +593,8 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/ideate", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "ideate");
-    const result = await ctx.executeContentIdeationBatch({
-      ...(req.body || {}),
-      auto_publish_immediately: false,
-    });
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "automation.ideate.queued",
-      resource_type: "scheduled_posts",
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: {
-        created_projects: result.created_projects?.length || 0,
-        created_posts: result.created_posts?.length || 0,
-      },
-    });
-    res.json(result);
+  app.post("/api/automation/ideate", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "IDEATION_EXECUTION_DISABLED", error: "Content ideation is disabled until verified provider sources and a durable worker are available.", retryable: false });
   });
 
   // --------------------------------------------------------------------------
@@ -931,97 +710,19 @@ export function registerV2DomainRoutes(
 
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
-    );
-    res.json({
-      ok: true,
-      owner_id: ownerId,
-      runtime: "kaggle_batch_compute",
-      ephemeral_mode: true,
-      total_jobs: jobs.length,
-      jobs,
-      active_artifacts_count: kaggleArtifacts.length,
-    });
+    res.json({ ok: true, owner_id: ownerId, runtime: "not_configured", dispatch_available: false, ephemeral_mode: false, data_source: "no_verified_provider_jobs", total_jobs: 0, jobs: [], active_artifacts_count: 0 });
   });
 
-  app.post("/api/ai/kaggle/jobs", (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "kgjob");
-    const jobType = req.body?.job_type || "video_analysis";
-    const title = req.body?.title || `Kaggle Batch Run: ${jobType}`;
-    const accelerator = req.body?.runtime_accelerator || "kaggle_gpu_p100";
-    const now = new Date().toISOString();
-
-    const newJob: any = {
-      id: `kg_job_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 6)}`,
-      owner_id: ownerId,
-      job_type: jobType,
-      title,
-      notebook_title: req.body?.notebook_title || `voom-${jobType}-batch.ipynb`,
-      runtime_accelerator: accelerator,
-      status: "running",
-      progress_percent: 25,
-      ephemeral: true,
-      dataset_ref: req.body?.dataset_ref || "suwapat/voom-products-live",
-      started_at: now,
-      output_metrics: {
-        viral_potential_score: 87.5,
-        predicted_ctr: 4.65,
-        hook_strength_grade: "A",
-        items_processed: Number(req.body?.batch_size) || 10,
-      },
-      artifacts: [],
-      created_at: now,
-      updated_at: now,
-    };
-
-    kaggleJobsById.set(newJob.id, newJob);
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: `kaggle_batch.${jobType}.dispatched`,
-      resource_type: "kaggle_jobs",
-      resource_id: newJob.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: { accelerator, title },
-    });
-
-    res.status(201).json({
-      ok: true,
-      message: "ส่งคำสั่งประมวลผล Kaggle Batch Compute สำเร็จ (Ephemeral Worker)",
-      job: newJob,
-    });
+  app.post("/api/ai/kaggle/jobs", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "KAGGLE_DISPATCH_UNAVAILABLE", error: "Kaggle dispatch is disabled until authenticated dispatch, durable job ownership, and verified worker callbacks are implemented.", retryable: false });
   });
 
-  app.post("/api/ai/kaggle/callback", (req, res) => {
-    const jobId = req.body?.job_id;
-    const existing = kaggleJobsById.get(jobId);
-    if (!existing) {
-      return res.status(404).json({ ok: false, error: "Kaggle job not found" });
-    }
-    existing.status = req.body?.status || "completed";
-    existing.progress_percent = 100;
-    existing.completed_at = new Date().toISOString();
-    if (req.body?.output_metrics) {
-      existing.output_metrics = { ...existing.output_metrics, ...req.body.output_metrics };
-    }
-    if (req.body?.artifacts) {
-      existing.artifacts = [...existing.artifacts, ...req.body.artifacts];
-    }
-    res.json({ ok: true, job: existing });
+  app.post("/api/ai/kaggle/callback", (_req, res) => {
+    return res.status(503).json({ ok: false, code: "KAGGLE_CALLBACK_UNAVAILABLE", error: "Kaggle callbacks are disabled until signed callback authentication and durable job ownership checks are implemented.", retryable: false });
   });
 
   app.get("/api/ai/kaggle/artifacts", (_req, res) => {
-    res.json({
-      ok: true,
-      total: kaggleArtifacts.length,
-      artifacts: kaggleArtifacts,
-    });
+    res.json({ ok: true, source: "not_configured", total: 0, artifacts: [] });
   });
 
   // --------------------------------------------------------------------------
@@ -1029,100 +730,21 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   app.get("/api/analytics/performance", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-
-    const productAnalytics = [
-      {
-        product_id: "vp_8849201a",
-        product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-        marketplace: "shopee",
-        price: "฿1,990",
-        total_views: 48920,
-        total_clicks: 2845,
-        ctr_percent: 5.82,
-        cart_conversions: 312,
-        conversion_rate_percent: 10.97,
-        estimated_commission_thb: 9310,
-        top_hook_style: "ปัญหาและทางแก้ (ไม่ต้องขัดหม้อดำ)",
-        retention_score: 89,
-        performance_tier: "viral",
-      },
-      {
-        product_id: "vp_7721904b",
-        product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา",
-        marketplace: "lazada",
-        price: "฿3,490",
-        total_views: 31200,
-        total_clicks: 1480,
-        ctr_percent: 4.74,
-        cart_conversions: 94,
-        conversion_rate_percent: 6.35,
-        estimated_commission_thb: 6556,
-        top_hook_style: "ตรงกลุ่มเป้าหมาย (คนนั่งทำงานปวดหลัง)",
-        retention_score: 84,
-        performance_tier: "high_converting",
-      },
-      {
-        product_id: "vp_6619020c",
-        product_name: "เซรั่มใบบัวบก Centella Asiatica ลดสิวและรอยแดง",
-        marketplace: "shopee",
-        price: "฿490",
-        total_views: 22100,
-        total_clicks: 1890,
-        ctr_percent: 8.55,
-        cart_conversions: 245,
-        conversion_rate_percent: 12.96,
-        estimated_commission_thb: 3601,
-        top_hook_style: "ทดสอบเปรียบเทียบ Before/After",
-        retention_score: 92,
-        performance_tier: "viral",
-      },
-    ];
-
-    const dailyPoints = [
-      { date: "31 ต.ค.", views: 8200, clicks: 420, conversions: 42, ctr: 5.12, commission: 2100 },
-      { date: "1 พ.ย.", views: 11400, clicks: 680, conversions: 78, ctr: 5.96, commission: 3450 },
-      { date: "2 พ.ย.", views: 14500, clicks: 890, conversions: 96, ctr: 6.14, commission: 4120 },
-      { date: "3 พ.ย.", views: 12800, clicks: 750, conversions: 82, ctr: 5.86, commission: 3680 },
-      { date: "4 พ.ย.", views: 16900, clicks: 1040, conversions: 118, ctr: 6.15, commission: 5210 },
-      { date: "5 พ.ย.", views: 18200, clicks: 1190, conversions: 132, ctr: 6.54, commission: 5980 },
-      { date: "6 พ.ย.", views: 20220, clicks: 1245, conversions: 143, ctr: 6.16, commission: 6320 },
-    ];
-
-    const platformBreakdown = [
-      { platform: "tiktok", label: "TikTok", views: 58400, clicks: 3820, ctr: 6.54, conversions: 420, growth_rate: "+18.4%" },
-      { platform: "youtube", label: "YouTube Shorts", views: 24100, clicks: 1180, ctr: 4.90, conversions: 115, growth_rate: "+12.1%" },
-      { platform: "instagram", label: "Instagram Reels", views: 14200, clicks: 890, ctr: 6.27, conversions: 94, growth_rate: "+9.6%" },
-      { platform: "facebook", label: "Facebook Reels", views: 5520, clicks: 325, ctr: 5.89, conversions: 22, growth_rate: "+5.2%" },
-    ];
-
-    const totalViews = dailyPoints.reduce((acc, p) => acc + p.views, 0);
-    const totalClicks = dailyPoints.reduce((acc, p) => acc + p.clicks, 0);
-    const totalConversions = dailyPoints.reduce((acc, p) => acc + p.conversions, 0);
-    const totalCommission = dailyPoints.reduce((acc, p) => acc + p.commission, 0);
-
     res.json({
       ok: true,
       owner_id: ownerId,
+      data_source: "no_verified_metrics",
+      live_marketplace_metrics_verified: false,
       time_range: req.query.range || "7d",
-      totals: {
-        total_views: totalViews,
-        total_clicks: totalClicks,
-        average_ctr: parseFloat(((totalClicks / totalViews) * 100).toFixed(2)),
-        total_conversions: totalConversions,
-        total_estimated_commission: totalCommission,
-        overall_conversion_rate: parseFloat(((totalConversions / totalClicks) * 100).toFixed(2)),
-      },
-      daily_trends: dailyPoints,
-      platform_breakdown: platformBreakdown,
-      top_products: productAnalytics,
-      top_performing_hooks: [
-        { hook_style: "แก้ปัญหาตรงจุด (Problem-Solver)", avg_ctr: "7.8%", retention_score: 91, share: "45%" },
-        { hook_style: "ทดสอบจริง/เปรียบเทียบ (Demonstration)", avg_ctr: "6.9%", retention_score: 88, share: "30%" },
-        { hook_style: "จำกัดเวลา/โปรโมชั่น (Urgency & Price)", avg_ctr: "5.4%", retention_score: 82, share: "15%" },
-        { hook_style: "บอกต่อ/สตอรี่ (Storytelling)", avg_ctr: "4.8%", retention_score: 79, share: "10%" },
-      ],
+      totals: null,
+      daily_trends: [],
+      platform_breakdown: [],
+      top_products: [],
+      top_performing_hooks: [],
       generated_at: new Date().toISOString(),
     });
+  });
+
   });
 }
 
