@@ -1462,22 +1462,21 @@ app.post("/api/ai/generate-video", async (req, res) => {
         });
       }
     } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
+      console.error("Gemini video generation unavailable:", err?.message || err);
+      return res.status(503).json({
+        ok: false,
+        code: "VIDEO_PROVIDER_UNAVAILABLE",
+        error: "Gemini video generation did not return a verified video. No sample video is substituted.",
+        production_ready: false,
       });
     }
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
+  return res.status(503).json({
+    ok: false,
+    code: "VIDEO_PROVIDER_NOT_CONFIGURED",
+    error: "Gemini video generation is unavailable because the provider is not configured. No sample video is substituted.",
+    production_ready: false,
   });
 });
 
@@ -1711,13 +1710,11 @@ app.post("/api/ai/generate-image", async (req, res) => {
     // Fall through to Instant Studio SVG synthesizer
   }
 
-  // 4. Instant Hermetic Fallback: Dynamic Studio Poster Data-URI (Always succeeds 100% Free)
-  const svgDataUri = buildFreeStudioSvgDataUri(prompt, style_preset, aspect_ratio, seed);
-  return res.json({
-    image_url: svgDataUri,
-    model: "voom-free-studio-ai (สร้างรูปฟรี)",
-    aspect_ratio,
-    is_free: true,
+  return res.status(503).json({
+    ok: false,
+    code: "IMAGE_PROVIDER_UNAVAILABLE",
+    error: "No verified image provider returned an image. A synthetic SVG preview is not substituted for generated media.",
+    production_ready: false,
   });
 });
 
