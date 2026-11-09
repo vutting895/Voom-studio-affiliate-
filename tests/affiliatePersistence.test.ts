@@ -294,6 +294,19 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
 
+  assert.throws(
+    () => sanitizeEntityRowForPersistence("video_projects", { id: "no-owner" }),
+    /verified owner ID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /verified owner ID is required/
+  );
+  assert.throws(
+    () => upsertAffiliateEntityRow("video_projects", { id: "no-owner" }, ""),
+    /verified owner ID is required/
+  );
+
   configurePersistence();
   assert.equal(
     getSupabaseStorageObjectUrl("owner_tenant_a", "clip.mp4"),
