@@ -86,7 +86,7 @@ function getGenAI() {
 }
 
 // ============================================================================
-// In-Memory Synchronized Store (Seeded with authentic Thai TikTok Affiliate data)
+// In-memory request cache; startup state is loaded from verified persistence or remains empty.
 // ============================================================================
 
 interface ScriptScene {
@@ -409,9 +409,14 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
     if (!patch || !patch.id) continue;
     const idx = videoProjects.findIndex((p) => p.id === patch.id);
     if (idx !== -1) {
+      const existing = videoProjects[idx];
       videoProjects[idx] = {
-        ...videoProjects[idx],
+        ...existing,
         ...patch,
+        id: existing.id,
+        created_by_id: existing.created_by_id,
+        auto_post: false,
+        status: existing.status,
         updated_date: now,
       };
       updatedRecords.push(videoProjects[idx]);
@@ -437,7 +442,15 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = { ...item, ...cleanPatch, updated_date: now };
+      const next = {
+        ...item,
+        ...cleanPatch,
+        id: item.id,
+        created_by_id: item.created_by_id,
+        auto_post: false,
+        status: item.status,
+        updated_date: now,
+      };
       updatedRecords.push(next);
       return next;
     }
@@ -454,11 +467,18 @@ app.get(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
 });
 
 app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
   const idx = videoProjects.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "VideoProject not found" });
+  const existing = videoProjects[idx];
   videoProjects[idx] = {
-    ...videoProjects[idx],
+    ...existing,
     ...req.body,
+    id: existing.id,
+    created_by_id: existing.created_by_id || ownerId,
+    auto_post: false,
+    status: existing.status,
     updated_date: new Date().toISOString(),
   };
   res.json(videoProjects[idx]);
@@ -589,10 +609,13 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
     if (!patch || !patch.id) continue;
     const idx = scheduledPosts.findIndex((p) => p.id === patch.id);
     if (idx !== -1) {
+      const existing = scheduledPosts[idx];
       scheduledPosts[idx] = {
-        ...scheduledPosts[idx],
+        ...existing,
         ...patch,
-        status: patch.status === "posted" ? "queued" : (patch.status || scheduledPosts[idx].status),
+        id: existing.id,
+        created_by_id: existing.created_by_id,
+        status: "needs_connection",
         published_url: undefined,
         updated_date: now,
       };
@@ -622,7 +645,9 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
       const next = {
         ...item,
         ...cleanPatch,
-        status: cleanPatch.status === "posted" ? "queued" : (cleanPatch.status || item.status),
+        id: item.id,
+        created_by_id: item.created_by_id,
+        status: "needs_connection" as const,
         published_url: undefined,
         updated_date: now,
       };
@@ -644,10 +669,13 @@ app.get(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req
 app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
   const idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "ScheduledPost not found" });
+  const existing = scheduledPosts[idx];
   scheduledPosts[idx] = {
-    ...scheduledPosts[idx],
+    ...existing,
     ...req.body,
-    status: req.body?.status === "posted" ? "queued" : (req.body?.status || scheduledPosts[idx].status),
+    id: existing.id,
+    created_by_id: existing.created_by_id,
+    status: "needs_connection",
     published_url: undefined,
     updated_date: new Date().toISOString(),
   };
@@ -712,11 +740,18 @@ app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 });
 
 app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
-  const idx = users.findIndex((u) => u.id === req.params.id);
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
+  if (req.params.id !== ownerId) return res.status(404).json({ error: "User not found" });
+  const idx = users.findIndex((u) => u.id === ownerId);
   if (idx === -1) return res.status(404).json({ error: "User not found" });
   users[idx] = {
     ...users[idx],
-    ...req.body,
+    email: typeof req.body?.email === "string" ? req.body.email : users[idx].email,
+    full_name: typeof req.body?.full_name === "string" ? req.body.full_name : users[idx].full_name,
+    id: ownerId,
+    role: "user",
+    created_by_id: ownerId,
     updated_date: new Date().toISOString(),
   };
   res.json(users[idx]);
