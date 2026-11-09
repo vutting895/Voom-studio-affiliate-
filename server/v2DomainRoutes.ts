@@ -344,10 +344,9 @@ export function registerV2DomainRoutes(
     const ownerGate = getOwnerGateConfig();
     res.json({
       ok: true,
-      status:
-        persistence.reachable && ownerGate.enforced
-          ? "healthy"
-          : "not_ready",
+      status: "not_ready",
+      production_ready: false,
+      release_gate_status: "blocked",
       checked_at: new Date().toISOString(),
       architecture: {
         owner_id_enforced: "not_verified",
@@ -371,13 +370,14 @@ export function registerV2DomainRoutes(
         persistent_storage: {
           status: persistence.configured
             ? persistence.reachable
-              ? "ready"
+              ? "snapshot_store_reachable"
               : "unreachable"
             : "unconfigured",
           configured: persistence.configured,
           reachable: persistence.reachable,
           has_snapshot: persistence.hasSnapshot,
-          local_json_fallback: false,
+          entity_tables_verified: false,
+          local_json_fallback: "not_verified",
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
