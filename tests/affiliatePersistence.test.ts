@@ -625,3 +625,27 @@ test("product catalog does not claim provider verification or fabricated commiss
   assert.match(productSource, /NO VERIFIED PROVIDER DATA/);
   assert.match(productSource, /ไม่มีข้อมูลที่ยืนยันได้/);
 });
+
+
+test("AI Creative Suite starts empty and never substitutes sample media or claims free output", () => {
+  const creativeSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "AiCreativeSuite.tsx"),
+    "utf-8"
+  );
+  const seriesSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "VerticalSeriesStudio.tsx"),
+    "utf-8"
+  );
+
+  assert.equal(creativeSource.includes("mixkit-"), false);
+  assert.equal(creativeSource.includes("tiktok_creator_showcase_1793450028275.jpg"), false);
+  assert.equal(creativeSource.includes("fallback_image_url"), false);
+  assert.equal(creativeSource.includes("fallback_video_url"), false);
+  assert.equal(creativeSource.includes("voom-free-flux-ai"), false);
+  assert.equal(creativeSource.includes("สร้างรูปภาพฟรี"), false);
+  assert.match(creativeSource, /user_text: liveVoiceInput/);
+  assert.equal(seriesSource.includes("saveNovaCreationToFirestore"), false);
+  assert.equal(seriesSource.includes("../services/firebase"), false);
+  assert.equal(seriesSource.includes("estimated_views"), false);
+  assert.match(seriesSource, /Vertical Series Studio · Read Only/);
+});
