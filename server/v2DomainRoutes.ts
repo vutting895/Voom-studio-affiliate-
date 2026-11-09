@@ -118,8 +118,11 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required for secret connection metadata.");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -236,83 +239,8 @@ export function registerV2DomainRoutes(
   const idempotentScheduleKeys = new Map<string, string>();
 
   const defaultNow = new Date().toISOString();
-  const initialMedia: MediaAssetRecord[] = [
-    {
-      id: "med_brass_pot_video",
-      owner_id: "usr_01",
-      project_id: "vp_8849201a",
-      asset_type: "video",
-      file_name: "brass-pot-demo-916.mp4",
-      mime_type: "video/mp4",
-      size_bytes: 4820190,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-    {
-      id: "med_hero_gadget_img",
-      owner_id: "usr_01",
-      project_id: "series_916_ceo_01",
-      asset_type: "image",
-      file_name: "hero_gadget_collage.png",
-      mime_type: "image/png",
-      size_bytes: 1240512,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/series_916_ceo_01/hero_gadget_collage.png",
-      public_url: "/src/assets/hero_gadget_collage.png",
-      checksum_sha256: "8f14e45fceea167a5a36dedd4bea2543",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
-  for (const asset of initialMedia) {
-    mediaAssetsById.set(asset.id, asset);
-  }
-
-  const automationRules: AutomationRuleRecord[] = [
-    {
-      id: "rule_default_queue_only",
-      owner_id: "usr_01",
-      rule_name: "Queue-Only Content Ideation & Safety Rule",
-      enabled: false,
-      interval_seconds: 180,
-      daily_run_times: ["09:00", "18:30"],
-      batch_size_per_run: 3,
-      sources_enabled: ["daily_trend", "project_remix", "google_search"],
-      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_publish_immediately: false,
-      idempotency_window_seconds: 300,
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
-
-  const auditLogs: AuditLogRecord[] = [
-    {
-      id: "aud_boot_01",
-      owner_id: "usr_01",
-      actor_id: "system",
-      action: "system.boot.safety_verified",
-      resource_type: "runtime",
-      resource_id: "voom-studio-affiliate",
-      status: "succeeded",
-      metadata: {
-        auto_publishing_disabled: true,
-        local_json_fallback_removed: true,
-        rls_owner_isolation: true,
-        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
-      },
-      created_date: defaultNow,
-    },
-  ];
+  const automationRules: AutomationRuleRecord[] = [];
+  const auditLogs: AuditLogRecord[] = [];
 
   function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
     const record: AuditLogRecord = {
@@ -520,137 +448,22 @@ export function registerV2DomainRoutes(
     res.json({ ok: true, job });
   });
 
-  app.post("/api/ai/jobs", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "aijob");
-
-    // Idempotency check: prevent duplicate execution of the same job
-    const existing = aiJobsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
-    if (existing) {
-      return res.status(200).json({
-        ok: true,
-        idempotent_replay: true,
-        job: existing,
-      });
-    }
-
-    const now = new Date().toISOString();
-    const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
-    const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
-    const simulateFailureOnce = Boolean(req.body?.simulate_transient_error);
-
-    const job: AiJobRecord = {
-      id: `job_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 6)}`,
-      owner_id: ownerId,
-      idempotency_key: idempotencyKey,
-      job_type: jobType,
-      status: simulateFailureOnce ? "retrying" : "succeeded",
-      attempts: 1,
-      max_attempts: maxAttempts,
-      next_retry_at: simulateFailureOnce
-        ? new Date(Date.now() + 2000).toISOString()
-        : undefined,
-      locked_at: now,
-      input_payload: sanitizeEntityRowForPersistence(
-        "ai_jobs",
-        req.body?.input_payload || req.body || {},
-        ownerId
-      ),
-      output_payload: simulateFailureOnce
-        ? undefined
-        : {
-            completed_at: now,
-            auto_post: false,
-            queue_mode: "durable_worker",
-          },
-      error: simulateFailureOnce
-        ? "Transient upstream timeout; scheduled automatic retry with backoff."
-        : undefined,
-      created_date: now,
-      updated_date: now,
-    };
-
-    aiJobsById.set(job.id, job);
-    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: `ai_job.${jobType}.enqueued`,
-      resource_type: "ai_jobs",
-      resource_id: job.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: { status: job.status, attempts: job.attempts },
-    });
-
-    res.status(201).json({
-      ok: true,
-      idempotent_replay: false,
-      job,
+  app.post("/api/ai/jobs", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "AI_QUEUE_UNAVAILABLE",
+      error: "AI job creation is disabled until a durable queue, worker, persisted job state, and verified completion callback are implemented.",
+      retryable: false,
     });
   });
 
-  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
-    if (!job || job.owner_id !== ownerId) {
-      return res.status(404).json({ ok: false, error: "AI job not found" });
-    }
-    if (job.attempts >= job.max_attempts) {
-      job.status = "failed";
-      job.error = `Max retry attempts (${job.max_attempts}) reached.`;
-      return res.status(409).json({
-        ok: false,
-        error: job.error,
-        job,
-      });
-    }
-
-    const now = new Date().toISOString();
-    job.attempts += 1;
-    job.status = "succeeded";
-    job.next_retry_at = undefined;
-    job.error = undefined;
-    job.output_payload = {
-      completed_at: now,
-      retried_attempt: job.attempts,
-      auto_post: false,
-    };
-    job.updated_date = now;
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "ai_job.retry.succeeded",
-      resource_type: "ai_jobs",
-      resource_id: job.id,
-      status: "succeeded",
-      idempotency_key: job.idempotency_key,
-      metadata: { attempts: job.attempts },
+  app.post("/api/ai/jobs/:jobId/retry", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "AI_QUEUE_UNAVAILABLE",
+      error: "AI job retry is disabled until durable queue and worker execution are available.",
+      retryable: false,
     });
-
-    res.json({ ok: true, job });
   });
 
   // --------------------------------------------------------------------------
@@ -670,85 +483,12 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/media", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "media");
-    const existing = mediaAssetsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
-    if (existing) {
-      return res.status(200).json({
-        ok: true,
-        idempotent_replay: true,
-        asset: existing,
-      });
-    }
-
-    const now = new Date().toISOString();
-    const fileName = String(req.body?.file_name || "asset-916.mp4")
-      .replace(/[^a-zA-Z0-9._-]/g, "_");
-    const assetId = `med_${Date.now().toString(36)}_${Math.random()
-      .toString(36)
-      .slice(2, 6)}`;
-    const projectId = req.body?.project_id
-      ? String(req.body.project_id)
-      : undefined;
-    const relativePath = `${projectId || "general"}/${assetId}_${fileName}`;
-    const scopedStoragePath = `${ownerId}/${relativePath}`;
-
-    const asset: MediaAssetRecord = {
-      id: assetId,
-      owner_id: ownerId,
-      idempotency_key: idempotencyKey,
-      project_id: projectId,
-      asset_type: (req.body?.asset_type || "video") as MediaAssetRecord["asset_type"],
-      file_name: fileName,
-      mime_type: String(req.body?.mime_type || "video/mp4"),
-      size_bytes: Number(req.body?.size_bytes) || 0,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: scopedStoragePath,
-      public_url:
-        req.body?.public_url ||
-        getSupabaseStorageObjectUrl(ownerId, relativePath),
-      checksum_sha256: crypto
-        .createHash("sha256")
-        .update(`${ownerId}:${scopedStoragePath}:${idempotencyKey}`)
-        .digest("hex")
-        .slice(0, 32),
-      status: "ready",
-      created_date: now,
-      updated_date: now,
-    };
-
-    mediaAssetsById.set(asset.id, asset);
-    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "media_assets",
-        asset as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
-    }
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "media.storage.registered",
-      resource_type: "media_assets",
-      resource_id: asset.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: {
-        bucket: SUPABASE_MEDIA_BUCKET,
-        storage_path: asset.storage_path,
-      },
-    });
-
-    res.status(201).json({
-      ok: true,
-      idempotent_replay: false,
-      asset,
+  app.post("/api/media", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "MEDIA_STORAGE_UNAVAILABLE",
+      error: "Media registration is disabled until a real upload to the configured storage bucket is completed and verified.",
+      retryable: false,
     });
   });
 
@@ -990,115 +730,7 @@ export function registerV2DomainRoutes(
   // 12. /api/ai/kaggle/* — AI Compute Runtime: Kaggle Batch Processing
   // --------------------------------------------------------------------------
   const kaggleJobsById = new Map<string, any>();
-  const kaggleArtifacts = [
-    {
-      id: "art_thai_voice_lora_v2",
-      artifact_name: "thai_affiliate_voice_hook_v2.safetensors",
-      artifact_type: "lora_weights",
-      file_size_mb: 142.5,
-      download_url: "/api/ai/kaggle/artifacts/art_thai_voice_lora_v2",
-      checksum_sha256: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    },
-    {
-      id: "art_viral_retention_eval",
-      artifact_name: "viral_retention_eval_shopee_q4.json",
-      artifact_type: "eval_metrics_json",
-      file_size_mb: 3.8,
-      download_url: "/api/ai/kaggle/artifacts/art_viral_retention_eval",
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    },
-    {
-      id: "art_brass_pot_dataset",
-      artifact_name: "thai_kitchen_products_manifest.json",
-      artifact_type: "dataset_manifest",
-      file_size_mb: 12.1,
-      download_url: "/api/ai/kaggle/artifacts/art_brass_pot_dataset",
-      checksum_sha256: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
-      created_at: new Date(Date.now() - 3600000 * 18).toISOString(),
-    },
-  ];
-
-  const initialKaggleJobs: any[] = [
-    {
-      id: "kg_job_eval_991",
-      owner_id: "usr_01",
-      job_type: "model_evaluation",
-      title: "Model Evaluation: TikTok Hook Retention Scoring (Shopee / Lazada 50 Items)",
-      notebook_title: "voom-viral-hook-retention-evaluator-v3.ipynb",
-      runtime_accelerator: "kaggle_gpu_p100",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-affiliate-video-transcripts-2026",
-      started_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-      duration_seconds: 1840,
-      output_metrics: {
-        viral_potential_score: 88.4,
-        predicted_ctr: 4.82,
-        retention_dropoff_second: 5.4,
-        visual_clarity_score: 92.0,
-        hook_strength_grade: "A+",
-        items_processed: 50,
-      },
-      artifacts: [kaggleArtifacts[1]],
-      created_at: new Date(Date.now() - 3600000 * 2.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-    },
-    {
-      id: "kg_job_intel_882",
-      owner_id: "usr_01",
-      job_type: "product_intelligence",
-      title: "Product Intelligence: Kitchenware & Home Decor Affiliate Trend Extraction",
-      notebook_title: "voom-product-intelligence-batch.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/shopee-lazada-trending-oct2026",
-      started_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-      duration_seconds: 2890,
-      output_metrics: {
-        viral_potential_score: 91.2,
-        predicted_ctr: 5.14,
-        hook_strength_grade: "S",
-        items_processed: 120,
-      },
-      artifacts: [kaggleArtifacts[2]],
-      created_at: new Date(Date.now() - 3600000 * 6.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-    },
-    {
-      id: "kg_job_tune_771",
-      owner_id: "usr_01",
-      job_type: "training_finetune",
-      title: "Training & Fine-tuning: Thai Natural Voice LoRA Hook Adaptation",
-      notebook_title: "voom-thai-tts-hook-lora-training.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-voiceover-affiliate-stems",
-      started_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-      duration_seconds: 7200,
-      output_metrics: {
-        visual_clarity_score: 94.5,
-        hook_strength_grade: "A",
-        items_processed: 400,
-      },
-      artifacts: [kaggleArtifacts[0]],
-      created_at: new Date(Date.now() - 3600000 * 12.2).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-    },
-  ];
-
-  for (const j of initialKaggleJobs) {
-    kaggleJobsById.set(j.id, j);
-  }
+  const kaggleArtifacts: any[] = [];
 
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
@@ -1116,75 +748,22 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/ai/kaggle/jobs", (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "kgjob");
-    const jobType = req.body?.job_type || "video_analysis";
-    const title = req.body?.title || `Kaggle Batch Run: ${jobType}`;
-    const accelerator = req.body?.runtime_accelerator || "kaggle_gpu_p100";
-    const now = new Date().toISOString();
-
-    const newJob: any = {
-      id: `kg_job_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 6)}`,
-      owner_id: ownerId,
-      job_type: jobType,
-      title,
-      notebook_title: req.body?.notebook_title || `voom-${jobType}-batch.ipynb`,
-      runtime_accelerator: accelerator,
-      status: "running",
-      progress_percent: 25,
-      ephemeral: true,
-      dataset_ref: req.body?.dataset_ref || "suwapat/voom-products-live",
-      started_at: now,
-      output_metrics: {
-        viral_potential_score: 87.5,
-        predicted_ctr: 4.65,
-        hook_strength_grade: "A",
-        items_processed: Number(req.body?.batch_size) || 10,
-      },
-      artifacts: [],
-      created_at: now,
-      updated_at: now,
-    };
-
-    kaggleJobsById.set(newJob.id, newJob);
-
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: `kaggle_batch.${jobType}.dispatched`,
-      resource_type: "kaggle_jobs",
-      resource_id: newJob.id,
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: { accelerator, title },
-    });
-
-    res.status(201).json({
-      ok: true,
-      message: "ส่งคำสั่งประมวลผล Kaggle Batch Compute สำเร็จ (Ephemeral Worker)",
-      job: newJob,
+  app.post("/api/ai/kaggle/jobs", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "KAGGLE_DISPATCH_UNAVAILABLE",
+      error: "Kaggle dispatch is disabled until authenticated dispatch, durable job tracking, and a verified worker callback are configured.",
+      retryable: false,
     });
   });
 
-  app.post("/api/ai/kaggle/callback", (req, res) => {
-    const jobId = req.body?.job_id;
-    const existing = kaggleJobsById.get(jobId);
-    if (!existing) {
-      return res.status(404).json({ ok: false, error: "Kaggle job not found" });
-    }
-    existing.status = req.body?.status || "completed";
-    existing.progress_percent = 100;
-    existing.completed_at = new Date().toISOString();
-    if (req.body?.output_metrics) {
-      existing.output_metrics = { ...existing.output_metrics, ...req.body.output_metrics };
-    }
-    if (req.body?.artifacts) {
-      existing.artifacts = [...existing.artifacts, ...req.body.artifacts];
-    }
-    res.json({ ok: true, job: existing });
+  app.post("/api/ai/kaggle/callback", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "KAGGLE_CALLBACK_UNAVAILABLE",
+      error: "Kaggle callbacks are disabled until signed callback authentication and durable job ownership checks are implemented.",
+      retryable: false,
+    });
   });
 
   app.get("/api/ai/kaggle/artifacts", (_req, res) => {
