@@ -1,0 +1,41 @@
+version: 2.1
+
+jobs:
+  affiliate-ci:
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    steps:
+      - checkout
+      - run:
+          name: Install Bun
+          command: |
+            curl -fsSL https://bun.sh/install | bash
+            echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
+            echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Verify toolchain
+          command: |
+            bun --version
+            docker --version
+      - run:
+          name: Install locked dependencies
+          command: bun install --frozen-lockfile
+      - run:
+          name: Typecheck
+          command: bun run lint
+      - run:
+          name: Unit and safety tests
+          command: bun run test
+      - run:
+          name: Build frontend
+          command: bun run build
+      - setup_remote_docker
+      - run:
+          name: Build Docker image (no layer cache)
+          command: docker build --pull -t voom-studio-affiliate:ci .
+
+workflows:
+  affiliate-validation:
+    jobs:
+      - affiliate-ci
