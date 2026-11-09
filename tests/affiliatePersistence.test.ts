@@ -345,6 +345,17 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 
 
 
+test("project documentation does not claim unverified Base44 or production readiness", () => {
+ const readme = fs.readFileSync(path.join(process.cwd(), "README.md"), "utf-8");
+ const handoff = fs.readFileSync(path.join(process.cwd(), "docs", "GOOGLE_AI_STUDIO_SYNC.md"), "utf-8");
+ assert.equal(readme.includes("@base44/sdk"), false);
+ assert.match(readme, /NOT production-ready/);
+ assert.match(readme, /No synthetic projects/);
+ assert.match(handoff, /NOT production-ready/);
+ assert.match(handoff, /Historical handoff/);
+ assert.equal(handoff.includes("Status:** Production Ready / Full-Stack Integration Verified"), false);
+});
+
 test("campaign and social views never synthesize accounts, campaigns, or scheduled posts", () => {
  const campaignSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "CampaignManagementView.tsx"), "utf-8");
  const socialSource = fs.readFileSync(path.join(process.cwd(), "src", "components", "SocialMediaManagementView.tsx"), "utf-8");
