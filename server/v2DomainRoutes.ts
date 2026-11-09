@@ -711,7 +711,7 @@ export function registerV2DomainRoutes(
   app.get("/api/system/database-boundary", (_req, res) => {
     res.json({
       ok: true,
-      status: "ISOLATED_AND_VERIFIED",
+      status: "NOT_VERIFIED",
       namespace: "voom_affiliate_engine",
       tenant_isolation: "not_verified",
       nova_separation: {
@@ -746,6 +746,7 @@ export function registerV2DomainRoutes(
       runtime: "not_configured",
       dispatch_available: false,
       ephemeral_mode: false,
+      data_source: "no_verified_provider_jobs",
       total_jobs: jobs.length,
       jobs,
       active_artifacts_count: 0,
