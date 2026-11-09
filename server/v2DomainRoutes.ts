@@ -118,7 +118,7 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
@@ -423,6 +423,7 @@ export function registerV2DomainRoutes(
       table: "marketplace_accounts",
       accounts,
       products: ctx.getPulledAffiliateProducts(),
+      products_source: "no_verified_provider_products",
     });
   });
 
@@ -438,6 +439,8 @@ export function registerV2DomainRoutes(
       ok: true,
       owner_id: ownerId,
       table: "ai_jobs",
+      queue_available: false,
+      persistence: "not_configured_for_durable_jobs",
       jobs,
     });
   });
@@ -471,6 +474,7 @@ export function registerV2DomainRoutes(
       ok: true,
       owner_id: ownerId,
       table: "media_assets",
+      storage_available: false,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       assets,
     });
