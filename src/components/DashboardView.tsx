@@ -293,21 +293,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <p className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 text-xs leading-relaxed text-zinc-400">
                 ยังไม่มีข้อมูล Views, Clicks, Cart หรือ Orders จากแหล่งข้อมูลที่ยืนยันได้ จะแสดง Funnel เมื่อ API ส่งข้อมูลจริงเท่านั้น
               </p>
-
+            </div>
           </div>
 
-          {/* Safety & Isolation Protocol Box */}
+          {/* Safety & Runtime Status Box */}
           <div className="p-5 rounded-2xl bg-[#0F111A] border border-cyan-500/20 space-y-3">
             <div className="flex items-center gap-2 text-xs font-mono text-cyan-300 font-bold">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>SECURITY & RUNTIME INTEGRITY</span>
+              <span>SECURITY & RUNTIME STATUS · UNVERIFIED</span>
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
-              สถาปัตยกรรมแยกอิสระจาก NOVA อย่างสมบูรณ์ ข้อมูลทั้งหมดมี <code className="text-white">owner_id</code> และการเผยแพร่ผ่าน Social Media ต้องผ่าน **Approval Queue** เสมอ
+              การแยกฐานข้อมูลจาก NOVA, RLS และ cross-owner denial ยังไม่มีหลักฐานจาก deployed runtime; Social OAuth และ publishing ยังคงปิดใช้งาน
             </p>
             <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[11px] font-mono text-zinc-400">
               <span>Boundary Check:</span>
-              <span className="text-emerald-400 font-bold">{boundaryStatus}</span>
+              <span className="text-amber-400 font-bold">{boundaryStatus}</span>
             </div>
           </div>
         </div>
