@@ -225,8 +225,8 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
-            <CheckCircle2 className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-2 text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-500/30 px-3 py-1.5 rounded-lg">
+            <Clock className="w-3.5 h-3.5" />
             <span>สถานะระบบ: อยู่ระหว่างพัฒนา / ยังไม่ Production Ready</span>
           </div>
         </div>
@@ -381,7 +381,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
           {/* Table Bottom Highlights */}
           <div className="p-4 sm:p-5 bg-zinc-900/40 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-400">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
               <span>
                 Tenant isolation และ RLS ยังไม่ผ่านการยืนยันจาก deployed schema และ cross-owner tests
               </span>
