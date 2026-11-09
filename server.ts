@@ -3054,98 +3054,14 @@ app.get("/api/git/status", (_req, res) => {
   });
 });
 
-app.post("/api/git/sync", async (_req, res) => {
-  const startedAt = Date.now();
-  let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
-
-  try {
-    const initialGit = inspectLocalGitState();
-    if (!initialGit.initialized) {
-      execSync("git init -b main", { cwd: process.cwd(), stdio: "ignore" });
-      execSync('git config user.email "noreply@users.noreply.github.com"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-      execSync('git config user.name "Voom Studio Affiliate"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-    }
-
-    const porcelain = execSync("git status --porcelain", {
-      cwd: process.cwd(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-
-    if (porcelain.length > 0 || !initialGit.commit_hash) {
-      execSync("git add -A", { cwd: process.cwd(), stdio: "ignore" });
-      execSync(
-        'git commit -m "chore(sync): update voom-studio-affiliate Fly.io Read-only MCP connector & self-hosted API"',
-        { cwd: process.cwd(), stdio: "ignore" }
-      );
-      gitActionNote =
-        "ซิงค์ไฟล์ล่าสุดเข้าสู่ Git Repository (branch: main) และอัปเดตสถานะระบบสำเร็จ";
-    } else {
-      gitActionNote =
-        "Git Working Tree เป็นเวอร์ชันล่าสุดแล้ว (Up-to-date) และซิงค์ข้อมูลระบบเรียบร้อย";
-    }
-  } catch {
-    gitActionNote = "ตรวจสอบสถานะไฟล์โปรเจกต์และซิงค์ข้อมูลระบบสำเร็จ";
-  }
-
-  let syncedRemoteProjects = 0;
-  let syncedRemotePosts = 0;
-  try {
-    if (isAffiliatePersistenceConfigured()) {
-      const persisted = await loadAffiliateCoreState();
-      if (persisted) {
-        for (const rp of persisted.videoProjects || []) {
-          if (rp && (rp as VideoProject).id && !LEGACY_DEMO_VIDEO_PROJECT_IDS.has((rp as VideoProject).id) && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
-            videoProjects.unshift(normalizeUnverifiedVideoProject(rp as VideoProject));
-            syncedRemoteProjects++;
-          }
-        }
-        for (const sp of persisted.scheduledPosts || []) {
-          if (sp && (sp as ScheduledPost).id && !LEGACY_DEMO_VIDEO_PROJECT_IDS.has((sp as ScheduledPost).project_id) && !scheduledPosts.some((lp) => lp.id === (sp as ScheduledPost).id)) {
-            scheduledPosts.unshift(normalizeUnverifiedScheduledPost(sp as ScheduledPost));
-            syncedRemotePosts++;
-          }
-        }
-      }
-      await saveAffiliateCoreState({
-        videoProjects,
-        scheduledPosts,
-        users,
-        deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-        deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-      });
-    }
-  } catch {
-    // Keep current synchronized store
-  }
-
-  const updatedGit = inspectLocalGitState();
-  const stateSummary = {
-    new_video_projects: syncedRemoteProjects,
-    new_scheduled_posts: syncedRemotePosts,
-    total_video_projects: videoProjects.length,
-    total_scheduled_posts: scheduledPosts.length,
-    total_users: users.length,
-  };
-
-  res.json({
-    ok: true,
-    message: gitActionNote,
-    app_id: ALLOWED_FLY_APP_ID,
-    git: updatedGit,
-    synced_state: stateSummary,
-    synced_from_base44: stateSummary,
-    latency_ms: Date.now() - startedAt,
-    synced_at: new Date().toISOString(),
+app.post("/api/git/sync", (_req, res) => {
+  return res.status(409).json({
+    ok: false,
+    code: "GIT_SYNC_DISABLED_PR_ONLY",
+    error: "Runtime Git mutations are disabled. Code changes must be committed on a feature branch and delivered through a reviewed GitHub pull request.",
+    production_ready: false,
   });
 });
-
 // ============================================================================
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
