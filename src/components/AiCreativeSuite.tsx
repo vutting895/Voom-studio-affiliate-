@@ -62,38 +62,28 @@ const QUICK_MUSIC_PROMPTS = [
 ];
 
 export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) => {
-  // 1. Free AI Image Generator & Editor State (gemini-nano-banana-2.1, gemini-nano-banana-1.5, Free Flux)
-  const [imagePrompt, setImagePrompt] = useState(
-    "หม้อทองเหลืองแท้ตีมือวางบนเคาน์เตอร์หินอ่อน แสงธรรมชาติอบอุ่น ระดับโฆษณา 8k"
-  );
+  // 1. Gemini image generation state; provider cost/quota is not verified.
+  const [imagePrompt, setImagePrompt] = useState("");
   const [imageEngine, setImageEngine] = useState<
-    "free" | "gemini-nano-banana-1.5" | "gemini-nano-banana-2.1"
-  >("free");
+    "gemini-nano-banana-1.5" | "gemini-nano-banana-2.1"
+  >("gemini-nano-banana-1.5");
   const [imageAspectRatio, setImageAspectRatio] = useState<"1:1" | "9:16" | "16:9">(
     "1:1"
   );
   const [imageStyle, setImageStyle] = useState("Photorealistic Commercial Studio");
   const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
   const [editImageMime, setEditImageMime] = useState<string>("image/png");
-  const [generatedImageUrl, setGeneratedImageUrl] = useState<string>(
-    "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg"
-  );
-  const [lastImageModel, setLastImageModel] = useState<string>(
-    "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)"
-  );
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string>("");
+  const [lastImageModel, setLastImageModel] = useState<string>("Not generated");
   const [imageGallery, setImageGallery] = useState<GeneratedImageItem[]>([]);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
   // 2. Video Generation & Animate Photo State (gemini-omni-1.1-flash via Interactions API)
-  const [videoPrompt, setVideoPrompt] = useState(
-    "A cinematic close-up of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a bright modern kitchen, warm steam rising."
-  );
+  const [videoPrompt, setVideoPrompt] = useState("");
   const [videoAspectRatio, setVideoAspectRatio] = useState<"9:16" | "16:9">("9:16");
   const [animateImageBase64, setAnimateImageBase64] = useState<string | null>(null);
   const [animateImageMime, setAnimateImageMime] = useState<string>("image/png");
-  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>(
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4"
-  );
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>("");
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
   // 3. Microphone Audio Transcription State (gemini-3.5-transcribe)
@@ -104,9 +94,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const audioChunksRef = useRef<Blob[]>([]);
 
   // 4. Google Search Grounding State (gemini-3.8-flash + googleSearch tool)
-  const [searchQuery, setSearchQuery] = useState(
-    "เทรนด์สินค้าขายดี TikTok Shop ไทย เดือนนี้ หมวดของใช้ในบ้านและบิวตี้"
-  );
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchAnswer, setSearchAnswer] = useState<string>("");
   const [searchSources, setSearchSources] = useState<SearchSourceLink[]>([]);
   const [isSearchingWeb, setIsSearchingWeb] = useState(false);
@@ -115,19 +103,13 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const [liveVoiceName, setLiveVoiceName] = useState<
     "Zephyr" | "Puck" | "Kore" | "Fenrir" | "Aoede"
   >("Zephyr");
-  const [liveVoiceInput, setLiveVoiceInput] = useState(
-    "ช่วยพูดเปิดคลิปปักตะกร้าหม้อทองเหลืองแท้ให้น่าตื่นเต้นภายใน 5 วินาทีหน่อยครับ"
-  );
-  const [liveVoiceTranscript, setLiveVoiceTranscript] = useState<string>(
-    "พร้อมสนทนาด้วยเสียงเรียลไทม์ผ่านโมเดล gemini-3.8-live (เลือกโทนเสียงด้านบนแล้วกดเริ่มพูดหรือส่งข้อความได้เลย)"
-  );
+  const [liveVoiceInput, setLiveVoiceInput] = useState("");
+  const [liveVoiceTranscript, setLiveVoiceTranscript] = useState<string>("");
   const [liveVoiceAudioUrl, setLiveVoiceAudioUrl] = useState<string | null>(null);
   const [isLiveVoiceLoading, setIsLiveVoiceLoading] = useState(false);
 
   // 6. AI Commercial Music Studio State (lyria-3-clip-preview & lyria-3-pro-preview)
-  const [musicPrompt, setMusicPrompt] = useState(
-    "Upbeat modern Thai pop commercial background music, acoustic guitar & bright synth, 120 BPM"
-  );
+  const [musicPrompt, setMusicPrompt] = useState("");
   const [musicModel, setMusicModel] = useState<
     "lyria-3-clip-preview" | "lyria-3-pro-preview"
   >("lyria-3-clip-preview");
@@ -144,13 +126,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   );
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      role: "model",
-      text: "สวัสดีครับ! ผมคือ AI Affiliate Director ประจำสตูดิโอ voom คุณสามารถสร้างรูปสินค้า AI ฟรีไม่จำกัด ค้นหาเทรนด์ด้วย Google Search คุยเสียงสดด้วย Gemini Live หรือแต่งเพลงประกอบด้วย Lyria 3 ได้ครบในหน้านี้เลยครับ",
-      modelUsed: "gemini-3.8-flash",
-    },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   // File reader helper for Image-to-Video & Image Editing
   const handleFileUpload = (
@@ -175,7 +151,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     reader.readAsDataURL(file);
   };
 
-  // Trigger Free AI Image Generation / Editing
+  // Trigger provider-backed image generation; cost/quota is not verified.
   const handleGenerateOrEditImage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!imagePrompt.trim()) {
@@ -199,27 +175,27 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.fallback_image_url) {
-          setGeneratedImageUrl(data.fallback_image_url);
-        }
         onNotify(data.error || "ไม่สามารถสร้างภาพได้");
         return;
       }
+      if (typeof data.image_url !== "string" || !data.image_url.trim()) {
+        throw new Error("Image provider returned no image output.");
+      }
       setGeneratedImageUrl(data.image_url);
-      setLastImageModel(data.model || "voom-free-ai");
+      setLastImageModel(data.model || "Provider model not identified");
       setImageGallery((prev) =>
         [
           {
             id: `img_${Date.now()}`,
             url: data.image_url,
             prompt: imagePrompt,
-            model: data.model || "voom-free-ai",
+            model: data.model || "Provider model not identified",
             aspectRatio: imageAspectRatio,
           },
           ...prev,
         ].slice(0, 8)
       );
-      onNotify(`สร้างรูปภาพฟรีสำเร็จด้วย ${data.model}!`);
+      onNotify("Provider returned an image. Review content, source facts, and provider cost before use.");
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
@@ -255,14 +231,14 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
         onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
         return;
       }
+      if (typeof data.video_url !== "string" || !data.video_url.trim()) {
+        throw new Error("Video provider returned no video output.");
+      }
       setGeneratedVideoUrl(data.video_url);
-      onNotify(`สร้างวิดีโอ (${data.aspect_ratio}) ด้วย ${data.model} สำเร็จ!`);
+      onNotify("Provider returned a video. Verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
@@ -381,9 +357,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       if (!res.ok) {
         throw new Error(data.error || "Live API connection failed");
       }
-      setLiveVoiceTranscript(data.transcript || "");
-      setLiveVoiceAudioUrl(data.audio_url || null);
-      onNotify(`สนทนาเสียงสดด้วย ${data.model} (เสียง ${data.voice_name}) สำเร็จ!`);
+      if (typeof data.audio_url !== "string" || !data.audio_url.trim()) {
+        throw new Error("Live voice provider returned no audio output.");
+      }
+      setLiveVoiceTranscript(data.reply_text || data.transcript || "");
+      setLiveVoiceAudioUrl(data.audio_url);
+      onNotify("Live voice provider returned audio; verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`Live Voice ขัดข้อง: ${err.message}`);
     } finally {
@@ -409,9 +388,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       if (!res.ok) {
         throw new Error(data.error || "Music generation failed");
       }
-      setGeneratedMusicUrl(data.audio_url || null);
+      if (typeof data.audio_url !== "string" || !data.audio_url.trim()) {
+        throw new Error("Music provider returned no audio output.");
+      }
+      setGeneratedMusicUrl(data.audio_url);
       setGeneratedMusicLyrics(data.lyrics_or_structure || "");
-      onNotify(`แต่งเพลงประกอบคลิปด้วย ${data.model} สำเร็จ!`);
+      onNotify("Music provider returned audio; verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`ไม่สามารถสร้างเพลงได้: ${err.message}`);
     } finally {
