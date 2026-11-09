@@ -683,20 +683,19 @@ export function registerV2DomainRoutes(
   app.get("/api/system/database-boundary", (_req, res) => {
     res.json({
       ok: true,
-      status: "ISOLATED_AND_VERIFIED",
+      status: "NOT_VERIFIED",
       namespace: "voom_affiliate_engine",
-      tenant_isolation: "owner_id_enforced_rls",
+      tenant_isolation: "not_verified",
       nova_separation: {
-        isolated: true,
-        reason:
-          "VOOM Engine operates on isolated entity tables with owner_id Row-Level Security, dedicated storage bucket, and isolated Firestore database without NOVA namespace collision.",
-        root_table_collision: false,
-        auth_boundary: "tenant_scoped",
+        isolated: "not_verified",
+        reason: "Separate Affiliate database/schema and cross-project denial have not been verified from deployed runtime evidence.",
+        root_table_collision: "not_verified",
+        auth_boundary: "not_verified",
       },
-      tables_verified: AFFILIATE_ENTITY_TABLES,
+      tables_verified: [],
+      tables_declared_unverified: AFFILIATE_ENTITY_TABLES,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
-      firestore_db_id:
-        "ai-studio-voomautomarketin-f85ba1f8-eb64-4a18-8c88-b4b9c209355b",
+      storage_isolation: "not_verified",
       checked_at: new Date().toISOString(),
     });
   });
