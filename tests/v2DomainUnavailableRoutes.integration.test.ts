@@ -99,6 +99,33 @@ test("read-only job and media endpoints expose no seeded fixture records", { tim
   });
 });
 
+test("readiness endpoint never claims production readiness without verified release gates", { timeout: 15000 }, async () => {
+  await withTestServer(async (baseUrl) => {
+    const response = await fetch(baseUrl + "/api/health/readiness");
+    assert.equal(response.status, 200);
+    const readiness = await response.json() as {
+      status?: string;
+      production_ready?: boolean;
+      release_gate_status?: string;
+      architecture?: { owner_id_enforced?: string; rls_enabled?: string; queue_retry_idempotency?: string };
+      readiness_matrix?: {
+        multi_tenant?: { status?: string };
+        video_rendering?: { status?: string };
+        fly_runtime?: { status?: string };
+      };
+    };
+    assert.equal(readiness.status, "not_ready");
+    assert.equal(readiness.production_ready, false);
+    assert.equal(readiness.release_gate_status, "blocked");
+    assert.equal(readiness.architecture?.owner_id_enforced, "not_verified");
+    assert.equal(readiness.architecture?.rls_enabled, "not_verified");
+    assert.equal(readiness.architecture?.queue_retry_idempotency, "not_available");
+    assert.equal(readiness.readiness_matrix?.multi_tenant?.status, "not_verified");
+    assert.equal(readiness.readiness_matrix?.video_rendering?.status, "disabled_until_durable_queue");
+    assert.equal(readiness.readiness_matrix?.fly_runtime?.status, "configured_unverified");
+  });
+});
+
 test("database boundary and performance metrics are not presented as verified live data", { timeout: 15000 }, async () => {
   await withTestServer(async (baseUrl) => {
     const boundaryResponse = await fetch(baseUrl + "/api/system/database-boundary");
