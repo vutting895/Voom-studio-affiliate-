@@ -84,7 +84,11 @@ export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const normalizedOwnerId = ownerId.trim();
+  if (!normalizedOwnerId) {
+    throw new Error("A verified owner ID is required for media storage paths.");
+  }
+  const cleanOwner = normalizedOwnerId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -99,14 +103,18 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  verifiedOwnerId?: string
 ): Record<string, unknown> {
   const ownerId =
     typeof row.owner_id === "string" && row.owner_id.trim()
       ? row.owner_id.trim()
       : typeof row.created_by_id === "string" && row.created_by_id.trim()
       ? row.created_by_id.trim()
-      : defaultOwnerId;
+      : verifiedOwnerId?.trim();
+
+  if (!ownerId) {
+    throw new Error("A verified owner ID is required before persisting an Affiliate entity.");
+  }
 
   const base: Record<string, unknown> = {
     ...row,
@@ -235,8 +243,11 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before writing an Affiliate entity.");
+  }
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
@@ -266,9 +277,12 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before querying Affiliate entities.");
+  }
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
