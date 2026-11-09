@@ -613,3 +613,15 @@ test("single-owner user profile cannot be deleted through the entity API", () =>
   const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
   assert.match(serverSource, /code: "OWNER_PROFILE_DELETE_DISABLED"/);
 });
+
+
+test("product catalog does not claim provider verification or fabricated commission rates", () => {
+  const productSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "ProductManagementView.tsx"),
+    "utf-8"
+  );
+  assert.equal(productSource.includes("VERIFIED PRODUCT CATALOG"), false);
+  assert.equal(productSource.includes("18.7%"), false);
+  assert.match(productSource, /NO VERIFIED PROVIDER DATA/);
+  assert.match(productSource, /ไม่มีข้อมูลที่ยืนยันได้/);
+});
