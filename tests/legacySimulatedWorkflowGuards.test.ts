@@ -72,3 +72,49 @@ test("legacy audio transcription and series listing expose no canned or seeded r
   assert.match(source, /let verticalSeriesProjects:\s*VerticalSeriesRecord\[\]\s*=\s*\[\]\s*;/);
   assert.doesNotMatch(source, /series_916_ceo_01/);
 });
+
+test("server boot state contains no demo projects, fake users, or hardcoded trend products", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  assert.match(source, /let videoProjects:\s*VideoProject\[\]\s*=\s*\[\]\s*;/);
+  assert.match(source, /let users:\s*UserRecord\[\]\s*=\s*\[\]\s*;/);
+  assert.match(source, /const dailyTrendIdeationPool:\s*any\[\]\s*=\s*\[\]\s*;/);
+  assert.doesNotMatch(source, /vp_8849201a|vp_7721904b|vp_5510398c|ops\.alpha@paktakra\.com|content\.beta@paktakra\.com|CoolJet Thailand|BrewCraft Studio/);
+  assert.doesNotMatch(source, /created_by_id:\s*[^,]*usr_01/);
+});
+
+test("AI media routes are registered only once and cannot fall through to stock media handlers", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  assert.equal((source.match(/app\.post\("\/api\/ai\/generate-image"/g) || []).length, 1);
+  assert.equal((source.match(/app\.post\("\/api\/ai\/generate-video"/g) || []).length, 1);
+  assert.doesNotMatch(source, /assets\.mixkit\.co|studio-fallback|Studio Synth Engine|buildSynthesizedMusicWavDataUri/);
+});
+
+test("restore endpoints cannot fabricate projects or scheduled posts for unknown IDs", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const videoStart = source.indexOf('app.put(["/api/entities/VideoProject/:id/restore"');
+  const postStart = source.indexOf('app.put(["/api/entities/ScheduledPost/:id/restore"');
+  const userStart = source.indexOf('// User Endpoints');
+  assert.ok(videoStart >= 0 && postStart > videoStart && userStart > postStart);
+  const videoRestore = source.slice(videoStart, postStart);
+  const postRestore = source.slice(postStart, userStart);
+  assert.match(videoRestore, /VIDEO_PROJECT_NOT_ARCHIVED/);
+  assert.match(postRestore, /SCHEDULED_POST_NOT_ARCHIVED/);
+  assert.doesNotMatch(videoRestore, /restored-affiliate-product|usr_01/);
+  assert.doesNotMatch(postRestore, /vp_01|usr_01|20:30/);
+});
+
+test("market research, music, and live voice never return canned or synthetic success", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const searchStart = source.indexOf('app.post("/api/ai/search-grounding"');
+  const musicStart = source.indexOf('app.post("/api/ai/generate-music"');
+  const liveStart = source.indexOf('app.post("/api/ai/live-voice"');
+  assert.ok(searchStart >= 0 && musicStart > searchStart && liveStart > musicStart);
+  const searchRoute = source.slice(searchStart, musicStart);
+  const musicRoute = source.slice(musicStart, liveStart);
+  const liveRoute = source.slice(liveStart, source.indexOf('// Fly.io Read-Only MCP Connector', liveStart));
+  assert.match(searchRoute, /MARKET_RESEARCH_UNAVAILABLE/);
+  assert.match(musicRoute, /MUSIC_PROVIDER_UNAVAILABLE/);
+  assert.match(liveRoute, /LIVE_VOICE_UNAVAILABLE/);
+  assert.doesNotMatch(searchRoute, /ยอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง/);
+  assert.doesNotMatch(musicRoute + liveRoute, /buildSynthesizedMusicWavDataUri|Studio Synth Engine/);
+});
