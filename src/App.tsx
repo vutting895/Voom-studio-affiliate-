@@ -720,7 +720,7 @@ export default function App() {
 
           {/* 4. Social Media Management View (TikTok, Instagram, YouTube, Facebook & Calendar) */}
           {activeView === "social_media" && (
-            <SocialMediaManagementView onNotify={notify} />
+            <SocialMediaManagementView scheduledPosts={posts} channels={channels} onOpenLoginModal={handleOpenLoginModal} onNotify={notify} />
           )}
 
           {/* 5. Campaign Management View (Lifecycle, Goals, ROI) */}
