@@ -480,3 +480,26 @@ test("server AI and publishing fallbacks never fabricate successful outputs", ()
   assert.match(v2RoutesSource, /code: "KAGGLE_DISPATCH_UNAVAILABLE"/);
   assert.match(v2RoutesSource, /code: "MEDIA_STORAGE_UNAVAILABLE"/);
 });
+
+
+test("database boundary and public showcase never claim unverified isolation or live execution", () => {
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  const v2RoutesSource = fs.readFileSync(
+    path.join(process.cwd(), "server", "v2DomainRoutes.ts"),
+    "utf-8"
+  );
+  const landingSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "LandingShowcase.tsx"),
+    "utf-8"
+  );
+
+  assert.equal(serverSource.includes("dailyTrendIdeationPool"), false);
+  assert.equal(v2RoutesSource.includes("ISOLATED_AND_VERIFIED"), false);
+  assert.equal(v2RoutesSource.includes("owner_id_enforced_rls"), false);
+  assert.match(v2RoutesSource, /status: "NOT_VERIFIED"/);
+  assert.match(v2RoutesSource, /tenant_isolation: "not_verified"/);
+  assert.equal(landingSource.includes("Pipeline ที่ทำงานจริง"), false);
+  assert.equal(landingSource.includes("ทุก 3 นาที auto-pilot"), false);
+  assert.equal(landingSource.includes("แบบเรียลไทม์"), false);
+  assert.match(landingSource, /Pipeline Architecture Preview/);
+});
