@@ -168,7 +168,10 @@ test("local and database boot states never synthesize demo business records", ()
   }
   assert.deepEqual(demo.scheduledPosts, []);
 
-  assert.equal(demo.users.length, 0);\n  assert.deepEqual(demo.scheduledPosts, []);\n\n  // Database-backed first boot starts clean without demo seed leakage
+  assert.equal(demo.users.length, 0);
+  assert.deepEqual(demo.scheduledPosts, []);
+
+  // Database-backed first boot starts clean without demo seed leakage
   const cleanDbBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
@@ -179,7 +182,12 @@ test("local and database boot states never synthesize demo business records", ()
   assert.deepEqual(cleanDbBoot.scheduledPosts, []);
   assert.deepEqual(cleanDbBoot.users, []);
 
-  const localBoot = resolveInitialAffiliateState({ nodeEnv: "development", persistenceConfigured: false, persistedState: null });\n  assert.equal(localBoot.source, "clean_local_init");\n  assert.deepEqual(localBoot.videoProjects, []);\n  assert.deepEqual(localBoot.users, []);\n\n  // Persisted snapshot normalizes unverified posted statuses to needs_connection
+  const localBoot = resolveInitialAffiliateState({ nodeEnv: "development", persistenceConfigured: false, persistedState: null });
+  assert.equal(localBoot.source, "clean_local_init");
+  assert.deepEqual(localBoot.videoProjects, []);
+  assert.deepEqual(localBoot.users, []);
+
+  // Persisted snapshot normalizes unverified posted statuses to needs_connection
   const persistedBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
