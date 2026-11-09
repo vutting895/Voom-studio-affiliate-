@@ -164,6 +164,7 @@ test("legacy normalization preserves previous status and media/publication refer
   assert.match(projectNormalizer, /legacy_video_url:\s*hasStockMedia\s*\?\s*\(project\.legacy_video_url\s*\|\|\s*project\.video_url\)/);
   assert.match(projectNormalizer, /verification_status:\s*mustDowngrade\s*\?\s*"not_verified"/);
   assert.match(postNormalizer, /historical_published_url:\s*post\.published_url/);
+  assert.match(postNormalizer, /legacy_video_url:\s*hasStockMedia\s*\?\s*\(post\.legacy_video_url\s*\|\|\s*post\.video_url\)/);
   assert.match(postNormalizer, /legacy_status:\s*mustDowngrade\s*\?\s*\(post\.legacy_status\s*\|\|\s*post\.status\)/);
   assert.match(postNormalizer, /published_url:\s*undefined/);
 });
