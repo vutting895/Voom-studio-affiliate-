@@ -1376,86 +1376,11 @@ app.post("/api/ai/generate-video", async (req, res) => {
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
-function buildFreeStudioSvgDataUri(
-  promptText: string,
-  stylePreset: string,
-  aspectRatio: string,
-  seed: number
-): string {
-  const dims: Record<string, { w: number; h: number }> = {
-    "1:1": { w: 1024, h: 1024 },
-    "9:16": { w: 768, h: 1365 },
-    "16:9": { w: 1365, h: 768 },
-    "3:4": { w: 864, h: 1152 },
-  };
-  const { w, h } = dims[aspectRatio] || dims["1:1"];
-
-  const palettes = [
-    { bg1: "#0E0E11", bg2: "#1E2235", accent: "#C6F24E", glow: "#38BDF8" },
-    { bg1: "#120D1D", bg2: "#2A1842", accent: "#F472B6", glow: "#C084FC" },
-    { bg1: "#0B1614", bg2: "#13332C", accent: "#34D399", glow: "#FBBF24" },
-    { bg1: "#18110B", bg2: "#332211", accent: "#FBBF24", glow: "#FB923C" },
-  ];
-  const pal = palettes[seed % palettes.length];
-  const safeTitle = promptText
-    .replace(/[<>&"']/g, "")
-    .slice(0, 48)
-    .trim();
-  const safeSub = stylePreset.replace(/[<>&"']/g, "");
-  const cx = Math.round(w / 2);
-  const cy = Math.round(h * 0.46);
-  const rMain = Math.round(Math.min(w, h) * 0.24);
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <defs>
-      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${pal.bg1}" />
-        <stop offset="100%" stop-color="${pal.bg2}" />
-      </linearGradient>
-      <radialGradient id="spot" cx="50%" cy="45%" r="50%">
-        <stop offset="0%" stop-color="${pal.glow}" stop-opacity="0.35" />
-        <stop offset="60%" stop-color="${pal.accent}" stop-opacity="0.12" />
-        <stop offset="100%" stop-color="${pal.bg1}" stop-opacity="0" />
-      </radialGradient>
-      <linearGradient id="podium" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#18181B" />
-        <stop offset="50%" stop-color="#3F3F46" />
-        <stop offset="100%" stop-color="#18181B" />
-      </linearGradient>
-      <linearGradient id="prod" x1="20%" y1="0%" x2="80%" y2="100%">
-        <stop offset="0%" stop-color="${pal.accent}" />
-        <stop offset="50%" stop-color="#FFFFFF" />
-        <stop offset="100%" stop-color="${pal.glow}" />
-      </linearGradient>
-    </defs>
-    <rect width="${w}" height="${h}" fill="url(#bg)" />
-    <circle cx="${cx}" cy="${cy}" r="${Math.round(Math.min(w, h) * 0.45)}" fill="url(#spot)" />
-    <!-- Studio Pedestal -->
-    <ellipse cx="${cx}" cy="${cy + rMain + 35}" rx="${Math.round(rMain * 1.35)}" ry="34" fill="#09090B" opacity="0.7" />
-    <rect x="${cx - Math.round(rMain * 1.1)}" y="${cy + rMain - 5}" width="${Math.round(rMain * 2.2)}" height="54" rx="14" fill="url(#podium)" stroke="${pal.accent}" stroke-opacity="0.4" stroke-width="2" />
-    <ellipse cx="${cx}" cy="${cy + rMain - 5}" rx="${Math.round(rMain * 1.1)}" ry="22" fill="#27272A" stroke="${pal.accent}" stroke-opacity="0.6" stroke-width="2" />
-    <!-- 3D Stylized Product Silhouette -->
-    <circle cx="${cx}" cy="${cy}" r="${rMain}" fill="url(#prod)" opacity="0.18" />
-    <rect x="${cx - Math.round(rMain * 0.52)}" y="${cy - Math.round(rMain * 0.68)}" width="${Math.round(rMain * 1.04)}" height="${Math.round(rMain * 1.35)}" rx="28" fill="url(#prod)" stroke="#FFFFFF" stroke-width="3" />
-    <rect x="${cx - Math.round(rMain * 0.28)}" y="${cy - Math.round(rMain * 0.9)}" width="${Math.round(rMain * 0.56)}" height="${Math.round(rMain * 0.24)}" rx="8" fill="${pal.accent}" />
-    <circle cx="${cx}" cy="${cy - Math.round(rMain * 0.08)}" r="${Math.round(rMain * 0.28)}" fill="${pal.bg1}" opacity="0.82" />
-    <text x="${cx}" y="${cy - Math.round(rMain * 0.03)}" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="800" font-size="${Math.round(rMain * 0.2)}">VOOM</text>
-    <!-- Top Studio Tag -->
-    <rect x="48" y="48" width="250" height="44" rx="22" fill="#141419" stroke="${pal.accent}" stroke-width="2" />
-    <text x="173" y="76" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="700" font-size="18">VOOM FREE AI STUDIO</text>
-    <!-- Bottom Caption Banner -->
-    <rect x="48" y="${h - 170}" width="${w - 96}" height="122" rx="24" fill="#141419" fill-opacity="0.92" stroke="#3F3F46" stroke-width="2" />
-    <text x="80" y="${h - 115}" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="28">${safeTitle || "ภาพสินค้า AI สตูดิโอ"}</text>
-    <text x="80" y="${h - 74}" fill="${pal.accent}" font-family="sans-serif" font-weight="600" font-size="20">Style: ${safeSub} · Ratio ${aspectRatio} · Seed #${seed}</text>
-  </svg>`;
-
-  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf-8").toString("base64")}`;
-}
 
 // B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
 app.post("/api/ai/generate-image", async (req, res) => {
   const {
-    prompt = "Studio product photography of a luxury golden brass cooking pot on travertine stone",
+    prompt,
     aspect_ratio = "1:1",
     style_preset = "Photorealistic Commercial Studio",
     engine = "free",
@@ -1464,6 +1389,9 @@ app.post("/api/ai/generate-image", async (req, res) => {
     image_mime_type = "image/png",
   } = req.body || {};
 
+  if (typeof prompt !== "string" || !prompt.trim()) {
+    return res.status(400).json({ error: "A non-empty prompt is required.", code: "INVALID_PROMPT" });
+  }
   const ai = getGenAI();
   const seed = Math.floor(100000 + Math.random() * 900000);
 
@@ -1620,8 +1548,9 @@ app.post("/api/ai/transcribe", async (req, res) => {
 
   const ai = getGenAI();
   if (!ai) {
-    return res.status(400).json({
-      error: "Please configure GEMINI_API_KEY in Settings > Secrets to transcribe audio.",
+    return res.status(503).json({
+      error: "Audio transcription provider is not configured.",
+      code: "AI_PROVIDER_UNCONFIGURED",
     });
   }
 
@@ -1676,22 +1605,23 @@ app.post("/api/ai/chat", async (req, res) => {
 
   const ai = getGenAI();
   if (!ai) {
-    return res.json({
-      reply:
-        "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! (คุณสามารถตั้งค่า GEMINI_API_KEY ใน Settings > Secrets เพื่อเปิดใช้งานการประมวลผลสดจากโมเดล " +
-        selectedModel +
-        ")",
-      model: selectedModel,
+    return res.status(503).json({
+      ok: false,
+      code: "AI_PROVIDER_UNCONFIGURED",
+      error: "Gemini chat is unavailable because the provider is not configured.",
     });
   }
+  if (!Array.isArray(messages) || messages.length === 0 || typeof messages[messages.length - 1]?.text !== "string" || !messages[messages.length - 1].text.trim()) {
+    return res.status(400).json({ error: "A non-empty latest user message is required.", code: "INVALID_CHAT_INPUT" });
+  }
+
 
   try {
     const historyContents = messages.slice(0, -1).map((m: any) => ({
       role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.text }],
     }));
-    const latestUserMessage =
-      messages[messages.length - 1]?.text || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok หน่อย";
+    const latestUserMessage = messages[messages.length - 1].text;
 
     const chat = ai.chats.create({
       model: selectedModel,
@@ -1720,9 +1650,10 @@ app.post("/api/ai/chat", async (req, res) => {
 
 // E. Google Search Grounding (gemini-3.8-flash with googleSearch tool)
 app.post("/api/ai/search-grounding", async (req, res) => {
-  const {
-    query = "เทรนด์สินค้าขายดีบน TikTok Shop ประเทศไทยสัปดาห์นี้คืออะไร และราคาประมาณเท่าไหร่?",
-  } = req.body || {};
+  const { query } = req.body || {};
+  if (typeof query !== "string" || !query.trim()) {
+    return res.status(400).json({ error: "A non-empty search query is required.", code: "INVALID_SEARCH_QUERY" });
+  }
 
   const ai = getGenAI();
   if (ai) {
@@ -1763,57 +1694,6 @@ app.post("/api/ai/search-grounding", async (req, res) => {
 });
 
 // Helper: Synthesize a playable stereo commercial BGM WAV Data-URI when Lyria stream is offline/no-billing
-function buildSynthesizedMusicWavDataUri(durationSec = 6, bpm = 120): string {
-  const sampleRate = 22050;
-  const numSamples = sampleRate * durationSec;
-  const buffer = Buffer.alloc(44 + numSamples * 2);
-
-  // WAV Header (16-bit mono PCM, 22050 Hz)
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + numSamples * 2, 4);
-  buffer.write("WAVE", 8);
-  buffer.write("fmt ", 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // 1 channel
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(numSamples * 2, 40);
-
-  // Upbeat commercial chord progression (C major9 -> A minor7 -> F major7 -> G6)
-  const chordRoots = [261.63, 220.0, 174.61, 196.0];
-  const beatDuration = 60 / bpm;
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const barIdx = Math.floor(t / (beatDuration * 2)) % chordRoots.length;
-    const root = chordRoots[barIdx];
-    const third = root * 1.2599;
-    const fifth = root * 1.4983;
-    const arpFreq = [root * 2, third * 2, fifth * 2, root * 4][
-      Math.floor(t / (beatDuration / 2)) % 4
-    ];
-
-    const beatPhase = (t % beatDuration) / beatDuration;
-    const env = Math.exp(-beatPhase * 4.5);
-    const kick = Math.sin(2 * Math.PI * (110 * Math.exp(-beatPhase * 18)) * t) * Math.exp(-beatPhase * 10);
-
-    const pad =
-      (Math.sin(2 * Math.PI * root * t) +
-        Math.sin(2 * Math.PI * third * t) * 0.7 +
-        Math.sin(2 * Math.PI * fifth * t) * 0.7) *
-      0.16;
-    const arp = Math.sin(2 * Math.PI * arpFreq * t) * env * 0.22;
-
-    const sampleVal = Math.max(-0.95, Math.min(0.95, pad + arp + kick * 0.35));
-    buffer.writeInt16LE(Math.floor(sampleVal * 32767), 44 + i * 2);
-  }
-
-  return `data:audio/wav;base64,${buffer.toString("base64")}`;
-}
 
 // Helper: Wrap raw 16-bit PCM buffer into a browser-playable WAV Data-URI
 function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
@@ -1897,13 +1777,19 @@ app.post("/api/ai/generate-music", async (req, res) => {
 // G. Real-Time Voice Conversation with Gemini Live API (gemini-3.8-live)
 app.post("/api/ai/live-voice", async (req, res) => {
   const {
-    user_text = "สวัสดี ช่วยแนะนำประโยคเปิดคลิปขายของปักตะกร้า 3 วินาทีแรกหน่อย",
+    user_text = "",
     audio_base64,
     voice_name = "Zephyr",
   } = req.body || {};
 
+  if (!String(user_text).trim() && !audio_base64) {
+    return res.status(400).json({ error: "Provide user_text or audio_base64.", code: "INVALID_LIVE_VOICE_INPUT" });
+  }
   const ai = getGenAI();
-  if (ai) {
+  if (!ai) {
+    return res.status(503).json({ error: "Live voice provider is not configured.", code: "AI_PROVIDER_UNCONFIGURED" });
+  }
+  {
     try {
       const liveResult = await new Promise<{
         audioDataUri?: string;
@@ -1920,12 +1806,11 @@ app.post("/api/ai/live-voice", async (req, res) => {
             pcmChunks.length > 0
               ? wrapPcmToWavDataUri(Buffer.concat(pcmChunks), 24000)
               : undefined;
-          resolve({
-            audioDataUri,
-            transcript:
-              transcriptText.trim() ||
-              "พร้อมลุยเลยครับ! ลองเปิดคลิปด้วยการโชว์ผลลัพธ์จริงภายใน 3 วินาทีแรก แล้วชี้พิกัดตะกร้าเหลืองซ้ายมือได้เลย!",
-          });
+          if (!audioDataUri && !transcriptText.trim()) {
+            reject(new Error("Live voice provider returned no audio or transcript."));
+            return;
+          }
+          resolve({ audioDataUri, transcript: transcriptText.trim() });
         };
 
         const timeoutId = setTimeout(() => {
@@ -2019,9 +1904,12 @@ app.post("/api/ai/live-voice", async (req, res) => {
         }
       });
 
+      if (!liveResult.audioDataUri) {
+        return res.status(502).json({ error: "Live voice provider returned no audio.", code: "AI_EMPTY_AUDIO" });
+      }
       return res.json({
         reply_text: liveResult.transcript,
-        audio_url: liveResult.audioDataUri || buildSynthesizedMusicWavDataUri(3, 130),
+        audio_url: liveResult.audioDataUri,
         model: "gemini-3.8-live",
         voice_name,
       });
@@ -2030,11 +1918,9 @@ app.post("/api/ai/live-voice", async (req, res) => {
     }
   }
 
-  return res.json({
-    reply_text: `โค้ชเสียง voom (gemini-3.8-live - ${voice_name}): แนะนำให้เปิดคลิปด้วยคำถามที่ตรงกับปัญหาลูกค้า เช่น "ใครยังเจอปัญหานี้อยู่บ้าง?" แล้วโชว์สินค้าใช้งานจริงทันทีภายใน 3 วินาทีแรกครับ!`,
-    audio_url: buildSynthesizedMusicWavDataUri(3, 128),
-    model: "gemini-3.8-live",
-    voice_name,
+  return res.status(502).json({
+    error: "Live voice provider failed to return a verified response.",
+    code: "AI_PROVIDER_FAILED",
   });
 });
 
