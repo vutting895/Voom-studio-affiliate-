@@ -126,7 +126,7 @@ interface EvaluationItem {
   topic: string;
   status: string;
   statusColor: string;
-  badgeType: "in_progress" | "in_progress" | "verified";
+  badgeType: "in_progress" | "verified";
   note: string;
 }
 
@@ -332,7 +332,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
           </div>
 
           <div className="text-xs font-mono text-zinc-400">
-            อัปเดตล่าสุด: <span className="text-zinc-200">2026-11-07 · Verified</span>
+            อัปเดตล่าสุด: <span className="text-zinc-200">2026-11-09 · Source review only</span>
           </div>
         </div>
 
@@ -361,7 +361,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
                       <span
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${row.statusColor}`}
                       >
-                        {row.badgeType === "verified" || row.badgeType === "ready" ? (
+                        {row.badgeType === "verified" ? (
                           <CheckCircle2 className="w-3 h-3 shrink-0" />
                         ) : (
                           <Clock className="w-3 h-3 shrink-0" />
@@ -383,7 +383,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>
-                ความปลอดภัยระดับสูง: ทุกข้อมูลมี <code className="text-zinc-200">owner_id</code> แยกสิทธิ์ RLS สมบูรณ์
+                Tenant isolation และ RLS ยังไม่ผ่านการยืนยันจาก deployed schema และ cross-owner tests
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -404,10 +404,10 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div>
             <h3 className="text-lg sm:text-xl font-extrabold text-white">
-              พร้อมทดลองใช้งานทั้ง 4 ระบบหลักแล้วหรือยัง?
+              สำรวจโมดูลที่อยู่ระหว่างพัฒนา
             </h3>
             <p className="text-xs sm:text-sm text-zinc-300 mt-1">
-              คลิกเพื่อสลับไปยังโมดูลที่คุณต้องการ เริ่มต้นสร้างคอนเทนต์หรือรันคิวอัตโนมัติได้ทันที
+              คลิกเพื่อดูหน้าจอของแต่ละโมดูล; การสร้างสื่อจริงและคิวอัตโนมัติยังไม่เปิดใช้งาน
             </p>
           </div>
 
