@@ -463,25 +463,22 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
 });
 
 app.get(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
-  const record =
-    videoProjects.find((p) => p.id === req.params.id) ||
-    (req.params.id === "vp_01" ? videoProjects[0] : undefined);
+  const record = videoProjects.find((p) => p.id === req.params.id);
   if (!record) return res.status(404).json({ error: "VideoProject not found" });
   res.json(record);
 });
 
 app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
-  let idx = videoProjects.findIndex((p) => p.id === req.params.id);
-  if (idx === -1 && req.params.id === "vp_01" && videoProjects.length > 0) {
-    idx = 0;
-  }
+  const idx = videoProjects.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "VideoProject not found" });
-  videoProjects[idx] = {
+  videoProjects[idx] = normalizeUnverifiedVideoProject({
     ...videoProjects[idx],
     ...req.body,
+    created_by_id: videoProjects[idx].created_by_id,
+    auto_post: false,
     updated_date: new Date().toISOString(),
-  };
-  res.json(videoProjects[idx]);
+  });
+  return res.json(videoProjects[idx]);
 });
 
 app.delete(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
