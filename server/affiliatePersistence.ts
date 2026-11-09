@@ -103,15 +103,9 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  verifiedOwnerId?: string
+  verifiedOwnerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : verifiedOwnerId?.trim();
-
+  const ownerId = verifiedOwnerId.trim();
   if (!ownerId) {
     throw new Error("A verified owner ID is required before persisting an Affiliate entity.");
   }
