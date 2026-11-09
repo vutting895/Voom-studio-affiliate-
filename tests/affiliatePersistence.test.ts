@@ -352,6 +352,7 @@ test("server startup collections contain no fabricated business, media, automati
  assert.ok(serverSource.includes("let users: UserRecord[] = [];"));
  assert.ok(serverSource.includes("let verticalSeriesProjects: VerticalSeriesRecord[] = [];"));
  assert.equal(serverSource.includes("auto_post: true"), false);
+ assert.ok(serverSource.includes("getPulledAffiliateProducts: () => []"));
  assert.ok(routesSource.includes("const initialMedia: MediaAssetRecord[] = [];"));
  assert.ok(routesSource.includes("const automationRules: AutomationRuleRecord[] = [];"));
  assert.ok(routesSource.includes("const auditLogs: AuditLogRecord[] = [];"));
