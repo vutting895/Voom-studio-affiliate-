@@ -54,12 +54,12 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
 
   const handleSendToVideoStudio = (product: ProductItem) => {
     onNavigateTo("pipeline", { productLink: product.product_link, productName: product.product_name });
-    onNotify(`ส่งสินค้า "${product.product_name}" เข้าสู่ AI Video Studio เรียบร้อย`);
+    onNotify(`เปิดรายละเอียดสินค้า "${product.product_name}" ใน Pipeline Studio; การสร้างวิดีโอยังปิดใช้งาน`);
   };
 
   const handleSendToContentStudio = (product: ProductItem) => {
     onNavigateTo("ai_suite", { productName: product.product_name, brand: product.brand });
-    onNotify(`ส่งสินค้า "${product.product_name}" เข้าสู่ AI Content Studio เรียบร้อย`);
+    onNotify(`เปิดรายละเอียดสินค้า "${product.product_name}" ใน AI Studio; provider execution ยังไม่ยืนยัน`);
   };
 
   return (
@@ -69,20 +69,21 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>VERIFIED PRODUCT CATALOG · PROVIDER DATA ONLY</span>
+            <span>PRODUCT CATALOG · NO VERIFIED PROVIDER DATA</span>
           </div>
           <h1 className="text-2xl font-black text-white">
             จัดการแคตตาล็อกสินค้า & ลิงก์ Affiliate
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            คัดเลือกสินค้าติดเทรนด์จาก Shopee และ Lazada พร้อมข้อมูลคอมมิชชันและส่งไปสร้างคอนเทนต์ทันที
+            จะแสดงเฉพาะสินค้าที่ได้รับข้อมูลจาก provider ที่ตรวจสอบได้; Marketplace import ยังไม่เปิดใช้งาน
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="text-right">
             <div className="text-xs text-zinc-400">อัตราคอมมิชชันเฉลี่ย</div>
-            <div className="text-xl font-black text-emerald-400 font-mono">18.7%</div>
+            <div className="text-xl font-black text-zinc-400 font-mono">—</div>
+            <div className="text-[10px] text-zinc-500">ไม่มีข้อมูลที่ยืนยันได้</div>
           </div>
         </div>
       </div>
