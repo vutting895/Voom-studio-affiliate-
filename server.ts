@@ -310,37 +310,41 @@ app.get(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => 
   res.json(queryCollection(videoProjects, req.query));
 });
 
-app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, res) => {
+app.post(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
+  if (typeof req.body?.product_link !== "string" || !/^https?:\/\//i.test(req.body.product_link)) {
+    return res.status(400).json({ error: "A valid product_link URL is required.", code: "INVALID_PRODUCT_LINK" });
+  }
   const now = new Date().toISOString();
   const newRecord: VideoProject = {
-    id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: req.body.product_link || "",
-    marketplace: req.body.marketplace || (req.body.product_link?.includes("lazada") ? "lazada" : "shopee"),
-    product_name: req.body.product_name || "สินค้าใหม่จากลิงก์",
-    brand: req.body.brand || "Affiliate Partner",
-    price: req.body.price || "฿990",
-    key_benefits: req.body.key_benefits || [],
-    target_audience: req.body.target_audience || "ลูกค้าทั่วไป",
-    tone: req.body.tone || "ป้ายยา กระชับ น่าสนใจ",
-    hook: req.body.hook || "",
-    voiceover_text: req.body.voiceover_text || "",
-    video_prompt: req.body.video_prompt || "",
-    script_scenes: req.body.script_scenes || [],
-    caption_tiktok: req.body.caption_tiktok || "",
-    caption_youtube: req.body.caption_youtube || "",
-    caption_instagram: req.body.caption_instagram || "",
-    caption_facebook: req.body.caption_facebook || "",
-    hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
-    video_url: req.body.video_url || "",
-    channels: req.body.channels || ["tiktok"],
-    auto_post: req.body.auto_post ?? false,
-    status: req.body.status || "analyzing",
+    id: `vp_${crypto.randomUUID()}`,
+    product_link: req.body.product_link,
+    marketplace: req.body.marketplace,
+    product_name: req.body.product_name,
+    brand: req.body.brand,
+    price: req.body.price,
+    key_benefits: Array.isArray(req.body.key_benefits) ? req.body.key_benefits : [],
+    target_audience: req.body.target_audience,
+    tone: req.body.tone,
+    hook: req.body.hook,
+    voiceover_text: req.body.voiceover_text,
+    video_prompt: req.body.video_prompt,
+    script_scenes: Array.isArray(req.body.script_scenes) ? req.body.script_scenes : [],
+    caption_tiktok: req.body.caption_tiktok,
+    caption_youtube: req.body.caption_youtube,
+    caption_instagram: req.body.caption_instagram,
+    caption_facebook: req.body.caption_facebook,
+    hashtags: Array.isArray(req.body.hashtags) ? req.body.hashtags : [],
+    video_url: req.body.video_url,
+    channels: Array.isArray(req.body.channels) ? req.body.channels : [],
+    auto_post: false,
+    status: "analyzing",
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: ownerId,
   };
-
   videoProjects.unshift(newRecord);
   res.status(201).json(newRecord);
 });
@@ -376,22 +380,24 @@ app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) 
   res.json({ deleted: true, deleted_count: deletedCount });
 });
 
-app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], async (req, res) => {
+app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
-  const created = items.map((item) => ({
-    id: item.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: item.product_link || "",
-    marketplace: item.marketplace || "shopee",
-    product_name: item.product_name || "สินค้า Bulk Import",
-    status: item.status || "analyzing",
-    created_date: now,
-    updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
-    ...item,
-  }));
+  const created = items
+    .filter((item) => item && typeof item.product_link === "string" && /^https?:\/\//i.test(item.product_link))
+    .map((item) => ({
+      ...item,
+      id: `vp_${crypto.randomUUID()}`,
+      auto_post: false,
+      status: "analyzing" as const,
+      created_date: now,
+      updated_date: now,
+      created_by_id: ownerId,
+    }));
   videoProjects = [...created, ...videoProjects];
-  res.status(201).json(created);
+  res.status(201).json({ created, rejected_count: items.length - created.length });
 });
 
 app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req, res) => {
@@ -442,18 +448,13 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
 });
 
 app.get(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
-  const record =
-    videoProjects.find((p) => p.id === req.params.id) ||
-    (req.params.id === "vp_01" ? videoProjects[0] : undefined);
+  const record = videoProjects.find((p) => p.id === req.params.id);
   if (!record) return res.status(404).json({ error: "VideoProject not found" });
   res.json(record);
 });
 
 app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
-  let idx = videoProjects.findIndex((p) => p.id === req.params.id);
-  if (idx === -1 && req.params.id === "vp_01" && videoProjects.length > 0) {
-    idx = 0;
-  }
+  const idx = videoProjects.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "VideoProject not found" });
   videoProjects[idx] = {
     ...videoProjects[idx],
@@ -475,26 +476,13 @@ app.delete(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (re
 app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/restore"], (req, res) => {
   const id = req.params.id;
   const existing = videoProjects.find((p) => p.id === id);
-  if (existing) {
-    return res.json(existing);
-  }
+  if (existing) return res.json(existing);
   const archived = deletedVideoProjects.get(id);
-  const now = new Date().toISOString();
-  const restored: VideoProject = archived
-    ? { ...archived, updated_date: now }
-    : {
-        id,
-        product_link: "https://shopee.co.th/restored-affiliate-product",
-        marketplace: "shopee",
-        product_name: `โปรเจกต์ที่กู้คืน (${id})`,
-        status: "script_ready",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) return res.status(404).json({ error: "Archived VideoProject not found." });
+  const restored: VideoProject = { ...archived, updated_date: new Date().toISOString() };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
-  res.json(restored);
+  return res.json(restored);
 });
 
 // ============================================================================
@@ -506,21 +494,31 @@ app.get(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) =
 });
 
 app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
+  const projectId = typeof req.body?.project_id === "string" ? req.body.project_id : "";
+  if (!projectId || !videoProjects.some((project) => project.id === projectId)) {
+    return res.status(400).json({ error: "A valid existing project_id is required.", code: "INVALID_PROJECT_ID" });
+  }
+  const platform = req.body?.platform;
+  if (!["tiktok", "youtube", "instagram", "facebook"].includes(platform)) {
+    return res.status(400).json({ error: "A supported platform is required.", code: "INVALID_PLATFORM" });
+  }
   const now = new Date().toISOString();
   const newPost: ScheduledPost = {
-    id: req.body.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
-    project_id: req.body.project_id || "",
-    product_name: req.body.product_name || "สินค้าปักตะกร้า",
-    platform: req.body.platform || "tiktok",
-    caption: req.body.caption || "",
-    video_url: req.body.video_url || "",
-    scheduled_at: req.body.scheduled_at || "20:30",
-    status: "queued",
+    id: `sp_${crypto.randomUUID()}`,
+    project_id: projectId,
+    product_name: req.body.product_name,
+    platform,
+    caption: typeof req.body.caption === "string" ? req.body.caption : "",
+    video_url: typeof req.body.video_url === "string" ? req.body.video_url : "",
+    scheduled_at: typeof req.body.scheduled_at === "string" ? req.body.scheduled_at : undefined,
+    status: "needs_connection",
     published_url: undefined,
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: ownerId,
   };
   scheduledPosts.unshift(newPost);
   res.status(201).json(newPost);
@@ -558,21 +556,28 @@ app.delete(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res
 });
 
 app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
-  const created = items.map((item) => ({
-    id: item.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
-    project_id: item.project_id || "",
-    platform: item.platform || "tiktok",
-    ...item,
-    status: "queued",
-    published_url: undefined,
-    created_date: now,
-    updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
-  }));
+  const created = items
+    .filter((item) =>
+      item &&
+      typeof item.project_id === "string" &&
+      videoProjects.some((project) => project.id === item.project_id) &&
+      ["tiktok", "youtube", "instagram", "facebook"].includes(item.platform)
+    )
+    .map((item) => ({
+      ...item,
+      id: `sp_${crypto.randomUUID()}`,
+      status: "needs_connection" as const,
+      published_url: undefined,
+      created_date: now,
+      updated_date: now,
+      created_by_id: ownerId,
+    }));
   scheduledPosts = [...created, ...scheduledPosts];
-  res.status(201).json(created);
+  res.status(201).json({ created, rejected_count: items.length - created.length });
 });
 
 app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
@@ -631,18 +636,13 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
 });
 
 app.get(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
-  const post =
-    scheduledPosts.find((p) => p.id === req.params.id) ||
-    (req.params.id === "sp_01" ? scheduledPosts[0] : undefined);
+  const post = scheduledPosts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: "ScheduledPost not found" });
   res.json(post);
 });
 
 app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
-  let idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
-  if (idx === -1 && req.params.id === "sp_01" && scheduledPosts.length > 0) {
-    idx = 0;
-  }
+  const idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "ScheduledPost not found" });
   scheduledPosts[idx] = {
     ...scheduledPosts[idx],
@@ -666,27 +666,16 @@ app.delete(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (
 app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id/restore"], (req, res) => {
   const id = req.params.id;
   const existing = scheduledPosts.find((p) => p.id === id);
-  if (existing) {
-    return res.json(existing);
-  }
+  if (existing) return res.json(existing);
   const archived = deletedScheduledPosts.get(id);
-  const now = new Date().toISOString();
-  const restored: ScheduledPost = archived
-    ? { ...normalizeUnverifiedScheduledPost(archived), updated_date: now }
-    : {
-        id,
-        project_id: videoProjects[0]?.id || "vp_01",
-        product_name: `โพสต์ที่กู้คืน (${id})`,
-        platform: "tiktok",
-        scheduled_at: "20:30",
-        status: "queued",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) return res.status(404).json({ error: "Archived ScheduledPost not found." });
+  const restored: ScheduledPost = {
+    ...normalizeUnverifiedScheduledPost(archived),
+    updated_date: new Date().toISOString(),
+  };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
-  res.json(restored);
+  return res.json(restored);
 });
 
 // ============================================================================
@@ -698,18 +687,22 @@ app.get(["/api/entities/User", "/entities/User"], (req, res) => {
 });
 
 app.post(["/api/entities/User", "/entities/User"], (req, res) => {
+  const ownerId = (req as any).tenantId as string | undefined;
+  if (!ownerId) return res.status(401).json({ error: "Verified owner identity is required.", code: "AUTH_OWNER_REQUIRED" });
   const now = new Date().toISOString();
   const newUser: UserRecord = {
-    id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
-    email: req.body.email || "operator@paktakra.com",
-    full_name: req.body.full_name || "Operator",
-    role: req.body.role || "user",
+    id: ownerId,
+    email: typeof req.body?.email === "string" ? req.body.email : "",
+    full_name: typeof req.body?.full_name === "string" ? req.body.full_name : "",
+    role: "user",
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: ownerId,
   };
-  users.push(newUser);
-  res.status(201).json(newUser);
+  const existingIndex = users.findIndex((user) => user.id === ownerId);
+  if (existingIndex >= 0) users[existingIndex] = { ...users[existingIndex], ...newUser, created_date: users[existingIndex].created_date };
+  else users.push(newUser);
+  res.status(existingIndex >= 0 ? 200 : 201).json(newUser);
 });
 
 app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
