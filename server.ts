@@ -157,17 +157,31 @@ let videoProjects: VideoProject[] = [];
 
 let scheduledPosts: ScheduledPost[] = [];
 
+function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
+  const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\\.co|sampleVideos)/i.test(project.video_url);
+  const unverifiedReadyState = project.status === "ready" || project.status === "rendering";
+  return {
+    ...project,
+    video_url: hasStockMedia ? undefined : project.video_url,
+    auto_post: false,
+    status: hasStockMedia || unverifiedReadyState ? "failed" : project.status,
+    error: hasStockMedia || unverifiedReadyState
+      ? "Legacy media completion is unverified; a real stored render must be verified before marking this project ready."
+      : project.error,
+  };
+}
+
 function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
-  const { published_url: _unverifiedPublishedUrl, ...safePost } = post;
-  if (post.status === "posted") {
-    return {
-      ...safePost,
-      status: "needs_connection",
-      published_url: undefined,
-      error: "Legacy publication status is unverified; provider confirmation is required.",
-    };
-  }
-  return { ...safePost, published_url: undefined };
+  const hasStockMedia = typeof post.video_url === "string" && /(?:mixkit\\.co|sampleVideos)/i.test(post.video_url);
+  return {
+    ...post,
+    status: post.status === "failed" ? "failed" : "needs_connection",
+    video_url: hasStockMedia ? undefined : post.video_url,
+    published_url: undefined,
+    error: post.status === "posted" || post.status === "queued" || hasStockMedia
+      ? "Legacy publication or queue state is unverified; provider confirmation is required."
+      : post.error,
+  };
 }
 
 
@@ -3086,7 +3100,7 @@ app.post("/api/git/sync", async (_req, res) => {
       if (persisted) {
         for (const rp of persisted.videoProjects || []) {
           if (rp && (rp as VideoProject).id && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
-            videoProjects.unshift(rp as VideoProject);
+            videoProjects.unshift(normalizeUnverifiedVideoProject(rp as VideoProject));
             syncedRemoteProjects++;
           }
         }
@@ -3514,7 +3528,7 @@ async function startServer() {
     const persistedState = await loadAffiliateCoreState();
     if (persistedState) {
       videoProjects = Array.isArray(persistedState.videoProjects)
-        ? (persistedState.videoProjects as VideoProject[])
+        ? (persistedState.videoProjects as VideoProject[]).map(normalizeUnverifiedVideoProject)
         : [];
       scheduledPosts = Array.isArray(persistedState.scheduledPosts)
         ? (persistedState.scheduledPosts as ScheduledPost[]).map(normalizeUnverifiedScheduledPost)
@@ -3524,7 +3538,7 @@ async function startServer() {
         : [];
       deletedVideoProjects.clear();
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
-        deletedVideoProjects.set(id, record as VideoProject);
+        deletedVideoProjects.set(id, normalizeUnverifiedVideoProject(record as VideoProject));
       }
       deletedScheduledPosts.clear();
       for (const [id, record] of persistedState.deletedScheduledPosts || []) {
