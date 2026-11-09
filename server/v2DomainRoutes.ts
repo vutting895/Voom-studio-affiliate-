@@ -236,83 +236,14 @@ export function registerV2DomainRoutes(
   const idempotentScheduleKeys = new Map<string, string>();
 
   const defaultNow = new Date().toISOString();
-  const initialMedia: MediaAssetRecord[] = [
-    {
-      id: "med_brass_pot_video",
-      owner_id: "usr_01",
-      project_id: "vp_8849201a",
-      asset_type: "video",
-      file_name: "brass-pot-demo-916.mp4",
-      mime_type: "video/mp4",
-      size_bytes: 4820190,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-    {
-      id: "med_hero_gadget_img",
-      owner_id: "usr_01",
-      project_id: "series_916_ceo_01",
-      asset_type: "image",
-      file_name: "hero_gadget_collage.png",
-      mime_type: "image/png",
-      size_bytes: 1240512,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/series_916_ceo_01/hero_gadget_collage.png",
-      public_url: "/src/assets/hero_gadget_collage.png",
-      checksum_sha256: "8f14e45fceea167a5a36dedd4bea2543",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
+  const initialMedia: MediaAssetRecord[] = [];
   for (const asset of initialMedia) {
     mediaAssetsById.set(asset.id, asset);
   }
 
-  const automationRules: AutomationRuleRecord[] = [
-    {
-      id: "rule_default_queue_only",
-      owner_id: "usr_01",
-      rule_name: "Queue-Only Content Ideation & Safety Rule",
-      enabled: false,
-      interval_seconds: 180,
-      daily_run_times: ["09:00", "18:30"],
-      batch_size_per_run: 3,
-      sources_enabled: ["daily_trend", "project_remix", "google_search"],
-      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_publish_immediately: false,
-      idempotency_window_seconds: 300,
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
+  const automationRules: AutomationRuleRecord[] = [];
 
-  const auditLogs: AuditLogRecord[] = [
-    {
-      id: "aud_boot_01",
-      owner_id: "usr_01",
-      actor_id: "system",
-      action: "system.boot.safety_verified",
-      resource_type: "runtime",
-      resource_id: "voom-studio-affiliate",
-      status: "succeeded",
-      metadata: {
-        auto_publishing_disabled: true,
-        local_json_fallback_removed: true,
-        rls_owner_isolation: true,
-        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
-      },
-      created_date: defaultNow,
-    },
-  ];
+  const auditLogs: AuditLogRecord[] = [];
 
   function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
     const record: AuditLogRecord = {
@@ -990,111 +921,9 @@ export function registerV2DomainRoutes(
   // 12. /api/ai/kaggle/* — AI Compute Runtime: Kaggle Batch Processing
   // --------------------------------------------------------------------------
   const kaggleJobsById = new Map<string, any>();
-  const kaggleArtifacts = [
-    {
-      id: "art_thai_voice_lora_v2",
-      artifact_name: "thai_affiliate_voice_hook_v2.safetensors",
-      artifact_type: "lora_weights",
-      file_size_mb: 142.5,
-      download_url: "/api/ai/kaggle/artifacts/art_thai_voice_lora_v2",
-      checksum_sha256: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    },
-    {
-      id: "art_viral_retention_eval",
-      artifact_name: "viral_retention_eval_shopee_q4.json",
-      artifact_type: "eval_metrics_json",
-      file_size_mb: 3.8,
-      download_url: "/api/ai/kaggle/artifacts/art_viral_retention_eval",
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    },
-    {
-      id: "art_brass_pot_dataset",
-      artifact_name: "thai_kitchen_products_manifest.json",
-      artifact_type: "dataset_manifest",
-      file_size_mb: 12.1,
-      download_url: "/api/ai/kaggle/artifacts/art_brass_pot_dataset",
-      checksum_sha256: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
-      created_at: new Date(Date.now() - 3600000 * 18).toISOString(),
-    },
-  ];
+  const kaggleArtifacts = [];
 
-  const initialKaggleJobs: any[] = [
-    {
-      id: "kg_job_eval_991",
-      owner_id: "usr_01",
-      job_type: "model_evaluation",
-      title: "Model Evaluation: TikTok Hook Retention Scoring (Shopee / Lazada 50 Items)",
-      notebook_title: "voom-viral-hook-retention-evaluator-v3.ipynb",
-      runtime_accelerator: "kaggle_gpu_p100",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-affiliate-video-transcripts-2026",
-      started_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-      duration_seconds: 1840,
-      output_metrics: {
-        viral_potential_score: 88.4,
-        predicted_ctr: 4.82,
-        retention_dropoff_second: 5.4,
-        visual_clarity_score: 92.0,
-        hook_strength_grade: "A+",
-        items_processed: 50,
-      },
-      artifacts: [kaggleArtifacts[1]],
-      created_at: new Date(Date.now() - 3600000 * 2.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-    },
-    {
-      id: "kg_job_intel_882",
-      owner_id: "usr_01",
-      job_type: "product_intelligence",
-      title: "Product Intelligence: Kitchenware & Home Decor Affiliate Trend Extraction",
-      notebook_title: "voom-product-intelligence-batch.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/shopee-lazada-trending-oct2026",
-      started_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-      duration_seconds: 2890,
-      output_metrics: {
-        viral_potential_score: 91.2,
-        predicted_ctr: 5.14,
-        hook_strength_grade: "S",
-        items_processed: 120,
-      },
-      artifacts: [kaggleArtifacts[2]],
-      created_at: new Date(Date.now() - 3600000 * 6.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-    },
-    {
-      id: "kg_job_tune_771",
-      owner_id: "usr_01",
-      job_type: "training_finetune",
-      title: "Training & Fine-tuning: Thai Natural Voice LoRA Hook Adaptation",
-      notebook_title: "voom-thai-tts-hook-lora-training.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-voiceover-affiliate-stems",
-      started_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-      duration_seconds: 7200,
-      output_metrics: {
-        visual_clarity_score: 94.5,
-        hook_strength_grade: "A",
-        items_processed: 400,
-      },
-      artifacts: [kaggleArtifacts[0]],
-      created_at: new Date(Date.now() - 3600000 * 12.2).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-    },
-  ];
+  const initialKaggleJobs: any[] = [];
 
   for (const j of initialKaggleJobs) {
     kaggleJobsById.set(j.id, j);
