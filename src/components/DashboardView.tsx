@@ -290,26 +290,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </h3>
 
             <div className="space-y-3">
-              {[
-                { label: "1. การมองเห็น (Views)", count: "256,400", rate: "100%", color: "bg-indigo-500" },
-                { label: "2. การคลิกลิงก์ (Clicks)", count: "18,810", rate: "7.3%", color: "bg-cyan-500" },
-                { label: "3. หยิบลงตะกร้า (Cart)", count: "3,420", rate: "18.2%", color: "bg-purple-500" },
-                { label: "4. ชำระเงินสำเร็จ (Orders)", count: "1,284", rate: "37.5%", color: "bg-emerald-500" },
-              ].map((step, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-300 font-medium">{step.label}</span>
-                    <span className="text-zinc-400 font-mono">{step.count} ({step.rate})</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${step.color}`}
-                      style={{ width: `${100 - idx * 25}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+              <p className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 text-xs leading-relaxed text-zinc-400">
+                ยังไม่มีข้อมูล Views, Clicks, Cart หรือ Orders จากแหล่งข้อมูลที่ยืนยันได้ จะแสดง Funnel เมื่อ API ส่งข้อมูลจริงเท่านั้น
+              </p>
+
           </div>
 
           {/* Safety & Isolation Protocol Box */}
