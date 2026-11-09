@@ -103,7 +103,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     "instagram",
     "facebook",
   ]);
-  const [autoPost, setAutoPost] = useState(true);
+  const autoPost = false;
 
   // Generation Progress State
   const [generationStep, setGenerationStep] = useState<
@@ -291,7 +291,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     );
   };
 
-  // End-to-End Studio Flow: Analyze -> Render 9:16 Video -> Auto-Post to Selected Channels
+  // Studio Flow: provider-backed analysis may run; rendering and publishing remain disabled.
   const handleAnalyzeProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productLink.trim()) {
@@ -319,7 +319,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
       setSelectedId(created.id);
       setPublishChannels(targetCh);
 
-      // Step 2: Automatically Render 9:16 Vertical Video (+ Auto-Publish if autoPost is true)
+      // Step 2: Request video rendering; active runtime returns unavailable until a verified renderer exists.
       setGenerationStep("rendering");
       const rendered = await apiClient.functions.renderProjectVideo({
         project_id: created.id,
@@ -930,11 +930,12 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
             <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={autoPost}
-                onChange={(e) => setAutoPost(e.target.checked)}
+                checked={false}
+                disabled
+                aria-label="Auto publishing disabled"
                 className="rounded border-zinc-700 bg-zinc-900 accent-[#06B6D4]"
               />
-              <span>โพสต์อัตโนมัติทันทีที่เรนเดอร์เสร็จ</span>
+              <span>Auto-Publish disabled · OAuth and publisher worker not verified</span>
             </label>
           </div>
         </form>
@@ -964,7 +965,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
               {
                 key: "publishing",
                 title: "3. ส่งเข้าคิว & โพสต์อัตโนมัติ",
-                desc: "เผยแพร่ไปยัง TikTok / Shorts / Reels / FB Page",
+                desc: "ปิดใช้งานจนกว่า OAuth และ publisher worker จะผ่านการตรวจสอบ",
                 done: generationStep === "done",
                 active: generationStep === "publishing",
               },
