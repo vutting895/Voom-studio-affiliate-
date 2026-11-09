@@ -352,11 +352,10 @@ export function registerV2DomainRoutes(
       session: {
         owner_id: ownerId,
         owner_email: verification.ownerEmail,
-        role: "admin",
+        role: "unverified",
         owner_gate_enforced: ownerGate.enforced,
-        rls_claim_sub: ownerId,
-        multi_tenant_isolation: "owner_id_rls",
-        server_token_isolation: true,
+        multi_tenant_isolation: "not_verified",
+        server_token_isolation: "not_verified",
       },
     });
   });
@@ -531,7 +530,7 @@ export function registerV2DomainRoutes(
       ok: true,
       owner_id: ownerId,
       table: "social_accounts",
-      server_token_isolation: true,
+      server_token_isolation: "not_verified",
       publishing_enabled: false,
       channels: [],
       auto_pilot_interval_minutes: 0,
@@ -634,7 +633,7 @@ export function registerV2DomainRoutes(
       owner_id: ownerId,
       table: "secret_connections",
       raw_secrets_exposed: false,
-      server_only_token_storage: true,
+      server_only_token_storage: "not_verified",
       connections,
     });
   });
@@ -689,12 +688,8 @@ export function registerV2DomainRoutes(
       table: "audit_logs",
       total: logs.length,
       logs,
-      idempotency_stats: {
-        ai_jobs_tracked: aiJobsByIdempotencyKey.size,
-        media_assets_tracked: mediaAssetsByIdempotencyKey.size,
-        project_keys_tracked: idempotentProjectKeys.size,
-        schedule_keys_tracked: idempotentScheduleKeys.size,
-      },
+      data_source: "process_memory_only",
+      durable_persistence_verified: false,
     });
   });
 
