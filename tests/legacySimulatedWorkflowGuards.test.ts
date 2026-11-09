@@ -151,3 +151,19 @@ test("runtime Git sync cannot initialize, stage, or commit to the runtime branch
   assert.match(route, /status\(409\)/);
   assert.doesNotMatch(route, /execSync|git init|git add|git commit|git push/);
 });
+
+test("legacy normalization preserves previous status and media/publication references for audit", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const projectNormalizerStart = source.indexOf("function normalizeUnverifiedVideoProject(");
+  const postNormalizerStart = source.indexOf("function normalizeUnverifiedScheduledPost(");
+  const usersStart = source.indexOf("let users: UserRecord[]");
+  assert.ok(projectNormalizerStart >= 0 && postNormalizerStart > projectNormalizerStart && usersStart > postNormalizerStart);
+  const projectNormalizer = source.slice(projectNormalizerStart, postNormalizerStart);
+  const postNormalizer = source.slice(postNormalizerStart, usersStart);
+  assert.match(projectNormalizer, /legacy_status:\s*mustDowngrade\s*\?\s*\(project\.legacy_status\s*\|\|\s*project\.status\)/);
+  assert.match(projectNormalizer, /legacy_video_url:\s*hasStockMedia\s*\?\s*\(project\.legacy_video_url\s*\|\|\s*project\.video_url\)/);
+  assert.match(projectNormalizer, /verification_status:\s*mustDowngrade\s*\?\s*"not_verified"/);
+  assert.match(postNormalizer, /historical_published_url:\s*post\.published_url/);
+  assert.match(postNormalizer, /legacy_status:\s*mustDowngrade\s*\?\s*\(post\.legacy_status\s*\|\|\s*post\.status\)/);
+  assert.match(postNormalizer, /published_url:\s*undefined/);
+});
