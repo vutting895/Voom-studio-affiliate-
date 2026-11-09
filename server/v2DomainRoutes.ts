@@ -778,101 +778,21 @@ export function registerV2DomainRoutes(
   app.get("/api/analytics/performance", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
 
-    const productAnalytics = [
-      {
-        product_id: "vp_8849201a",
-        product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-        marketplace: "shopee",
-        price: "฿1,990",
-        total_views: 48920,
-        total_clicks: 2845,
-        ctr_percent: 5.82,
-        cart_conversions: 312,
-        conversion_rate_percent: 10.97,
-        estimated_commission_thb: 9310,
-        top_hook_style: "ปัญหาและทางแก้ (ไม่ต้องขัดหม้อดำ)",
-        retention_score: 89,
-        performance_tier: "viral",
-      },
-      {
-        product_id: "vp_7721904b",
-        product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา",
-        marketplace: "lazada",
-        price: "฿3,490",
-        total_views: 31200,
-        total_clicks: 1480,
-        ctr_percent: 4.74,
-        cart_conversions: 94,
-        conversion_rate_percent: 6.35,
-        estimated_commission_thb: 6556,
-        top_hook_style: "ตรงกลุ่มเป้าหมาย (คนนั่งทำงานปวดหลัง)",
-        retention_score: 84,
-        performance_tier: "high_converting",
-      },
-      {
-        product_id: "vp_6619020c",
-        product_name: "เซรั่มใบบัวบก Centella Asiatica ลดสิวและรอยแดง",
-        marketplace: "shopee",
-        price: "฿490",
-        total_views: 22100,
-        total_clicks: 1890,
-        ctr_percent: 8.55,
-        cart_conversions: 245,
-        conversion_rate_percent: 12.96,
-        estimated_commission_thb: 3601,
-        top_hook_style: "ทดสอบเปรียบเทียบ Before/After",
-        retention_score: 92,
-        performance_tier: "viral",
-      },
-    ];
-
-    const dailyPoints = [
-      { date: "31 ต.ค.", views: 8200, clicks: 420, conversions: 42, ctr: 5.12, commission: 2100 },
-      { date: "1 พ.ย.", views: 11400, clicks: 680, conversions: 78, ctr: 5.96, commission: 3450 },
-      { date: "2 พ.ย.", views: 14500, clicks: 890, conversions: 96, ctr: 6.14, commission: 4120 },
-      { date: "3 พ.ย.", views: 12800, clicks: 750, conversions: 82, ctr: 5.86, commission: 3680 },
-      { date: "4 พ.ย.", views: 16900, clicks: 1040, conversions: 118, ctr: 6.15, commission: 5210 },
-      { date: "5 พ.ย.", views: 18200, clicks: 1190, conversions: 132, ctr: 6.54, commission: 5980 },
-      { date: "6 พ.ย.", views: 20220, clicks: 1245, conversions: 143, ctr: 6.16, commission: 6320 },
-    ];
-
-    const platformBreakdown = [
-      { platform: "tiktok", label: "TikTok", views: 58400, clicks: 3820, ctr: 6.54, conversions: 420, growth_rate: "+18.4%" },
-      { platform: "youtube", label: "YouTube Shorts", views: 24100, clicks: 1180, ctr: 4.90, conversions: 115, growth_rate: "+12.1%" },
-      { platform: "instagram", label: "Instagram Reels", views: 14200, clicks: 890, ctr: 6.27, conversions: 94, growth_rate: "+9.6%" },
-      { platform: "facebook", label: "Facebook Reels", views: 5520, clicks: 325, ctr: 5.89, conversions: 22, growth_rate: "+5.2%" },
-    ];
-
-    const totalViews = dailyPoints.reduce((acc, p) => acc + p.views, 0);
-    const totalClicks = dailyPoints.reduce((acc, p) => acc + p.clicks, 0);
-    const totalConversions = dailyPoints.reduce((acc, p) => acc + p.conversions, 0);
-    const totalCommission = dailyPoints.reduce((acc, p) => acc + p.commission, 0);
-
-    res.json({
-      ok: true,
+    return res.status(503).json({
+      ok: false,
+      code: "ANALYTICS_SOURCE_UNAVAILABLE",
       owner_id: ownerId,
-      data_source: "demo_fixture",
+      available: false,
+      data_source: "not_configured",
       live_marketplace_metrics_verified: false,
       time_range: req.query.range || "7d",
-      totals: {
-        total_views: totalViews,
-        total_clicks: totalClicks,
-        average_ctr: parseFloat(((totalClicks / totalViews) * 100).toFixed(2)),
-        total_conversions: totalConversions,
-        total_estimated_commission: totalCommission,
-        overall_conversion_rate: parseFloat(((totalConversions / totalClicks) * 100).toFixed(2)),
-      },
-      daily_trends: dailyPoints,
-      platform_breakdown: platformBreakdown,
-      top_products: productAnalytics,
-      top_performing_hooks: [
-        { hook_style: "แก้ปัญหาตรงจุด (Problem-Solver)", avg_ctr: "7.8%", retention_score: 91, share: "45%" },
-        { hook_style: "ทดสอบจริง/เปรียบเทียบ (Demonstration)", avg_ctr: "6.9%", retention_score: 88, share: "30%" },
-        { hook_style: "จำกัดเวลา/โปรโมชั่น (Urgency & Price)", avg_ctr: "5.4%", retention_score: 82, share: "15%" },
-        { hook_style: "บอกต่อ/สตอรี่ (Storytelling)", avg_ctr: "4.8%", retention_score: 79, share: "10%" },
-      ],
-      generated_at: new Date().toISOString(),
+      totals: null,
+      daily_trends: [],
+      platform_breakdown: [],
+      top_products: [],
+      top_performing_hooks: [],
+      error: "Performance analytics are unavailable until verified marketplace and publishing metrics are connected.",
     });
-  });
+  });;
 }
 
