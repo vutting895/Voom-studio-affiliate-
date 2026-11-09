@@ -71,6 +71,23 @@ test("unsupported AI, media, and Kaggle operations fail closed instead of fabric
   });
 });
 
+test("session metadata does not claim unverified RLS or token isolation", { timeout: 15000 }, async () => {
+  await withTestServer(async (baseUrl) => {
+    const response = await fetch(baseUrl + "/api/auth/session");
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      session?: {
+        multi_tenant_isolation?: string;
+        server_token_isolation?: string;
+        rls_claim_sub?: string;
+      };
+    };
+    assert.equal(body.session?.multi_tenant_isolation, "not_verified");
+    assert.equal(body.session?.server_token_isolation, "not_verified");
+    assert.equal(body.session?.rls_claim_sub, undefined);
+  });
+});
+
 test("read-only job and media endpoints expose no seeded fixture records", { timeout: 15000 }, async () => {
   await withTestServer(async (baseUrl) => {
     const jobsResponse = await fetch(baseUrl + "/api/ai/jobs");
