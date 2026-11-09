@@ -349,7 +349,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: liveVoiceInput,
+          user_text: liveVoiceInput,
           voice_name: liveVoiceName,
         }),
       });
