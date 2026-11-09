@@ -92,8 +92,10 @@ export interface SecretConnectionMetadata {
   configured: boolean;
   storage_location: "server_env_only";
   fingerprint_masked: string | null;
-  status: "ready" | "unconfigured" | "degraded" | "enforced";
-  last_verified_at: string;
+  status: "configured_unverified" | "unconfigured";
+  verification_status: "not_verified";
+  last_verified_at: null;
+  checked_at: string;
   created_date: string;
   updated_date: string;
 }
@@ -123,7 +125,7 @@ export function buildSecretConnectionsMetadata(
   if (!ownerId?.trim()) {
     throw new Error("A verified owner ID is required for secret connection metadata.");
   }
-  const now = new Date().toISOString();
+  const checkedAt = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
     "YOUR_GEMINI_API_KEY",
@@ -139,6 +141,13 @@ export function buildSecretConnectionsMetadata(
   const flyToken = maskEnvFingerprint(process.env.FLY_API_TOKEN, [
     "MY_FLY_API_TOKEN",
   ]);
+  const metadataStatus = (configured: boolean): SecretConnectionMetadata["status"] =>
+    configured ? "configured_unverified" : "unconfigured";
+  const verificationMetadata = {
+    verification_status: "not_verified" as const,
+    last_verified_at: null,
+    checked_at: checkedAt,
+  };
 
   return [
     {
@@ -149,10 +158,10 @@ export function buildSecretConnectionsMetadata(
       configured: gemini.configured,
       storage_location: "server_env_only",
       fingerprint_masked: gemini.fingerprint,
-      status: gemini.configured ? "ready" : "unconfigured",
-      last_verified_at: now,
-      created_date: now,
-      updated_date: now,
+      status: metadataStatus(gemini.configured),
+      ...verificationMetadata,
+      created_date: checkedAt,
+      updated_date: checkedAt,
     },
     {
       id: "sec_supabase_service_role",
@@ -162,13 +171,10 @@ export function buildSecretConnectionsMetadata(
       configured: supabase.configured && isAffiliatePersistenceConfigured(),
       storage_location: "server_env_only",
       fingerprint_masked: supabase.fingerprint,
-      status:
-        supabase.configured && isAffiliatePersistenceConfigured()
-          ? "ready"
-          : "unconfigured",
-      last_verified_at: now,
-      created_date: now,
-      updated_date: now,
+      status: metadataStatus(supabase.configured && isAffiliatePersistenceConfigured()),
+      ...verificationMetadata,
+      created_date: checkedAt,
+      updated_date: checkedAt,
     },
     {
       id: "sec_owner_gate_token",
@@ -178,10 +184,10 @@ export function buildSecretConnectionsMetadata(
       configured: ownerToken.configured,
       storage_location: "server_env_only",
       fingerprint_masked: ownerToken.fingerprint,
-      status: ownerToken.configured ? "enforced" : "unconfigured",
-      last_verified_at: now,
-      created_date: now,
-      updated_date: now,
+      status: metadataStatus(ownerToken.configured),
+      ...verificationMetadata,
+      created_date: checkedAt,
+      updated_date: checkedAt,
     },
     {
       id: "sec_fly_runtime_token",
@@ -191,10 +197,10 @@ export function buildSecretConnectionsMetadata(
       configured: flyToken.configured,
       storage_location: "server_env_only",
       fingerprint_masked: flyToken.fingerprint,
-      status: flyToken.configured ? "ready" : "unconfigured",
-      last_verified_at: now,
-      created_date: now,
-      updated_date: now,
+      status: metadataStatus(flyToken.configured),
+      ...verificationMetadata,
+      created_date: checkedAt,
+      updated_date: checkedAt,
     },
   ];
 }
