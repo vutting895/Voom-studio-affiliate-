@@ -3,13 +3,15 @@ version: 2.1
 jobs:
   affiliate-ci:
     docker:
-      - image: cimg/base:current
+      - image: cimg/base:2026.11
     resource_class: small
     steps:
       - checkout
       - run:
           name: Install Bun
           command: |
+            sudo apt-get update
+            sudo apt-get install -y unzip
             curl -fsSL https://bun.sh/install | bash
             echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
             echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
