@@ -607,3 +607,9 @@ test("pipeline studio and product analysis do not infer product facts from a URL
   assert.equal(pipelineSource.includes("MarketplaceAffiliateModal"), false);
   assert.match(pipelineSource, /Pipeline Studio · Read Only/);
 });
+
+
+test("single-owner user profile cannot be deleted through the entity API", () => {
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  assert.match(serverSource, /code: "OWNER_PROFILE_DELETE_DISABLED"/);
+});
