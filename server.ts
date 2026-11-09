@@ -3333,130 +3333,54 @@ app.get("/api/system/setup-status", async (_req, res) => {
   res.json({
     ok: true,
     checked_at: new Date().toISOString(),
-    runtime_config: systemRuntimeConfig,
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
         status: geminiConfigured ? "configured_unverified" : "unconfigured",
-        models: [
-          "gemini-3-flash-preview",
-          "gemini-3.1-flash-image-preview",
-          "gemini-omni-1.1-flash",
-          "lyria-3-pro-preview",
-        ],
+        models_verified: false,
         note: geminiConfigured
-          ? "พบ GEMINI_API_KEY ใน Environment แล้ว แต่ยังไม่ได้ยืนยัน provider authentication และ model access"
+          ? "พบ GEMINI_API_KEY แต่ยังไม่ได้ยืนยัน provider authentication, model access หรือค่าใช้จ่าย"
           : "ยังไม่ได้ตั้งค่า GEMINI_API_KEY; ไม่มีการใช้ข้อมูลจำลองแทนผลลัพธ์ AI",
       },
-      firebase_cloud: {
+      marketplace_affiliate: {
         configured: false,
         status: "not_connected",
-        project_id: "",
-        firestore_database_id: "",
-        collections: [],
-        note: "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime",
-      },
-      marketplace_affiliate: {
-        configured:
-          marketplaceAccounts.shopee.status === "connected" ||
-          marketplaceAccounts.lazada.status === "connected",
-        status: "not_connected",
-        shopee: marketplaceAccounts.shopee,
-        lazada: marketplaceAccounts.lazada,
-        pulled_products_count: pulledAffiliateProducts.length,
+        pulled_products_count: 0,
+        note: "Marketplace OAuth/API integration ยังไม่พร้อมใช้งาน; ไม่รับรองสถานะจากค่า config ที่ผู้ใช้ส่งมา",
       },
       supabase_persistence: {
         configured: persistenceHealth.configured,
         reachable: persistenceHealth.reachable,
         status: persistenceHealth.configured
           ? persistenceHealth.reachable
-            ? "ready"
+            ? "reachable_unverified"
             : "degraded"
-          : "in_memory_dev",
-        note: persistenceHealth.configured
-          ? "เชื่อมต่อฐานข้อมูลหลัก Supabase สำเร็จ"
-          : "โหมดพัฒนาใช้ In-Memory Store (กำหนดค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY สำหรับ Production)",
+          : "unconfigured",
+        note: persistenceHealth.configured && persistenceHealth.reachable
+          ? "Supabase endpoint reachable; domain schema, RLS, tenant isolation, backup and restore are not verified."
+          : "Supabase persistence is not verified; production readiness is blocked.",
       },
       social_safety_gate: {
         configured: true,
         status: "enforced_queue_only",
         publishing_enabled: false,
         auto_post_forced_false: true,
-        note: "เปิดระบบนิรภัย Fail-Closed Queue-Only: คิวโพสต์ทั้งหมดถูกจัดเก็บในสถานะ queued เพื่อตรวจสอบก่อนเผยแพร่จริง",
+        note: "Social OAuth, scheduling workers and publishing are disabled; API writes remain needs_connection.",
       },
     },
     counts: {
       video_projects: videoProjects.length,
       vertical_series: verticalSeriesProjects.length,
       scheduled_posts: scheduledPosts.length,
-      affiliate_products: pulledAffiliateProducts.length,
+      affiliate_products: 0,
     },
   });
 });
 
-app.post("/api/system/setup-config", (req, res) => {
-  const {
-    shopee_affiliate_id,
-    shopee_sub_id,
-    lazada_affiliate_id,
-    lazada_sub_id,
-    default_marketplace,
-    default_aspect_ratio,
-    default_voice_tone,
-    auto_append_sub_id,
-    admin_email,
-  } = req.body || {};
-
-  if (shopee_affiliate_id || shopee_sub_id) {
-    marketplaceAccounts.shopee = {
-      ...marketplaceAccounts.shopee,
-      status: "disconnected",
-      affiliate_id: String(
-        shopee_affiliate_id || marketplaceAccounts.shopee.affiliate_id
-      ).trim(),
-      sub_id_tag: String(
-        shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
-      ).trim(),
-      last_synced_at: new Date().toISOString(),
-    };
-  }
-
-  if (lazada_affiliate_id || lazada_sub_id) {
-    marketplaceAccounts.lazada = {
-      ...marketplaceAccounts.lazada,
-      status: "connected",
-      affiliate_id: String(
-        lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
-      ).trim(),
-      sub_id_tag: String(
-        lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
-      ).trim(),
-      last_synced_at: new Date().toISOString(),
-    };
-  }
-
-  systemRuntimeConfig = {
-    default_marketplace:
-      default_marketplace === "lazada" ? "lazada" : "shopee",
-    default_aspect_ratio:
-      default_aspect_ratio === "16:9" || default_aspect_ratio === "1:1"
-        ? default_aspect_ratio
-        : "9:16",
-    default_voice_tone: String(
-      default_voice_tone || systemRuntimeConfig.default_voice_tone
-    ).trim(),
-    auto_append_sub_id:
-      typeof auto_append_sub_id === "boolean"
-        ? auto_append_sub_id
-        : systemRuntimeConfig.auto_append_sub_id,
-    admin_email: String(admin_email || systemRuntimeConfig.admin_email).trim(),
-  };
-
-  res.json({
-    ok: true,
-    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
-    runtime_config: systemRuntimeConfig,
-    marketplace_accounts: marketplaceAccounts,
+app.post("/api/system/setup-config", (_req, res) => {
+  return res.status(409).json({
+    error: "Runtime configuration changes are disabled until a reviewed configuration workflow is available.",
+    code: "SETUP_CONFIG_MUTATION_DISABLED",
   });
 });
 
