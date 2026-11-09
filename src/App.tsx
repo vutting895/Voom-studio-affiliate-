@@ -55,7 +55,6 @@ import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
 import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
-import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
 import { SystemSetupModal } from "./components/SystemSetupModal";
 
@@ -88,16 +87,12 @@ type ActiveView =
   | "drive"
   | "fly_infra"
   | "admin"
-  | "stage3d"
-  | "media_studio";
+  | "stage3d";
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("products");
-  const [portfolioInitialTab, setPortfolioInitialTab] = useState<
-    "projects" | "firestore"
-  >("projects");
   const [portfolioSelectedProjectId, setPortfolioSelectedProjectId] = useState<
     string | undefined
   >(undefined);
@@ -223,21 +218,8 @@ export default function App() {
       <div className="pointer-events-none absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-indigo-600/15 blur-[150px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-cyan-600/15 blur-[150px]" />
       <div className="pointer-events-none absolute bottom-10 left-1/3 w-[700px] h-[700px] rounded-full bg-violet-600/15 blur-[180px]" />
-      {/* Project Nova Ecosystem Top Ticker */}
-      <div className="bg-gradient-to-r from-violet-950 via-indigo-950 to-slate-950 border-b border-indigo-500/20 px-6 py-1.5 text-[11px] text-indigo-200 flex items-center justify-between font-mono">
-        <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
-          <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">PROJECT NOVA</span>
-          <span className="text-zinc-500">/</span>
-          <span className="text-slate-300">Nova Ecosystem Cloud · Service Node #07 (VOOM AI TikTok Affiliate Engine)</span>
-        </div>
-        <div className="hidden sm:flex items-center gap-2 text-emerald-400 font-semibold">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Nova Neural Grid: Online</span>
-        </div>
-      </div>
-
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-[31px] z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
+      <header className="sticky top-0 z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
           {/* Zone 1: Single text element Brand Wordmark */}
           <a
@@ -249,10 +231,10 @@ export default function App() {
             className="flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 group"
           >
             <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-[#06B6D4] bg-clip-text text-transparent group-hover:opacity-90 transition-opacity">
-              NOVA // VOOM
+              VOOM STUDIO
             </span>
             <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-cyan-300 border border-indigo-500/30">
-              Nova OS
+              AFFILIATE
             </span>
           </a>
 
@@ -817,12 +799,10 @@ export default function App() {
               projects={projects}
               posts={posts}
               channels={channels}
-              initialTab={portfolioInitialTab}
               initialSelectedProjectId={portfolioSelectedProjectId}
               onRefresh={loadAllData}
               onNotify={notify}
               onGoToStudio={() => setActiveView("pipeline")}
-              onGoToMediaStudio={() => setActiveView("media_studio")}
             />
           )}
 
@@ -855,17 +835,6 @@ export default function App() {
 
           {activeView === "fly_infra" && (
             <FlyInfrastructureOverview onNotify={notify} />
-          )}
-
-          {activeView === "media_studio" && (
-            <NovaMediaStudio
-              onNotify={notify}
-              onOpenPortfolio={() => {
-                setPortfolioInitialTab("firestore");
-                setActiveView("portfolio");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            />
           )}
 
           {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
