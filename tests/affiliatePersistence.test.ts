@@ -548,3 +548,30 @@ test("social channel UI does not initiate OAuth or imply provider verification",
   assert.match(socialSource, /OAuth ปิดใช้งาน/);
   assert.match(socialSource, /API CONNECTED · UNVERIFIED/);
 });
+
+
+test("fleet and automation screens expose read-only state without OAuth or publishing actions", () => {
+  const fleetSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "FleetAndUsers.tsx"),
+    "utf-8"
+  );
+  const automationSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "AutoPilotHub.tsx"),
+    "utf-8"
+  );
+
+  assert.equal(fleetSource.includes("apiClient"), false);
+  assert.equal(fleetSource.includes("window.open"), false);
+  assert.equal(fleetSource.includes("oauth_token"), false);
+  assert.equal(fleetSource.includes("suwapat787@gmail.com"), false);
+  assert.equal(fleetSource.includes("Residential #512"), false);
+  assert.match(fleetSource, /OAuth and Fleet Controls · Disabled/);
+
+  assert.equal(automationSource.includes("apiClient"), false);
+  assert.equal(automationSource.includes("runAutoPilotCycle"), false);
+  assert.equal(automationSource.includes("publishDuePosts"), false);
+  assert.equal(automationSource.includes("?? 12"), false);
+  assert.equal(automationSource.includes("18:30 น."), false);
+  assert.equal(automationSource.includes("?? 4"), false);
+  assert.match(automationSource, /Auto-Pilot · Disabled/);
+});
