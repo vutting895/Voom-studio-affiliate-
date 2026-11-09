@@ -51,6 +51,7 @@ test("unsupported AI, media, and Kaggle operations fail closed instead of fabric
       ["/api/ai/jobs", "AI_QUEUE_UNAVAILABLE"],
       ["/api/ai/jobs/job_test/retry", "AI_QUEUE_UNAVAILABLE"],
       ["/api/media", "MEDIA_STORAGE_UNAVAILABLE"],
+      ["/api/automation/ideate", "IDEATION_QUEUE_UNAVAILABLE"],
       ["/api/ai/kaggle/jobs", "KAGGLE_DISPATCH_UNAVAILABLE"],
       ["/api/ai/kaggle/callback", "KAGGLE_CALLBACK_UNAVAILABLE"],
     ] as const;
