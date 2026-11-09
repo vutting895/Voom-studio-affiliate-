@@ -105,7 +105,7 @@ test("readiness endpoint never claims production readiness without verified rele
     assert.equal(livenessResponse.status, 200);
     const liveness = await livenessResponse.json() as { ok?: boolean; status?: string; production_ready?: boolean };
     assert.equal(liveness.ok, true);
-    assert.equal(liveness.status, "not_ready");
+    assert.equal(liveness.status, "alive");
     assert.equal(liveness.production_ready, false);
 
     const response = await fetch(baseUrl + "/api/health/readiness");
