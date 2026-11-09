@@ -299,7 +299,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Safety & Runtime Status Box */}
           <div className="p-5 rounded-2xl bg-[#0F111A] border border-cyan-500/20 space-y-3">
             <div className="flex items-center gap-2 text-xs font-mono text-cyan-300 font-bold">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-amber-400" />
               <span>SECURITY & RUNTIME STATUS · UNVERIFIED</span>
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
