@@ -96,15 +96,19 @@ test("session metadata does not claim unverified RLS or token isolation", { time
 
     const secretsResponse = await fetch(baseUrl + "/api/secrets/connections");
     assert.equal(secretsResponse.status, 200);
-    const secrets = await secretsResponse.json() as { server_only_token_storage?: string; raw_secrets_exposed?: boolean };
+    const secrets = await secretsResponse.json() as {
+      server_only_token_storage?: string;
+      raw_secrets_exposed?: boolean;
+      connections?: Array<{
+        status?: string;
+        verification_status?: string;
+        last_verified_at?: string | null;
+        checked_at?: string;
+      }>;
+    };
     assert.equal(secrets.server_only_token_storage, "not_verified");
     assert.equal(secrets.raw_secrets_exposed, false);
-    const secretStatuses = (secrets.connections || []) as Array<{
-      status?: string;
-      verification_status?: string;
-      last_verified_at?: string | null;
-      checked_at?: string;
-    }>;
+    const secretStatuses = secrets.connections || [];
     assert.equal(secretStatuses.length, 4);
     for (const connection of secretStatuses) {
       assert.ok(["configured_unverified", "unconfigured"].includes(connection.status || ""));
