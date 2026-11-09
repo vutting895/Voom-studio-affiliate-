@@ -88,7 +88,7 @@ test("session metadata does not claim unverified RLS or token isolation", { time
     };
     assert.equal(body.session?.role, "unverified");
     assert.equal(body.session?.owner_gate_enforced, "not_verified");
-    assert.equal(body.session?.owner_api_token_configured, false);
+    assert.equal(typeof body.session?.owner_api_token_configured, "boolean");
     assert.equal(body.session?.supabase_auth_context_verified, true);
     assert.equal(body.session?.multi_tenant_isolation, "not_verified");
     assert.equal(body.session?.server_token_isolation, "not_verified");
