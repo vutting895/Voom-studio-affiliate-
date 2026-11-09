@@ -152,12 +152,48 @@ test("database boundary and performance metrics are not presented as verified li
     assert.deepEqual(boundary.tables_verified, []);
 
     const metricsResponse = await fetch(baseUrl + "/api/analytics/performance");
-    assert.equal(metricsResponse.status, 200);
+    assert.equal(metricsResponse.status, 503);
     const metrics = await metricsResponse.json() as {
+      ok?: boolean;
+      code?: string;
+      available?: boolean;
       data_source?: string;
       live_marketplace_metrics_verified?: boolean;
+      totals?: unknown;
+      daily_trends?: unknown[];
+      platform_breakdown?: unknown[];
+      top_products?: unknown[];
+      top_performing_hooks?: unknown[];
     };
-    assert.equal(metrics.data_source, "demo_fixture");
+    assert.equal(metrics.ok, false);
+    assert.equal(metrics.code, "ANALYTICS_SOURCE_UNAVAILABLE");
+    assert.equal(metrics.available, false);
+    assert.equal(metrics.data_source, "not_configured");
     assert.equal(metrics.live_marketplace_metrics_verified, false);
+    assert.equal(metrics.totals, null);
+    assert.deepEqual(metrics.daily_trends, []);
+    assert.deepEqual(metrics.platform_breakdown, []);
+    assert.deepEqual(metrics.top_products, []);
+    assert.deepEqual(metrics.top_performing_hooks, []);
+
+    const marketplaceResponse = await fetch(baseUrl + "/api/marketplace");
+    assert.equal(marketplaceResponse.status, 200);
+    const marketplace = await marketplaceResponse.json() as {
+      products?: unknown[];
+      products_source?: string;
+      live_products_verified?: boolean;
+    };
+    assert.deepEqual(marketplace.products, []);
+    assert.equal(marketplace.products_source, "not_configured");
+    assert.equal(marketplace.live_products_verified, false);
+
+    const auditResponse = await fetch(baseUrl + "/api/audit");
+    assert.equal(auditResponse.status, 200);
+    const audit = await auditResponse.json() as {
+      data_source?: string;
+      durable_persistence_verified?: boolean;
+    };
+    assert.equal(audit.data_source, "process_memory_only");
+    assert.equal(audit.durable_persistence_verified, false);
   });
 });
