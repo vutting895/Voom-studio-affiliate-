@@ -69,7 +69,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>PRODUCT CATALOG & AFFILIATE COMMISSION MATRIX</span>
+            <span>VERIFIED PRODUCT CATALOG · PROVIDER DATA ONLY</span>
           </div>
           <h1 className="text-2xl font-black text-white">
             จัดการแคตตาล็อกสินค้า & ลิงก์ Affiliate
