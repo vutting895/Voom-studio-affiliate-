@@ -171,13 +171,13 @@ const LEGACY_DEMO_VIDEO_PROJECT_IDS = new Set([
 ]);
 
 function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
-  const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(project.video_url);
+  const hasUnverifiedMedia = typeof project.video_url === "string" && project.video_url.trim().length > 0;
   const unverifiedReadyState = project.status === "ready" || project.status === "rendering";
-  const mustDowngrade = hasStockMedia || unverifiedReadyState;
+  const mustDowngrade = hasUnverifiedMedia || unverifiedReadyState;
   return {
     ...project,
-    video_url: mustDowngrade ? undefined : project.video_url,
-    legacy_video_url: mustDowngrade && project.video_url
+    video_url: hasUnverifiedMedia ? undefined : project.video_url,
+    legacy_video_url: hasUnverifiedMedia && project.video_url
       ? (project.legacy_video_url || project.video_url)
       : project.legacy_video_url,
     legacy_status: mustDowngrade ? (project.legacy_status || project.status) : project.legacy_status,
@@ -191,9 +191,9 @@ function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
 }
 
 function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
-  const hasStockMedia = typeof post.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(post.video_url);
+  const hasUnverifiedMedia = typeof post.video_url === "string" && post.video_url.trim().length > 0;
   const unverifiedPublishedState = post.status === "posted" || post.status === "queued";
-  const mustDowngrade = hasStockMedia || unverifiedPublishedState;
+  const mustDowngrade = hasUnverifiedMedia || unverifiedPublishedState;
   return {
     ...post,
     legacy_status: mustDowngrade ? (post.legacy_status || post.status) : post.legacy_status,
@@ -202,8 +202,8 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
       : post.historical_published_url,
     verification_status: mustDowngrade ? "not_verified" : post.verification_status,
     status: post.status === "failed" ? "failed" : "needs_connection",
-    video_url: mustDowngrade ? undefined : post.video_url,
-    legacy_video_url: mustDowngrade && post.video_url
+    video_url: hasUnverifiedMedia ? undefined : post.video_url,
+    legacy_video_url: hasUnverifiedMedia && post.video_url
       ? (post.legacy_video_url || post.video_url)
       : post.legacy_video_url,
     published_url: undefined,

@@ -161,12 +161,14 @@ test("legacy normalization preserves previous status and media/publication refer
   const projectNormalizer = source.slice(projectNormalizerStart, postNormalizerStart);
   const postNormalizer = source.slice(postNormalizerStart, usersStart);
   assert.match(projectNormalizer, /legacy_status:\s*mustDowngrade\s*\?\s*\(project\.legacy_status\s*\|\|\s*project\.status\)/);
-  assert.match(projectNormalizer, /video_url:\s*mustDowngrade\s*\?\s*undefined/);
-  assert.match(projectNormalizer, /legacy_video_url:\s*mustDowngrade\s*&&\s*project\.video_url/);
+  assert.match(projectNormalizer, /hasUnverifiedMedia\s*=\s*typeof project\.video_url/);
+  assert.match(projectNormalizer, /video_url:\s*hasUnverifiedMedia\s*\?\s*undefined/);
+  assert.match(projectNormalizer, /legacy_video_url:\s*hasUnverifiedMedia\s*&&\s*project\.video_url/);
   assert.match(projectNormalizer, /verification_status:\s*mustDowngrade\s*\?\s*"not_verified"/);
   assert.match(postNormalizer, /historical_published_url:\s*post\.published_url/);
-  assert.match(postNormalizer, /video_url:\s*mustDowngrade\s*\?\s*undefined/);
-  assert.match(postNormalizer, /legacy_video_url:\s*mustDowngrade\s*&&\s*post\.video_url/);
+  assert.match(postNormalizer, /hasUnverifiedMedia\s*=\s*typeof post\.video_url/);
+  assert.match(postNormalizer, /video_url:\s*hasUnverifiedMedia\s*\?\s*undefined/);
+  assert.match(postNormalizer, /legacy_video_url:\s*hasUnverifiedMedia\s*&&\s*post\.video_url/);
   assert.match(postNormalizer, /legacy_status:\s*mustDowngrade\s*\?\s*\(post\.legacy_status\s*\|\|\s*post\.status\)/);
   assert.match(postNormalizer, /published_url:\s*undefined/);
 });
