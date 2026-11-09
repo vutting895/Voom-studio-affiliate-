@@ -1405,7 +1405,14 @@ app.post("/api/ai/chat", async (req, res) => {
       model: selectedModel,
       history: historyContents,
       config: {
-        systemInstruction: role_persona,
+        systemInstruction: `${role_persona}
+
+STRICT DATA RULES:
+- Never invent product names, prices, discounts, stock, commissions, platform policies, trends, performance metrics, or source citations.
+- Treat product details supplied by the user as user-provided, not independently verified.
+- State that information is unavailable when evidence is missing.
+- Use current facts only when supported by verifiable grounding sources.
+- Never claim OAuth, publishing, rendering, or background jobs succeeded unless the API provides verified completion evidence.`,
       },
     });
 
