@@ -649,3 +649,39 @@ test("AI Creative Suite starts empty and never substitutes sample media or claim
   assert.equal(seriesSource.includes("estimated_views"), false);
   assert.match(seriesSource, /Vertical Series Studio · Read Only/);
 });
+
+
+test("Affiliate app has no NOVA Firebase or Firestore integration", () => {
+  const appSource = fs.readFileSync(path.join(process.cwd(), "src", "App.tsx"), "utf-8");
+  const setupSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "SystemSetupModal.tsx"),
+    "utf-8"
+  );
+  const portfolioSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "PortfolioLibrary.tsx"),
+    "utf-8"
+  );
+  const seriesSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "VerticalSeriesStudio.tsx"),
+    "utf-8"
+  );
+  const serverSource = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+
+  assert.equal(appSource.includes("NovaMediaStudio"), false);
+  assert.equal(appSource.includes("media_studio"), false);
+  assert.equal(appSource.includes("firestore"), false);
+  assert.equal(appSource.includes("PROJECT NOVA"), false);
+  assert.equal(setupSource.includes("services/firebase"), false);
+  assert.equal(setupSource.includes("setup-config"), false);
+  assert.equal(portfolioSource.includes("services/firebase"), false);
+  assert.equal(portfolioSource.includes("subscribeToUserNovaCreations"), false);
+  assert.equal(seriesSource.includes("services/firebase"), false);
+  assert.equal(seriesSource.includes("saveNovaCreationToFirestore"), false);
+  assert.equal(serverSource.includes("firebase_cloud"), false);
+  assert.match(serverSource, /code: "SETUP_CONFIG_MUTATION_DISABLED"/);
+
+  assert.equal(fs.existsSync(path.join(process.cwd(), "src", "components", "NovaMediaStudio.tsx")), false);
+  assert.equal(fs.existsSync(path.join(process.cwd(), "src", "services", "firebase.ts")), false);
+  assert.equal(fs.existsSync(path.join(process.cwd(), "firebase-applet-config.json")), false);
+  assert.equal(fs.existsSync(path.join(process.cwd(), "firestore.rules")), false);
+});
