@@ -533,8 +533,9 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     updated_date: now,
     created_by_id: (req as any).tenantId,
   };
-  scheduledPosts.unshift(normalizeUnverifiedScheduledPost(newPost));
-  res.status(201).json(newPost);
+  const safePost = normalizeUnverifiedScheduledPost(newPost);
+  scheduledPosts.unshift(safePost);
+  return res.status(201).json(safePost);
 });
 
 app.delete(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) => {
@@ -642,27 +643,22 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
 });
 
 app.get(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
-  const post =
-    scheduledPosts.find((p) => p.id === req.params.id) ||
-    (req.params.id === "sp_01" ? scheduledPosts[0] : undefined);
+  const post = scheduledPosts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: "ScheduledPost not found" });
   res.json(post);
 });
 
 app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
-  let idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
-  if (idx === -1 && req.params.id === "sp_01" && scheduledPosts.length > 0) {
-    idx = 0;
-  }
+  const idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "ScheduledPost not found" });
-  scheduledPosts[idx] = {
+  scheduledPosts[idx] = normalizeUnverifiedScheduledPost({
     ...scheduledPosts[idx],
     ...req.body,
-    status: req.body?.status === "posted" ? "queued" : (req.body?.status || scheduledPosts[idx].status),
+    created_by_id: scheduledPosts[idx].created_by_id,
     published_url: undefined,
     updated_date: new Date().toISOString(),
-  };
-  res.json(scheduledPosts[idx]);
+  });
+  return res.json(scheduledPosts[idx]);
 });
 
 app.delete(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
