@@ -361,8 +361,9 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     created_by_id: (req as any).tenantId,
   };
 
-  videoProjects.unshift(normalizeUnverifiedVideoProject(newRecord));
-  res.status(201).json(newRecord);
+  const safeRecord = normalizeUnverifiedVideoProject(newRecord);
+  videoProjects.unshift(safeRecord);
+  return res.status(201).json(safeRecord);
 });
 
 app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => {
@@ -399,21 +400,21 @@ app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) 
 app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], async (req, res) => {
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
+  const tenantId = (req as any).tenantId as string;
   const created = items.map((item) => normalizeUnverifiedVideoProject({
-    id: item.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
+    ...item,
+    id: item.id || ("vp_" + crypto.randomUUID()),
     product_link: item.product_link || "",
-    marketplace: item.marketplace || "shopee",
     product_name: item.product_name || "",
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
-    created_by_id: (req as any).tenantId,
-    ...item,
+    created_by_id: tenantId,
+    auto_post: false,
   }));
   videoProjects = [...created, ...videoProjects];
-  res.status(201).json(created);
+  return res.status(201).json(created);
 });
-
 app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req, res) => {
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
