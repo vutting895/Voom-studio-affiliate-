@@ -1353,8 +1353,14 @@ app.post("/api/ai/transcribe", async (req, res) => {
       }
     }
 
+    if (typeof transcript !== "string" || !transcript.trim()) {
+      return res.status(502).json({
+        error: "Transcription provider returned no transcript.",
+        code: "AI_EMPTY_TRANSCRIPT",
+      });
+    }
     res.json({
-      transcript: transcript.trim() || "(ไม่พบเสียงพูดในไฟล์เสียง)",
+      transcript: transcript.trim(),
       model: "gemini-3.5-transcribe",
     });
   } catch (err: any) {
@@ -1407,8 +1413,14 @@ app.post("/api/ai/chat", async (req, res) => {
       message: latestUserMessage,
     });
 
+    if (typeof response.text !== "string" || !response.text.trim()) {
+      return res.status(502).json({
+        error: "Gemini chat provider returned no response text.",
+        code: "AI_EMPTY_OUTPUT",
+      });
+    }
     res.json({
-      reply: response.text || "",
+      reply: response.text,
       model: selectedModel,
     });
   } catch {
@@ -1447,8 +1459,15 @@ app.post("/api/ai/search-grounding", async (req, res) => {
           title: w.title || w.uri,
         }));
 
+      if (typeof response.text !== "string" || !response.text.trim() || sources.length === 0) {
+        return res.status(502).json({
+          error: "Search grounding returned no answer with verifiable source links.",
+          code: "SEARCH_GROUNDING_NO_SOURCES",
+          sources: [],
+        });
+      }
       return res.json({
-        answer: response.text || "ไม่พบผลลัพธ์การค้นหา",
+        answer: response.text,
         sources,
         model: "gemini-3.8-flash (Google Search Grounding)",
       });
@@ -1487,9 +1506,12 @@ function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
 // F. Music Generation (lyria-3-clip-preview for 30s clips & lyria-3-pro-preview for full tracks)
 app.post("/api/ai/generate-music", async (req, res) => {
   const {
-    prompt = "Upbeat modern Thai pop commercial background music with bright synth plucks and warm bass, 120 BPM",
+    prompt,
     model = "lyria-3-clip-preview",
   } = req.body || {};
+  if (typeof prompt !== "string" || !prompt.trim()) {
+    return res.status(400).json({ error: "A non-empty music prompt is required.", code: "INVALID_MUSIC_PROMPT" });
+  }
 
   const selectedModel =
     model === "lyria-3-pro-preview" ? "lyria-3-pro-preview" : "lyria-3-clip-preview";
