@@ -353,7 +353,7 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     hashtags: Array.isArray(req.body.hashtags) ? req.body.hashtags : [],
     video_url: req.body.video_url || "",
     channels: Array.isArray(req.body.channels) ? req.body.channels : [],
-    auto_post: req.body.auto_post ?? false,
+    auto_post: false,
     status: req.body.status || "analyzing",
     error: req.body.error,
     created_date: now,
@@ -361,7 +361,7 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     created_by_id: (req as any).tenantId,
   };
 
-  videoProjects.unshift(newRecord);
+  videoProjects.unshift(normalizeUnverifiedVideoProject(newRecord));
   res.status(201).json(newRecord);
 });
 
@@ -399,11 +399,11 @@ app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) 
 app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], async (req, res) => {
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
-  const created = items.map((item) => ({
+  const created = items.map((item) => normalizeUnverifiedVideoProject({
     id: item.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
     product_link: item.product_link || "",
     marketplace: item.marketplace || "shopee",
-    product_name: item.product_name || "สินค้า Bulk Import",
+    product_name: item.product_name || "",
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
@@ -533,7 +533,7 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     updated_date: now,
     created_by_id: (req as any).tenantId,
   };
-  scheduledPosts.unshift(newPost);
+  scheduledPosts.unshift(normalizeUnverifiedScheduledPost(newPost));
   res.status(201).json(newPost);
 });
 
