@@ -235,12 +235,11 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-3"
               style={{ textWrap: "balance" }}
             >
-              Everything you need.{" "}
-              <span className="text-slate-400 block mt-1">Built for infinite scale.</span>
+              Affiliate tools in development.{" "}
+              <span className="text-slate-400 block mt-1">Designed around your workflow.</span>
             </h2>
             <p className="text-sm md:text-base text-slate-400 leading-relaxed">
-              ฟีเจอร์ระดับโลกที่รวมอยู่ในที่เดียว ออกแบบมาเพื่อให้บอททำงานแทนคุณอย่างสมบูรณ์แบบ
-              เพิ่มยอดขายทะลุเป้าแบบไร้ขีดจำกัด
+              แนวคิด workspace สำหรับจัดการงาน Affiliate; การเชื่อมต่อและระบบอัตโนมัติจะเปิดเมื่อผ่านการทดสอบจริง
             </p>
           </div>
 
