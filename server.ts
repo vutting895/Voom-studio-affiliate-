@@ -176,8 +176,10 @@ function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
   const mustDowngrade = hasStockMedia || unverifiedReadyState;
   return {
     ...project,
-    video_url: hasStockMedia ? undefined : project.video_url,
-    legacy_video_url: hasStockMedia ? (project.legacy_video_url || project.video_url) : project.legacy_video_url,
+    video_url: mustDowngrade ? undefined : project.video_url,
+    legacy_video_url: mustDowngrade && project.video_url
+      ? (project.legacy_video_url || project.video_url)
+      : project.legacy_video_url,
     legacy_status: mustDowngrade ? (project.legacy_status || project.status) : project.legacy_status,
     verification_status: mustDowngrade ? "not_verified" : project.verification_status,
     auto_post: false,
@@ -200,8 +202,10 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
       : post.historical_published_url,
     verification_status: mustDowngrade ? "not_verified" : post.verification_status,
     status: post.status === "failed" ? "failed" : "needs_connection",
-    video_url: hasStockMedia ? undefined : post.video_url,
-    legacy_video_url: hasStockMedia ? (post.legacy_video_url || post.video_url) : post.legacy_video_url,
+    video_url: mustDowngrade ? undefined : post.video_url,
+    legacy_video_url: mustDowngrade && post.video_url
+      ? (post.legacy_video_url || post.video_url)
+      : post.legacy_video_url,
     published_url: undefined,
     error: mustDowngrade
       ? "Legacy publication or queue state is unverified; historical status and URL are retained for audit."
