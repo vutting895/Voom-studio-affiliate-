@@ -1203,68 +1203,6 @@ interface ContentIdeationSchedule {
   recent_ideas: ContentIdeaRecord[];
 }
 
-const dailyTrendIdeationPool = [
-  {
-    trend_keyword: "#พัดลมไอเย็นพกพา #ไอเท็มหน้าร้อนTikTok",
-    product_link: "https://shopee.co.th/ice-cooling-handheld-fan-turbo-100-speed-i.88102.44192",
-    marketplace: "shopee" as const,
-    product_name: "พัดลมพกพาแผ่นทำความเย็น 반도체 ปรับความแรง 100 ระดับ ลมเทอร์โบเย็นเฉียบใน 3 วินาที",
-    brand: "CoolJet Thailand",
-    price: "฿359",
-    tone: "ป้ายยาของใช้พกพา ทดสอบความเย็นจริง ปิดการขายไว",
-    target_audience: "คนเดินทาง BTS/MRT นักศึกษา พนักงานออฟฟิศที่ต้องการคลายร้อนทันที",
-    viral_hook: "เดินตากแดดเมืองไทยยังไงให้หน้าไม่เยิ้ม? ดูแผ่นทำความเย็นพัดลมตัวนี้ขึ้นฝ้าไอน้ำใน 3 วิ!",
-    angle_rationale: "กำลังติดอันดับ 1 สินค้าขายดีหมวด Gadget พกพาบน Shopee และ TikTok Shop ยอดค้นหาพุ่ง +340% ในสัปดาห์นี้",
-  },
-  {
-    trend_keyword: "#เครื่องชงกาแฟแคปซูลมินิ #โฮมคาเฟ่คอนโด",
-    product_link: "https://www.lazada.co.th/products/espresso-capsule-coffee-maker-20bar-mini-i994812.html",
-    marketplace: "lazada" as const,
-    product_name: "เครื่องชงกาแฟสดแรงดัน 20 บาร์ ใช้ได้ทั้งกาแฟบดและแคปซูล ขนาดมินิวางมุมโต๊ะทำงานได้",
-    brand: "BrewCraft Studio",
-    price: "฿1,590",
-    tone: "รีวิวโฮมคาเฟ่ มู้ดอบอุ่น ประหยัดค่ากาแฟรายเดือน",
-    target_audience: "สายดื่มกาแฟทุกเช้า คนทำงาน WFH และชาวคอนโดที่อยากประหยัดค่ากาแฟแก้วละร้อย",
-    viral_hook: "เลิกซื้อกาแฟแก้วละ 120 ไปได้เลย! เครื่องชง 20 บาร์ตัวนี้กดปุ่มเดียวได้ครีม่าหนาฟูเหมือนคาเฟ่ดัง",
-    angle_rationale: "เทรนด์ประหยัดค่าใช้จ่ายสายออฟฟิศ (Cost-per-Cup Angle) สร้างยอดแชร์และยอดกดตะกร้าสูงมากในช่วงเช้า 08:00–10:30 น.",
-  },
-  {
-    trend_keyword: "#เซรั่มวิตซีเกาหลี #กู้ผิวโทรมข้ามคืน",
-    product_link: "https://shopee.co.th/pure-vitamin-c20-glow-ampoule-korea-i.55129.88310",
-    marketplace: "shopee" as const,
-    product_name: "แอมพูลวิตามินซีเข้มข้น 20% ผสานกลูต้าไธโอนและไฮยาลูรอน ลดรอยดำผิวกระจ่างใส",
-    brand: "Lumiere Skin Seoul",
-    price: "฿490",
-    tone: "บิวตี้สายวิทย์ โชว์เนื้อสัมผัสจริง เปรียบเทียบก่อน-หลังใช้",
-    target_audience: "คนนอนดึก ผิวหมองคล้ำ มีรอยสิวที่ต้องการเห็นผลลัพธ์ผิวโกลว์ไว",
-    viral_hook: "นอนตีสองทุกวันแต่ทำไมผิวยังฉ่ำเหมือนนอนเต็มอิ่ม 8 ชั่วโมง? ความลับอยู่ที่แอมพูลขวดสีชาขวดนี้!",
-    angle_rationale: "หมวดสกินแคร์กู้ผิวเร่งด่วนมียอด Conversion สูงสุดในช่วงเวลา 20:30–23:00 น. โดยเฉพาะคลิปโชว์เนื้อเซรั่มซูมใกล้",
-  },
-  {
-    trend_keyword: "#หม้อทอดไร้น้ำมันกระจกใส #เมนูคลีนทำง่าย",
-    product_link: "https://www.lazada.co.th/products/glass-air-fryer-55l-360-view-digital-i773190.html",
-    marketplace: "lazada" as const,
-    product_name: "หม้อทอดไร้น้ำมันโถแก้วใส Borosilicate 5.5 ลิตร มองเห็นอาหารสุกกรอบแบบ 360 องศา",
-    brand: "KitchPro Official",
-    price: "฿1,190",
-    tone: "ทำอาหารยั่วน้ำลาย เสียงกรอบ ASMR ป้ายยาของแต่งครัว",
-    target_audience: "คนทำอาหารกินเองที่หอพัก/คอนโด สายคลีน และแม่บ้านยุคใหม่",
-    viral_hook: "ฟังเสียงหมูกรอบชิ้นนี้! ไม่ใช้น้ำมันสักหยดแถมมองเห็นตอนหนังพองฟูคาตาแบบ 360 องศา!",
-    angle_rationale: "คลิปแนว ASMR เสียงอาหารกรอบคู่กับโถแก้วใสมองเห็นข้างใน ดึงอัตราดูจบคลิป (Watch Time) สูงกว่าหม้อทึบทั่วไป 2.4 เท่า",
-  },
-  {
-    trend_keyword: "#ขาตั้งกล้องตามใบหน้าAI #ถ่ายคลิปคนเดียวไม่ง้อช่าง",
-    product_link: "https://shopee.co.th/ai-auto-face-tracking-tripod-360-rotation-i.61209.11902",
-    marketplace: "shopee" as const,
-    product_name: "ไม้เซลฟี่และขาตั้งกล้อง AI หมุนตามใบหน้าอัตโนมัติ 360 องศา ไม่ต้องง้อแอปพร้อมไฟอ่านหน้า",
-    brand: "CreatorGear TH",
-    price: "฿550",
-    tone: "สาธิตฟีเจอร์ล้ำๆ สำหรับแม่ค้าออนไลน์และสายถ่ายคลิป",
-    target_audience: "ครีเอเตอร์มือใหม่ แม่ค้าไลฟ์สด และคนชอบถ่ายคลิปเต้น/ทำอาหารคนเดียว",
-    viral_hook: "ถ่ายรีวิวขายของคนเดียวยังไงให้กล้องแพนตามเหมือนมีตากล้องส่วนตัว? แค่ยกมือสั่งงานแบบนี้!",
-    angle_rationale: "สินค้ากลุ่มอุปกรณ์ช่วยไลฟ์สดและทำคลิปขายดีต่อเนื่องในกลุ่มนายหน้า TikTok และครีเอเตอร์สายรีวิว",
-  },
-];
 
 let ideationScheduleState: ContentIdeationSchedule = {
   enabled: false,
