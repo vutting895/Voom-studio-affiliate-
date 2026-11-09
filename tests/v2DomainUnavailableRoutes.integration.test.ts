@@ -103,13 +103,15 @@ test("readiness endpoint never claims production readiness without verified rele
   await withTestServer(async (baseUrl) => {
     const livenessResponse = await fetch(baseUrl + "/api/healthz");
     assert.equal(livenessResponse.status, 200);
-    const liveness = await livenessResponse.json() as { status?: string; production_ready?: boolean };
+    const liveness = await livenessResponse.json() as { ok?: boolean; status?: string; production_ready?: boolean };
+    assert.equal(liveness.ok, true);
     assert.equal(liveness.status, "not_ready");
     assert.equal(liveness.production_ready, false);
 
     const response = await fetch(baseUrl + "/api/health/readiness");
     assert.equal(response.status, 503);
     const readiness = await response.json() as {
+      ok?: boolean;
       status?: string;
       production_ready?: boolean;
       release_gate_status?: string;
@@ -120,6 +122,7 @@ test("readiness endpoint never claims production readiness without verified rele
         fly_runtime?: { status?: string };
       };
     };
+    assert.equal(readiness.ok, false);
     assert.equal(readiness.status, "not_ready");
     assert.equal(readiness.production_ready, false);
     assert.equal(readiness.release_gate_status, "blocked");
