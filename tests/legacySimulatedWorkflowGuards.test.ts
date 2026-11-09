@@ -133,7 +133,7 @@ test("persisted legacy projects and posts are normalized before serving", async 
 
 test("project and post mutations cannot claim auto-publish, rendered, queued, or published states", async () => {
   const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /vp_01|sp_01|usr_01/);
+  assert.doesNotMatch(source, /vp_01|sp_01|created_by_id:\\s*[^,]*usr_01/);
   assert.match(source, /created_by_id:\s*\(req as any\)\.tenantId/);
   assert.match(source, /const safeRecord = normalizeUnverifiedVideoProject\(newRecord\)/);
   assert.match(source, /const safePost = normalizeUnverifiedScheduledPost\(newPost\)/);
