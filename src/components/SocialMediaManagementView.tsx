@@ -1,10 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Share2,
   Calendar,
   Lock,
   ShieldCheck,
-  RefreshCw,
   ExternalLink,
   CheckCircle2,
   AlertTriangle,
@@ -15,7 +14,6 @@ import {
   Plus,
 } from "lucide-react";
 import { ChannelConnection, PlatformType, ScheduledPost } from "../types";
-import { apiClient } from "../services/apiClient";
 
 interface SocialMediaManagementViewProps {
   scheduledPosts: ScheduledPost[];
@@ -30,33 +28,17 @@ export const SocialMediaManagementView: React.FC<SocialMediaManagementViewProps>
   onOpenLoginModal,
   onNotify,
 }) => {
-  const [isAuthorizing, setIsAuthorizing] = useState<string | null>(null);
-
-  const handleOAuthConnect = async (platform: PlatformType) => {
-    setIsAuthorizing(platform);
-    try {
-      // Call backend OAuth URL resolver (no client-side tokens or secret exposure)
-      const res = await apiClient.functions.oauthLoginUrl(platform).catch(() => null);
-      if (res?.url) {
-        window.open(res.url, "_blank", "width=600,height=700");
-        onNotify(`เปิดหน้าต่างเชื่อมต่อสิทธิ์ OAuth สำหรับ ${platform.toUpperCase()} เรียบร้อยแล้ว`);
-      } else {
-        // Trigger secure in-app modal
-        onOpenLoginModal(platform);
-      }
-    } catch {
-      onOpenLoginModal(platform);
-    } finally {
-      setIsAuthorizing(null);
-    }
+  const handleOAuthConnect = (platform: PlatformType) => {
+    onNotify(`OAuth สำหรับ ${platform.toUpperCase()} ยังปิดใช้งานจนกว่าจะตรวจสอบ provider และ secure token storage`);
+    onOpenLoginModal(platform);
   };
 
   const getStatusBadge = (status: ChannelConnection["status"]) => {
     if (status === "connected") {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/30">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/30">
           <CheckCircle2 className="w-3 h-3" />
-          <span>CONNECTED</span>
+          <span>API CONNECTED · UNVERIFIED</span>
         </span>
       );
     }
@@ -75,19 +57,19 @@ export const SocialMediaManagementView: React.FC<SocialMediaManagementViewProps>
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
             <Share2 className="w-3.5 h-3.5" />
-            <span>MULTI-PLATFORM SOCIAL FLEET & SECURE OAUTH</span>
+            <span>SOCIAL CHANNEL STATUS · OAUTH DISABLED</span>
           </div>
           <h1 className="text-2xl font-black text-white">
             จัดการบัญชี Social Media & ปฏิทินเผยแพร่
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            เชื่อมต่อบัญชี TikTok, Instagram, YouTube, Facebook ผ่าน Backend OAuth โดยไม่เปิดเผย Secret
+            แสดงสถานะ Channel จาก API เท่านั้น; OAuth และ Social Publishing ยังปิดใช้งานจนกว่าจะผ่าน provider และ security verification
           </p>
         </div>
 
         <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-xs text-emerald-300">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Security Guard: ไม่มีโทเคนลับเก็บในฝั่ง Client</span>
+          <span>ไม่เก็บ Token ใน Client; server-side token isolation ยังไม่ผ่านการยืนยัน</span>
         </div>
       </div>
 
@@ -150,26 +132,19 @@ export const SocialMediaManagementView: React.FC<SocialMediaManagementViewProps>
             <div className="pt-2">
               {acc.status === "connected" ? (
                 <button
-                  onClick={() => onNotify(`บัญชี ${acc.account_handle} เชื่อมต่อและพร้อมสำหรับ Queue-Only แล้ว`)}
+                  onClick={() => onNotify(`API รายงานสถานะบัญชี ${acc.account_handle} ว่า connected แต่ยังไม่ยืนยันสิทธิ์ provider หรือการเผยแพร่`)}
                   className="w-full py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-semibold text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>เชื่อมต่อแล้ว (ระบบเผยแพร่ยังปิดอยู่)</span>
+                  <span>API connected · ยังไม่ยืนยัน provider</span>
                 </button>
               ) : (
                 <button
                   onClick={() => handleOAuthConnect(acc.platform)}
-                  disabled={isAuthorizing === acc.platform}
-                  className="w-full py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20 cursor-pointer"
+                  className="w-full py-2 rounded-xl bg-amber-950/50 border border-amber-500/30 text-amber-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {isAuthorizing === acc.platform ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {"เชื่อมต่อ OAuth ปลอดภัย"}
-                  </span>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>OAuth ปิดใช้งาน · ดูสถานะ</span>
                 </button>
               )}
             </div>
