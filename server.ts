@@ -3107,7 +3107,7 @@ app.post("/api/git/sync", async (_req, res) => {
           }
         }
         for (const sp of persisted.scheduledPosts || []) {
-          if (sp && (sp as ScheduledPost).id && !scheduledPosts.some((lp) => lp.id === (sp as ScheduledPost).id)) {
+          if (sp && (sp as ScheduledPost).id && !LEGACY_DEMO_VIDEO_PROJECT_IDS.has((sp as ScheduledPost).project_id) && !scheduledPosts.some((lp) => lp.id === (sp as ScheduledPost).id)) {
             scheduledPosts.unshift(normalizeUnverifiedScheduledPost(sp as ScheduledPost));
             syncedRemotePosts++;
           }
@@ -3533,7 +3533,7 @@ async function startServer() {
         ? (persistedState.videoProjects as VideoProject[]).filter((project) => !LEGACY_DEMO_VIDEO_PROJECT_IDS.has(project.id)).map(normalizeUnverifiedVideoProject)
         : [];
       scheduledPosts = Array.isArray(persistedState.scheduledPosts)
-        ? (persistedState.scheduledPosts as ScheduledPost[]).map(normalizeUnverifiedScheduledPost)
+        ? (persistedState.scheduledPosts as ScheduledPost[]).filter((post) => !LEGACY_DEMO_VIDEO_PROJECT_IDS.has(post.project_id)).map(normalizeUnverifiedScheduledPost)
         : [];
       users = Array.isArray(persistedState.users)
         ? (persistedState.users as UserRecord[]).filter((user) => !["usr_01", "usr_02", "usr_03"].includes(user.id))
@@ -3544,7 +3544,7 @@ async function startServer() {
       }
       deletedScheduledPosts.clear();
       for (const [id, record] of persistedState.deletedScheduledPosts || []) {
-        deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
+        if (!LEGACY_DEMO_VIDEO_PROJECT_IDS.has((record as ScheduledPost).project_id)) deletedScheduledPosts.set(id, normalizeUnverifiedScheduledPost(record as ScheduledPost));
       }
     } else {
       // First database-backed boot starts clean; demo seed records are not real customer data.
