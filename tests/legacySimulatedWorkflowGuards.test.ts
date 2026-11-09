@@ -41,3 +41,21 @@ test("vertical series generation cannot return sample video URLs as rendered epi
   assert.match(route, /SERIES_GENERATION_UNAVAILABLE/);
   assert.doesNotMatch(route, /sampleVideos|mixkit\.co|status:\s*"rendered"/);
 });
+
+test("AI media endpoints never substitute stock clips or synthetic SVGs as provider output", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const videoStart = source.indexOf('app.post("/api/ai/generate-video"');
+  const imageStart = source.indexOf('app.post("/api/ai/generate-image"');
+  assert.ok(videoStart >= 0 && imageStart > videoStart);
+  const videoRoute = source.slice(videoStart, imageStart);
+  assert.match(videoRoute, /VIDEO_PROVIDER_UNAVAILABLE/);
+  assert.match(videoRoute, /VIDEO_PROVIDER_NOT_CONFIGURED/);
+  assert.doesNotMatch(videoRoute, /fallback_video_url|mixkit\.co/);
+
+  const imageEnd = source.indexOf('// C. Audio Transcription', imageStart);
+  assert.ok(imageEnd > imageStart);
+  const imageRoute = source.slice(imageStart, imageEnd);
+  assert.match(imageRoute, /IMAGE_PROVIDER_UNAVAILABLE/);
+  assert.doesNotMatch(imageRoute, /buildFreeStudioSvgDataUri\(prompt/);
+  assert.doesNotMatch(imageRoute, /voom-free-studio-ai/);
+});
