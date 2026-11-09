@@ -1318,8 +1318,11 @@ const handleIdeateContentBatch = async (req: express.Request, res: express.Respo
     const result = await executeContentIdeationBatch(req.body || {});
     res.json(result);
   } catch (err: any) {
-    res.status(500).json({
+    res.status(Number(err?.statusCode) || 500).json({
+      ok: false,
+      code: err?.code || "CONTENT_IDEATION_FAILED",
       error: err?.message || "Failed to execute automated content ideation batch",
+      production_ready: false,
     });
   }
 };
@@ -1373,12 +1376,11 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
   );
 
   if (run_now) {
-    await executeContentIdeationBatch({
-      batch_size: ideationScheduleState.batch_size_per_run,
-      sources: ideationScheduleState.sources_enabled,
-      custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
-      target_channels: ideationScheduleState.target_channels,
-      auto_publish_immediately: ideationScheduleState.auto_publish_immediately,
+    return res.status(503).json({
+      ok: false,
+      code: "CONTENT_IDEATION_UNAVAILABLE",
+      error: "Manual ideation runs are unavailable until a verified AI provider and durable job lifecycle are configured.",
+      production_ready: false,
     });
   }
 
