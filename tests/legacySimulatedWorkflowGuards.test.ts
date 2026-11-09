@@ -140,3 +140,14 @@ test("project and post mutations cannot claim auto-publish, rendered, queued, or
   assert.match(source, /status:\s*"needs_connection"/);
   assert.match(source, /auto_post:\s*false/);
 });
+
+test("runtime Git sync cannot initialize, stage, or commit to the runtime branch", async () => {
+  const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
+  const syncStart = source.indexOf('app.post("/api/git/sync"');
+  const syncEnd = source.indexOf("//", syncStart);
+  assert.ok(syncStart >= 0 && syncEnd > syncStart);
+  const route = source.slice(syncStart, syncEnd);
+  assert.match(route, /GIT_SYNC_DISABLED_PR_ONLY/);
+  assert.match(route, /status\(409\)/);
+  assert.doesNotMatch(route, /execSync|git init|git add|git commit|git push/);
+});
