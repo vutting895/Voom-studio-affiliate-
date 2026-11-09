@@ -1344,86 +1344,35 @@ app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
 
 // A. Generate Video from Text OR Animate Image into Video (gemini-omni-1.1-flash via Interactions API)
 app.post("/api/ai/generate-video", async (req, res) => {
-  const {
-    prompt = "A cinematic close-up of a Thai creator showcasing a handcrafted golden brass cooking pot in a sunlit modern kitchen.",
-    aspect_ratio = "9:16",
-    duration = "5s",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
+  const { prompt, aspect_ratio = "9:16", duration = "5s", image_base64, image_mime_type = "image/png" } = req.body || {};
+  if (typeof prompt !== "string" || !prompt.trim()) return res.status(400).json({ error: "A non-empty prompt is required.", code: "INVALID_PROMPT" });
   const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interaction = await ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 300000 }
-      );
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (err: any) {
-      return res.status(400).json({
-        error:
-          err?.message ||
-          "Video generation with gemini-omni-1.1-flash requires a billing-enabled API key in Settings > Secrets.",
-        fallback_video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-      });
+  if (!ai) return res.status(503).json({ error: "Video generation provider is not configured.", code: "AI_PROVIDER_UNCONFIGURED", execution_implemented: false });
+  try {
+    const inputPayload = image_base64
+      ? [
+          { type: "image" as const, mime_type: image_mime_type, data: image_base64.replace(/^data:[^;]+;base64,/, "") },
+          { type: "text" as const, text: prompt },
+        ]
+      : prompt;
+    const interaction = await ai.interactions.create({
+      model: "gemini-omni-1.1-flash",
+      input: inputPayload as any,
+      background: false,
+      store: false,
+      stream: false,
+      response_format: { type: "video", aspect_ratio: aspect_ratio === "16:9" ? "16:9" : "9:16", duration: duration === "10s" ? "10s" : "5s", resolution: "720p" } as any,
+    }, { timeout: 300000 });
+    const videoPart = (interaction as any).output_video;
+    if (videoPart?.data) {
+      const mimeType = videoPart.mime_type || "video/mp4";
+      return res.json({ video_url: `data:${mimeType};base64,${videoPart.data}`, aspect_ratio, model: "gemini-omni-1.1-flash", mode: image_base64 ? "image-to-video" : "text-to-video" });
     }
+    if (videoPart?.uri) return res.json({ video_url: videoPart.uri, aspect_ratio, model: "gemini-omni-1.1-flash", mode: image_base64 ? "image-to-video" : "text-to-video" });
+    return res.status(502).json({ error: "Provider returned no video output.", code: "AI_EMPTY_OUTPUT" });
+  } catch {
+    return res.status(502).json({ error: "Video generation provider failed.", code: "AI_PROVIDER_FAILED" });
   }
-
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
-  });
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
@@ -1656,13 +1605,9 @@ app.post("/api/ai/generate-image", async (req, res) => {
     // Fall through to Instant Studio SVG synthesizer
   }
 
-  // 4. Instant Hermetic Fallback: Dynamic Studio Poster Data-URI (Always succeeds 100% Free)
-  const svgDataUri = buildFreeStudioSvgDataUri(prompt, style_preset, aspect_ratio, seed);
-  return res.json({
-    image_url: svgDataUri,
-    model: "voom-free-studio-ai (สร้างรูปฟรี)",
-    aspect_ratio,
-    is_free: true,
+  return res.status(502).json({
+    error: "Image provider did not return an image. No synthetic poster was substituted.",
+    code: "AI_EMPTY_OUTPUT",
   });
 });
 
@@ -1810,24 +1755,10 @@ app.post("/api/ai/search-grounding", async (req, res) => {
     }
   }
 
-  // Fallback grounded response when API key is not configured
-  return res.json({
-    answer: `ผลการค้นหาข้อมูลตลาดจริงสำหรับ: "${query}"\n\n1. หมวดบิวตี้ & สกินแคร์: เซรั่มวิตามินซีเข้มข้นและกันแดดเนื้อเซรั่มยังคงครองแชมป์ยอดขายสูงสุดบน TikTok Shop TH (ช่วงราคาขายดี ฿199 - ฿490)\n2. หมวดแกดเจ็ต & ของใช้ในบ้าน: พัดลมพกพาไอเย็นความเร็วสูง, ไมค์ไร้สายตัดเสียงรบกวน AI และแก้วเก็บความเย็นสแตนเลส 304 มียอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง\n3. ช่วงเวลาโพสต์ที่ดันยอดวิวดีที่สุด (Prime Time): 12:00-13:00 น. และ 20:00-22:30 น.`,
-    sources: [
-      {
-        title: "TikTok Shop Thailand Trending Categories Report",
-        uri: "https://shop.tiktok.com/",
-      },
-      {
-        title: "Shopee Thailand Best Sellers & Flash Sale Insights",
-        uri: "https://shopee.co.th/",
-      },
-      {
-        title: "Lazada Thailand Top Affiliate Products",
-        uri: "https://www.lazada.co.th/",
-      },
-    ],
-    model: "gemini-3.8-flash (Google Search Grounding)",
+  return res.status(503).json({
+    error: "Search grounding provider is not configured or did not return verified sources.",
+    code: "SEARCH_GROUNDING_UNAVAILABLE",
+    sources: [],
   });
 });
 
@@ -1956,15 +1887,10 @@ app.post("/api/ai/generate-music", async (req, res) => {
     }
   }
 
-  // Playable commercial BGM fallback so the user always gets a working audio track
-  const wavDataUri = buildSynthesizedMusicWavDataUri(
-    selectedModel === "lyria-3-pro-preview" ? 10 : 6,
-    122
-  );
-  return res.json({
-    audio_url: wavDataUri,
-    lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: `${selectedModel} (Studio Synth Engine)`,
+  return res.status(503).json({
+    error: "Music generation provider is not configured or did not return audio.",
+    code: "MUSIC_GENERATION_UNAVAILABLE",
+    execution_implemented: false,
   });
 });
 
@@ -3495,92 +3421,20 @@ app.post("/api/git/sync", async (_req, res) => {
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
 
-app.post("/api/ai/generate-image", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16" } = req.body || {};
-  const startedAt = Date.now();
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-image-preview",
-        contents: String(prompt),
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-        },
-      });
-      const parts = response.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          return res.json({
-            ok: true,
-            model_used: "gemini-3.1-flash-image-preview",
-            aspectRatio,
-            imageDataUrl: `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`,
-            latency_ms: Date.now() - startedAt,
-          });
-        }
-      }
-    } catch {
-      // Fallback to deterministic preview asset below
-    }
-  }
-
-  res.json({
-    ok: true,
-    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
-    aspectRatio,
-    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
-    latency_ms: Date.now() - startedAt,
-  });
+app.post("/api/ai/generate-image", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Legacy image preview route is disabled; use the provider-backed image endpoint.", code: "LEGACY_MEDIA_ROUTE_DISABLED", execution_implemented: false });
 });
 
-app.post("/api/ai/generate-video", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
-  const startedAt = Date.now();
-  res.json({
-    ok: true,
-    model_used: "gemini-omni-1.1-flash",
-    aspectRatio,
-    durationSeconds,
-    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
-    latency_ms: Date.now() - startedAt,
-  });
+app.post("/api/ai/generate-video", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Video rendering is not implemented in this runtime.", code: "VIDEO_RENDERING_NOT_IMPLEMENTED", execution_implemented: false });
 });
 
-app.post("/api/ai/transcribe-audio", async (req, res) => {
-  const { language = "th-TH" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "gemini-3-flash-preview",
-    language,
-    transcript:
-      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
-    hooks_extracted: [
-      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
-      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
-    ],
-    captions_srt:
-      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
-  });
+app.post("/api/ai/transcribe-audio", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Audio transcription is not implemented in this runtime.", code: "TRANSCRIPTION_NOT_IMPLEMENTED", execution_implemented: false });
 });
 
-app.post("/api/ai/generate-music", async (req, res) => {
-  const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "lyria-3-pro-preview",
-    track: {
-      title: `Nova Affiliate Beat — ${genre}`,
-      bpm: Number(bpm) || 124,
-      duration_seconds: 30,
-      key_signature: "C Minor",
-      mood,
-      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
-      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
-    },
-  });
+app.post("/api/ai/generate-music", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Music generation is not implemented in this runtime.", code: "MUSIC_GENERATION_NOT_IMPLEMENTED", execution_implemented: false });
 });
 
 // ============================================================================
@@ -3759,237 +3613,12 @@ app.get("/api/series", (_req, res) => {
   });
 });
 
-app.post("/api/series/generate", async (req, res) => {
-  const {
-    title_hint,
-    genre = "ดราม่าหักมุม / ประธานบริษัทปลอมตัว (CEO Micro-Drama)",
-    episode_count = 3,
-    marketplace = "shopee",
-    sponsored_product_name = "พัดลมพกพาไอเย็น High-Speed 100 ระดับ",
-    sponsored_product_link = "https://s.shopee.co.th/9f2kLmP01?sub_id=voom_series",
-    sponsored_price = "฿549",
-  } = req.body || {};
-
-  const epTotal = Math.min(Math.max(Number(episode_count) || 3, 2), 6);
-  const mp: "shopee" | "lazada" =
-    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
-  const seriesTitle =
-    String(title_hint || "").trim() ||
-    `ซีรีส์แนวตั้ง 9:16: ความลับของ ${sponsored_product_name.slice(0, 32)} (${epTotal} ตอนจบ)`;
-
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-applying-face-cream-in-front-of-a-mirror-41720-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-smart-watch-with-a-green-screen-42862-large.mp4",
-  ];
-  const sampleSlots = [
-    "12:00 น. (รอบพักเที่ยง TikTok & Reels)",
-    "18:30 น. (รอบเลิกงาน Prime Time)",
-    "21:00 น. (รอบดึกปิดการขาย Flash Sale)",
-    "22:30 น. (รอบคนนอนดึกไถฟีด)",
-  ];
-
-  const generatedEpisodes: VerticalSeriesEpisode[] = Array.from(
-    { length: epTotal },
-    (_, i) => {
-      const epNum = i + 1;
-      const isFinale = epNum === epTotal;
-      return {
-        episode_number: epNum,
-        title: isFinale
-          ? `EP.${epNum} (ตอนจบ) — เฉลยความจริงทั้งหมด พร้อมพิกัดลับ ${sponsored_product_name.slice(0, 24)}!`
-          : `EP.${epNum} — จุดเริ่มต้นเรื่องวุ่นๆ กับไอเทมเปลี่ยนชีวิต (ตอนที่ ${epNum}/${epTotal})`,
-        duration_seconds: 45,
-        opening_hook_3s:
-          epNum === 1
-            ? `“ไม่มีใครเชื่อว่าของราคา ${sponsored_price} ชิ้นนี้ จะเปลี่ยนสถานการณ์ตรงหน้าได้ใน 3 วินาที!”`
-            : `“จากตอนที่แล้ว... ทุกคนถามหาพิกัด ${sponsored_product_name.slice(0, 25)} กันถล่มทลาย!”`,
-        synopsis: `เนื้อเรื่องเข้มข้นแนว ${genre} ตอนที่ ${epNum} ผูกปมตัวละครหลักเข้ากับการใช้งาน ${sponsored_product_name} อย่างแนบเนียนไม่ขายตรงจนเกินไป`,
-        cliffhanger_ending: isFinale
-          ? `จบครบทุกปม! กดสั่งซื้อ ${sponsored_product_name} ราคาโปร ${sponsored_price} ที่ตะกร้าหน้าคลิปทันที`
-          : `เหตุการณ์ไม่คาดฝันเกิดขึ้นในวินาทีสุดท้าย! กดติดตามรอดูต่อ EP.${epNum + 1}`,
-        product_placement_cue: `ซีนที่ 2 (วินาทีที่ 15-32): ตัวละครหลักหยิบ ${sponsored_product_name} ขึ้นมาแก้ปัญหาเฉพาะหน้า พร้อมซูมดีเทล 9:16`,
-        video_prompt_9_16: `Vertical 9:16 Thai micro-drama episode ${epNum}, ${genre}, cinematic lighting, featuring ${sponsored_product_name}, expressive actors, ultra-detailed 4K vertical framing`,
-        video_url: sampleVideos[i % sampleVideos.length],
-        keyframe_url:
-          i % 2 === 0
-            ? "/src/assets/hero_gadget_collage.png"
-            : "/src/assets/serum_Bottle_studio.png",
-        status: "rendered",
-        scheduled_time_slot: sampleSlots[i % sampleSlots.length],
-        estimated_views: `${120 + epNum * 45}K - ${240 + epNum * 70}K Views`,
-        scenes: [
-          {
-            scene_number: 1,
-            time_range: "00:00 - 00:12",
-            camera_angle_9_16: "Close-Up 9:16 ดึงสายตา 3 วินาทีแรก",
-            visual_action: `เปิดฉากความขัดแย้งสุดเข้มข้นของตอนที่ ${epNum} ดึงคนดูไม่ให้ปัดผ่าน`,
-            dialogue_or_vo: `“เดี๋ยวก่อน! คิดว่าเรื่องแค่นี้จะทำให้ฉันยอมแพ้เหรอ?”`,
-            on_screen_caption: `ห้ามปัดผ่าน! จุดพีคอยู่ท้ายคลิป 🔥 (EP.${epNum}/${epTotal})`,
-          },
-          {
-            scene_number: 2,
-            time_range: "00:12 - 00:32",
-            camera_angle_9_16: "Product Hero Shot 9:16 ซูมชัดเต็มจอแนวตั้ง",
-            visual_action: `ตัวเอกหยิบ ${sponsored_product_name} ออกมาใช้งานจริง โชว์ประสิทธิภาพชัดเจน`,
-            dialogue_or_vo: `“ดีนะที่พก ${sponsored_product_name} มาด้วย ราคาแค่ ${sponsored_price} แต่ช่วยชีวิตได้จริงๆ!”`,
-            on_screen_caption: `พิกัด ${sponsored_product_name.slice(0, 22)} ราคา ${sponsored_price} ในตะกร้า 🛒`,
-            is_product_tie_in: true,
-          },
-          {
-            scene_number: 3,
-            time_range: "00:32 - 00:45",
-            camera_angle_9_16: "Dramatic Cliffhanger 9:16",
-            visual_action: isFinale
-              ? "สรุปจบแฮปปี้เอนดิ้งพร้อมชี้เป้าตะกร้าซ้ายล่าง"
-              : `ทิ้งปมปริศนาชวนติดตามต่อใน EP.${epNum + 1}`,
-            dialogue_or_vo: isFinale
-              ? "“ใครอยากได้ของแท้โปรส่งฟรี กดตะกร้าหน้าคลิปตอนนี้เลย!”"
-              : `“หรือว่าคนที่อยู่เบื้องหลังเรื่องทั้งหมดก็คือ... กดติดตามดูต่อ EP.${epNum + 1}!”`,
-            on_screen_caption: isFinale
-              ? "กดตะกร้าซ้ายล่างรับโค้ดลดพิเศษ! 👇✨"
-              : `กดหัวใจ + ติดตามดูต่อ EP.${epNum + 1} 👉`,
-            is_product_tie_in: isFinale,
-          },
-        ],
-      };
-    }
-  );
-
-  const newSeries: VerticalSeriesRecord = {
-    id: `series_916_${Date.now().toString().slice(-6)}`,
-    title: seriesTitle,
-    genre: String(genre),
-    logline: `ซีรีส์วิดีโอแนวตั้ง 9:16 จำนวน ${epTotal} ตอน แนว${genre} ที่ผูกเรื่องราวเข้ากับจุดเด่นของ ${sponsored_product_name} เพื่อเพิ่มยอดคลิกตะกร้าและอัตราดูก่อนจบคลิป (Watch-Through Rate)`,
-    target_audience: "ผู้ชม TikTok / Reels / Shorts ที่ชอบดูละครคุณธรรมและมินิซีรีส์แนวตั้ง 9:16",
-    visual_style: "9:16 Vertical Cinema · Dynamic Fast-Cut · Thai Viral Micro-Drama",
-    marketplace: mp,
-    sponsored_product_name: String(sponsored_product_name),
-    sponsored_product_link: String(sponsored_product_link),
-    sponsored_price: String(sponsored_price),
-    total_episodes: epTotal,
-    characters: [
-      {
-        name: "คิริน (ตัวเอกดำเนินเรื่อง)",
-        role: "ตัวเอกผู้กุมความลับและไอเทมแก้เกม",
-        personality: "ฉลาด ทันคน แก้ปัญหาเฉพาะหน้าเก่ง",
-        visual_prompt_lock:
-          "Charismatic Thai lead actor, 26yo, expressive eyes, modern casual smart outfit, vertical 9:16 cinematic lighting",
-      },
-      {
-        name: "พราว (คู่หูสายป้ายยา)",
-        role: "เพื่อนสนิทผู้เชี่ยวชาญการเลือกไอเทมคุ้มราคา",
-        personality: "คล่องแคล่ว พูดจาฉะฉาน ชอบพิสูจน์ของจริง",
-        visual_prompt_lock:
-          "Stylish Thai female co-star, 24yo, vibrant energy, holding sponsored product in 9:16 close-up frame",
-      },
-    ],
-    episodes: generatedEpisodes,
-    created_date: new Date().toISOString(),
-  };
-
-  verticalSeriesProjects = [newSeries, ...verticalSeriesProjects];
-
-  res.json({
-    ok: true,
-    series: newSeries,
-    all_series: verticalSeriesProjects,
-  });
+app.post("/api/series/generate", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Vertical series generation is not implemented. No sample videos or estimated views were created.", code: "SERIES_GENERATION_NOT_IMPLEMENTED", execution_implemented: false });
 });
 
-app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
-  const { seriesId } = req.params;
-  const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
-  if (!targetSeries) {
-    return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
-  }
-
-  const createdProjects: VideoProject[] = [];
-  const createdPosts: ScheduledPost[] = [];
-
-  targetSeries.episodes.forEach((ep, idx) => {
-    const projId = `vp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const newProj: VideoProject = {
-      id: projId,
-      product_link: targetSeries.sponsored_product_link,
-      marketplace: targetSeries.marketplace,
-      product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
-      brand: targetSeries.title,
-      price: targetSeries.sponsored_price,
-      key_benefits: [
-        ep.opening_hook_3s,
-        ep.product_placement_cue,
-        ep.cliffhanger_ending,
-      ],
-      target_audience: targetSeries.target_audience,
-      tone: targetSeries.genre,
-      hook: ep.opening_hook_3s,
-      voiceover_text: ep.scenes.map((sc) => sc.dialogue_or_vo).join(" "),
-      video_prompt: ep.video_prompt_9_16,
-      script_scenes: ep.scenes.map((sc) => ({
-        scene_number: sc.scene_number,
-        duration_seconds: 15,
-        visual_description: `${sc.camera_angle_9_16} — ${sc.visual_action}`,
-        voiceover_line: sc.dialogue_or_vo,
-        on_screen_text: sc.on_screen_caption,
-      })),
-      caption_tiktok: `${ep.title} 🔥 ${ep.opening_hook_3s} พิกัด ${targetSeries.sponsored_product_name} (${targetSeries.sponsored_price}) ที่ตะกร้าหน้าคลิป! #ซีรีส์แนวตั้ง #ละครสั้น #ป้ายยา`,
-      caption_youtube: `${ep.title} #Shorts #VerticalSeries`,
-      caption_instagram: `${ep.title} ✨ พิกัดในลิงก์หน้าโปรไฟล์`,
-      caption_facebook: `${ep.title} — กดดูพิกัดสินค้าในคอมเมนต์แรกได้เลย`,
-      hashtags: ["#ซีรีส์แนวตั้ง", "#ละครสั้น916", "#TikTokป้ายยา", "#AffiliateTH"],
-      video_url: ep.video_url,
-      channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_post: false,
-      status: "ready",
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    videoProjects.unshift(newProj);
-    createdProjects.push(newProj);
-
-    const postId = `sp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
-    const newPost: ScheduledPost = {
-      id: postId,
-      project_id: projId,
-      product_name: newProj.product_name,
-      platform: "tiktok",
-      caption: newProj.caption_tiktok || ep.title,
-      video_url: ep.video_url,
-      scheduled_at: scheduledDate,
-      status: "queued",
-      published_url: undefined,
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    scheduledPosts.unshift(newPost);
-    createdPosts.push(newPost);
-    ep.status = "queued";
-  });
-
-  if (isAffiliatePersistenceConfigured()) {
-    await saveAffiliateCoreState({
-      videoProjects,
-      scheduledPosts,
-      users,
-      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    });
-  }
-
-  res.json({
-    ok: true,
-    exported_episodes: createdProjects.length,
-    created_projects: createdProjects,
-    created_posts: createdPosts,
-  });
+app.post("/api/series/:seriesId/export-to-pipeline", (_req, res) => {
+  return res.status(503).json({ ok: false, error: "Series export is disabled until a verified series-rendering pipeline exists.", code: "SERIES_EXPORT_DISABLED", execution_implemented: false });
 });
 
 // ============================================================================
