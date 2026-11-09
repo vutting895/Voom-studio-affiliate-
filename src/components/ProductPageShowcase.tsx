@@ -134,23 +134,23 @@ const EVALUATION_SUMMARY: EvaluationItem[] = [
   {
     topic: "แนวทางและสถาปัตยกรรม",
     status: "กำหนดขอบเขตแล้ว",
-    statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
-    badgeType: "ready",
-    note: "กำหนด Blueprint ชัดเจน: VOOM 4-Platform Engine, Ephemeral Batch Compute และ Multi-Tenant RLS",
+    statusColor: "text-amber-300 bg-amber-500/10 border-amber-500/30",
+    badgeType: "in_progress",
+    note: "มีการกำหนดแนวทางสถาปัตยกรรมไว้ใน source; การทำงานจริงและขอบเขตความปลอดภัยยังต้องผ่านการตรวจสอบ",
   },
   {
     topic: "Frontend",
     status: "มี UI/Code Base",
     statusColor: "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
-    badgeType: "ready",
-    note: "React 19 + TypeScript + Tailwind CSS พร้อมระบบ Dashboard, Studios, Analytics และ Admin Console",
+    badgeType: "in_progress",
+    note: "มี React/TypeScript UI และหน้าจอหลายโมดูล; ความสมบูรณ์ของแต่ละ flow ยังต้องผ่าน CI และ runtime tests",
   },
   {
     topic: "Backend",
     status: "กำลังพัฒนา; ยังไม่ยืนยัน Runtime",
     statusColor: "text-indigo-300 bg-indigo-500/10 border-indigo-500/30",
     badgeType: "in_progress",
-    note: "REST API v2 ครบ 11 โมดูลหลัก (Projects, AI Jobs, Scheduler, Social, Secret Connections, Boundary Verification)",
+    note: "มี API routes ใน source; ต้องตรวจสอบ route coverage, auth, persistence และ end-to-end behavior",
   },
   {
     topic: "ขอบเขตฐานข้อมูล (Database Boundary)",
@@ -163,15 +163,15 @@ const EVALUATION_SUMMARY: EvaluationItem[] = [
     topic: "AI Compute Runtime (Kaggle Batch)",
     status: "ยังไม่ยืนยัน Batch Runtime",
     statusColor: "text-purple-300 bg-purple-500/10 border-purple-500/30",
-    badgeType: "ready",
-    note: "ทำงานแบบ Ephemeral Batch Job (Training, Video Analysis, Product Intelligence) ส่ง Model Artifacts กลับ Backend",
+    badgeType: "in_progress",
+    note: "มีโค้ด dispatch/integration; การประมวลผลจริง, webhook, artifact provenance และ retry ยังไม่ผ่านการยืนยัน",
   },
   {
     topic: "ระบบเผยแพร่อัตโนมัติ & ความปลอดภัย",
     status: "Publishing Disabled",
     statusColor: "text-amber-300 bg-amber-500/10 border-amber-500/30",
-    badgeType: "ready",
-    note: "จัดคิวงานก่อนการเผยแพร่จริง มีกลไก Idempotency และ Audit Log บันทึกทุกความเคลื่อนไหว",
+    badgeType: "in_progress",
+    note: "Auto-Publishing ปิดใช้งาน; OAuth, provider permissions และ end-to-end publish ยังไม่ผ่านการตรวจสอบ",
   },
 ];
 
@@ -203,7 +203,7 @@ export const ProductPageShowcase: React.FC<ProductPageShowcaseProps> = ({
           </h1>
           <p className="text-sm sm:text-base text-zinc-300 mt-2 leading-relaxed">
             ผสานพลัง AI อัจฉริยะ 4 โมดูลหลัก ออกแบบให้ทำงานสอดประสานกันตั้งแต่สร้างเนื้อหา ผลิตวิดีโอ
-            วิเคราะห์ผลตอบแทน ไปจนถึงจัดคิวเผยแพร่อัตโนมัติ 100%
+            วิเคราะห์ผลตอบแทน ไปจนถึง Workflow จัดคิวเผยแพร่ (ยังไม่เปิดใช้ Production)
           </p>
         </div>
       </div>
