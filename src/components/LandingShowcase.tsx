@@ -53,10 +53,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </div>
 
             <div className="inline-flex items-center gap-3 text-xs tracking-wider text-slate-400 mb-4 font-mono-tabular">
-              <span className="text-[#06B6D4] font-bold">NOVA // VOOM ENGINE 3.0</span>
+              <span className="text-[#06B6D4] font-bold">VOOM STUDIO AFFILIATE · DEVELOPMENT PREVIEW</span>
               <span aria-hidden="true">·</span>
-              <span className="text-amber-400">★★★★★</span>
-              <span>ได้รับความไว้วางใจจาก Affiliate กว่า 5,000+ คน</span>
+              <span>ตัวอย่างหน้าจอ ไม่ใช่ข้อมูลผู้ใช้งานหรือผลลัพธ์ธุรกิจจริง</span>
             </div>
 
             <h1
@@ -198,10 +197,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-white truncate">
-                          {featuredProject?.product_name || "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกง"}
+                          {featuredProject?.product_name || "ยังไม่มีสินค้าเชื่อมต่อ"}
                         </p>
                         <p className="text-[11px] font-semibold text-amber-400 font-mono-tabular">
-                          {featuredProject?.price || "฿ 1,990"} · ช้อปเลยตอนนี้
+                          {featuredProject?.price || "รอข้อมูลจาก Marketplace API"}
                         </p>
                       </div>
                     </button>
