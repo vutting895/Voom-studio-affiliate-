@@ -612,26 +612,14 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/ideate", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    const idempotencyKey = resolveIdempotencyKey(req, "ideate");
-    const result = await ctx.executeContentIdeationBatch({
-      ...(req.body || {}),
-      auto_publish_immediately: false,
+  app.post("/api/automation/ideate", (_req, res) => {
+    return res.status(503).json({
+      ok: false,
+      code: "IDEATION_QUEUE_UNAVAILABLE",
+      retryable: false,
+      error:
+        "Content ideation is unavailable until a durable owner-scoped queue, persisted job lifecycle, and verified worker are implemented.",
     });
-    appendAuditLog({
-      owner_id: ownerId,
-      actor_id: ownerId,
-      action: "automation.ideate.queued",
-      resource_type: "scheduled_posts",
-      status: "succeeded",
-      idempotency_key: idempotencyKey,
-      metadata: {
-        created_projects: result.created_projects?.length || 0,
-        created_posts: result.created_posts?.length || 0,
-      },
-    });
-    res.json(result);
   });
 
   // --------------------------------------------------------------------------
