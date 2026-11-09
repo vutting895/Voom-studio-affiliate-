@@ -39,10 +39,6 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
 
-// Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
-// so we fail closed / downgrade without spamming unauthorized requests.
-let unauthorizedConfigSignature: string | null = null;
-
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -55,19 +51,13 @@ function getPersistenceConfig() {
   const endpoint = restBaseUrl
     ? restBaseUrl + "/affiliate_state_snapshots"
     : "";
-  const signature = `${endpoint}|${serviceRoleKey}`;
-
-  if (
-    isPlaceholder ||
-    (unauthorizedConfigSignature && unauthorizedConfigSignature === signature)
-  ) {
+  if (isPlaceholder) {
     return {
       supabaseUrl: "",
       restBaseUrl: "",
       storageBaseUrl: "",
       endpoint: "",
       serviceRoleKey: "",
-      signature,
     };
   }
 
@@ -77,7 +67,6 @@ function getPersistenceConfig() {
     storageBaseUrl,
     endpoint,
     serviceRoleKey,
-    signature,
   };
 }
 
@@ -152,7 +141,6 @@ export function sanitizeEntityRowForPersistence(
 }
 
 export function resetAffiliatePersistenceStateForTests(): void {
-  unauthorizedConfigSignature = null;
   writeQueue = Promise.resolve();
 }
 
@@ -193,8 +181,7 @@ async function readSnapshotRows(options?: {
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return [];
+        throw new Error(`Supabase state read unauthorized (HTTP ${response.status})`);
       }
       if (options?.throwOnRemoteFailure) {
         throw new Error(
@@ -235,9 +222,12 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
 
 export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
   try {
-    const rows = await readSnapshotRows();
+    const rows = await readSnapshotRows({
+      throwOnRemoteFailure: process.env.NODE_ENV === "production",
+    });
     return rows[0]?.payload ?? null;
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") throw error;
     return null;
   }
 }
@@ -264,8 +254,7 @@ export async function upsertAffiliateEntityRow(
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return false;
+      throw new Error(`Supabase entity table (${table}) write unauthorized (HTTP ${response.status})`);
     }
     throw new Error(
       `Supabase entity table (${table}) write failed (HTTP ${response.status})`
@@ -294,8 +283,7 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return [];
+      throw new Error(`Supabase entity table (${table}) read unauthorized (HTTP ${response.status})`);
     }
     throw new Error(
       `Supabase entity table (${table}) read failed (HTTP ${response.status})`
@@ -315,6 +303,9 @@ export async function saveAffiliateCoreState(
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Supabase persistence is required in production.");
+      }
       return;
     }
 
@@ -334,8 +325,7 @@ export async function saveAffiliateCoreState(
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return;
+        throw new Error("Supabase state write unauthorized (HTTP " + response.status + ")");
       }
       throw new Error(
         "Supabase state write failed (HTTP " + response.status + ")"
