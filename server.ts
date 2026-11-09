@@ -511,7 +511,7 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: (req as any).tenantId,
   };
   scheduledPosts.unshift(newPost);
   res.status(201).json(newPost);
@@ -682,18 +682,23 @@ app.get(["/api/entities/User", "/entities/User"], (req, res) => {
 });
 
 app.post(["/api/entities/User", "/entities/User"], (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const fullName = typeof req.body?.full_name === "string" ? req.body.full_name.trim() : "";
+  if (!email || !fullName) {
+    return res.status(400).json({ ok: false, code: "USER_PROFILE_FIELDS_REQUIRED", error: "email and full_name are required." });
+  }
   const now = new Date().toISOString();
   const newUser: UserRecord = {
-    id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
-    email: req.body.email || "operator@paktakra.com",
-    full_name: req.body.full_name || "Operator",
-    role: req.body.role || "user",
+    id: `usr_${crypto.randomUUID()}`,
+    email,
+    full_name: fullName,
+    role: "user",
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: (req as any).tenantId,
   };
   users.push(newUser);
-  res.status(201).json(newUser);
+  return res.status(201).json(newUser);
 });
 
 app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
@@ -1725,7 +1730,7 @@ app.post("/api/ai/live-voice", async (req, res) => {
 
       return res.json({
         reply_text: liveResult.transcript,
-        audio_url: liveResult.audioDataUri || buildSynthesizedMusicWavDataUri(3, 130),
+        audio_url: liveResult.audioDataUri || undefined,
         model: "gemini-3.8-live",
         voice_name,
       });
@@ -1734,11 +1739,11 @@ app.post("/api/ai/live-voice", async (req, res) => {
     }
   }
 
-  return res.json({
-    reply_text: `โค้ชเสียง voom (gemini-3.8-live - ${voice_name}): แนะนำให้เปิดคลิปด้วยคำถามที่ตรงกับปัญหาลูกค้า เช่น "ใครยังเจอปัญหานี้อยู่บ้าง?" แล้วโชว์สินค้าใช้งานจริงทันทีภายใน 3 วินาทีแรกครับ!`,
-    audio_url: buildSynthesizedMusicWavDataUri(3, 128),
-    model: "gemini-3.8-live",
-    voice_name,
+  return res.status(503).json({
+    ok: false,
+    code: "LIVE_VOICE_UNAVAILABLE",
+    error: "Live voice coaching is unavailable until Gemini Live returns a verified response. No canned coaching response or synthetic audio is substituted.",
+    production_ready: false,
   });
 });
 
