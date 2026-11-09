@@ -486,37 +486,18 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             <div className="p-6 rounded-2xl bg-[#11131C] border border-zinc-800 flex flex-col justify-between">
               <div>
                 <h3 className="text-sm font-bold text-white mb-1">
-                  คำแนะนำจาก AI ในการเพิ่มยอดขาย (Affiliate Growth Insights)
+                  คำแนะนำจาก AI · ยังไม่มีข้อมูลยืนยัน
                 </h3>
                 <p className="text-xs text-zinc-400 mb-4">
-                  วิเคราะห์โดย Gemini 3.8 Flash อิงตามพฤติกรรมผู้บริโภคในไทย
+                  จะแสดงผลเมื่อมี metrics ที่ยืนยันได้และมีผลวิเคราะห์จาก provider จริง
                 </p>
 
-                <div className="space-y-2.5 text-xs text-zinc-300 leading-relaxed">
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">1. ปรับช่วงเวลาปล่อยคลิปหมวดของใช้ในบ้าน</strong>
-                    โพสต์ช่วงเวลา 12:15 และ 20:45 น. สร้างยอดคลิกตะกร้าสูงกว่าช่วงบ่ายถึง 42%
-                  </div>
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">2. เพิ่มฉากทดสอบเปรียบเทียบในหม้อทองเหลือง</strong>
-                    การโชว์ทำขนมไทยไม่ติดก้นหม้อในวินาทีที่ 4 ช่วยเพิ่มคะแนน Retention ขึ้นเป็น 89%
-                  </div>
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">3. ขยายแคมเปญเก้าอี้สุขภาพใน YouTube Shorts</strong>
-                    ผู้ชมกลุ่มคนทำงานหน้าคอมใน YouTube มีอัตรา Average Watch Time สูงที่สุด
-                  </div>
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-xs text-zinc-400 leading-relaxed">
+                  ยังไม่มีคำแนะนำจาก AI ที่อ้างอิงกับ performance metrics ซึ่งตรวจสอบได้ ระบบจะไม่แสดงตัวเลข CTR, Retention หรือผลลัพธ์ของสินค้าเป็นตัวอย่างแทนข้อมูลจริง
                 </div>
               </div>
 
-              {onNavigateToStudio && (
-                <button
-                  onClick={onNavigateToStudio}
-                  className="mt-4 w-full py-2.5 rounded-xl font-bold text-xs bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>นำคำแนะนำไปสร้างคลิปใหม่ในสตูดิโอ</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
-              )}
+
             </div>
           </div>
         </div>
