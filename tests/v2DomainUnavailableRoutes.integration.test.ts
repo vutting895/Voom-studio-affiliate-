@@ -132,3 +132,30 @@ test("analytics and database boundary do not claim verified live data", { timeou
     assert.deepEqual(metrics.top_products, []);
   });
 });
+
+test("readiness does not claim unverified schema, tenant isolation, rendering, or Fly runtime", { timeout: 15000 }, async () => {
+  await withTestServer(async (baseUrl) => {
+    const response = await fetch(baseUrl + "/api/healthz");
+    assert.equal(response.status, 200);
+    const health = await response.json() as {
+      readiness_matrix?: {
+        multi_tenant?: { status?: string };
+        video_project_api?: { status?: string };
+        video_rendering?: { status?: string };
+        fly_runtime?: { status?: string };
+      };
+      architecture?: {
+        owner_id_enforced?: string;
+        rls_enabled?: string;
+        server_only_tokens?: string;
+      };
+    };
+    assert.equal(health.readiness_matrix?.multi_tenant?.status, "not_verified");
+    assert.equal(health.readiness_matrix?.video_project_api?.status, "implemented_unverified");
+    assert.equal(health.readiness_matrix?.video_rendering?.status, "in_memory_prototype_only");
+    assert.equal(health.readiness_matrix?.fly_runtime?.status, "configured_unverified");
+    assert.equal(health.architecture?.owner_id_enforced, "not_verified");
+    assert.equal(health.architecture?.rls_enabled, "not_verified");
+    assert.equal(health.architecture?.server_only_tokens, "not_verified");
+  });
+});
