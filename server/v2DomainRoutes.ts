@@ -273,7 +273,7 @@ export function registerV2DomainRoutes(
     // expose a real readiness failure to orchestrators and deployment gates.
     res.status(_req.path === "/api/health/readiness" ? 503 : 200).json({
       ok: _req.path !== "/api/health/readiness",
-      status: "not_ready",
+      status: _req.path === "/api/health/readiness" ? "not_ready" : "alive",
       production_ready: false,
       release_gate_status: "blocked",
       checked_at: new Date().toISOString(),
