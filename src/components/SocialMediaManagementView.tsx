@@ -154,7 +154,7 @@ export const SocialMediaManagementView: React.FC<SocialMediaManagementViewProps>
                   className="w-full py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-semibold text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>เชื่อมต่อแล้ว (พร้อมรันคิว)</span>
+                  <span>เชื่อมต่อแล้ว (ระบบเผยแพร่ยังปิดอยู่)</span>
                 </button>
               ) : (
                 <button
@@ -168,7 +168,7 @@ export const SocialMediaManagementView: React.FC<SocialMediaManagementViewProps>
                     <Lock className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    {acc.status === "authorization_required" ? "ต่ออายุสิทธิ์ (Re-Auth)" : "เชื่อมต่อ OAuth ปลอดภัย"}
+                    {"เชื่อมต่อ OAuth ปลอดภัย"}
                   </span>
                 </button>
               )}
