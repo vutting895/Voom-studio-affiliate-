@@ -424,11 +424,13 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
     if (!patch || !patch.id) continue;
     const idx = videoProjects.findIndex((p) => p.id === patch.id);
     if (idx !== -1) {
-      videoProjects[idx] = {
+      videoProjects[idx] = normalizeUnverifiedVideoProject({
         ...videoProjects[idx],
         ...patch,
+        created_by_id: videoProjects[idx].created_by_id,
+        auto_post: false,
         updated_date: now,
-      };
+      });
       updatedRecords.push(videoProjects[idx]);
     }
   }
@@ -452,7 +454,7 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = { ...item, ...cleanPatch, updated_date: now };
+      const next = normalizeUnverifiedVideoProject({ ...item, ...cleanPatch, created_by_id: item.created_by_id, auto_post: false, updated_date: now });
       updatedRecords.push(next);
       return next;
     }
