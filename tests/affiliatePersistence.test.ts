@@ -345,6 +345,17 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 
 
 
+test("showcase and landing UI do not claim unverified customer counts, demo product prices, or ready modules", () => {
+ const productShowcase = fs.readFileSync(path.join(process.cwd(), "src", "components", "ProductPageShowcase.tsx"), "utf-8");
+ const landingShowcase = fs.readFileSync(path.join(process.cwd(), "src", "components", "LandingShowcase.tsx"), "utf-8");
+ assert.equal(landingShowcase.includes("5,000+ คน"), false);
+ assert.equal(landingShowcase.includes("฿ 1,990"), false);
+ assert.ok(landingShowcase.includes("ยังไม่มีสินค้าเชื่อมต่อ"));
+ assert.ok(productShowcase.includes("ยังไม่ Production Ready"));
+ assert.equal(productShowcase.includes("พร้อมใช้งานครบทุกโมดูล"), false);
+ assert.equal(productShowcase.includes("45 วินาที/คลิป"), false);
+});
+
 test("project documentation does not claim unverified Base44 or production readiness", () => {
  const readme = fs.readFileSync(path.join(process.cwd(), "README.md"), "utf-8");
  const handoff = fs.readFileSync(path.join(process.cwd(), "docs", "GOOGLE_AI_STUDIO_SYNC.md"), "utf-8");
