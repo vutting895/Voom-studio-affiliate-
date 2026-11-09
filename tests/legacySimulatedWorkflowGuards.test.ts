@@ -124,7 +124,7 @@ test("persisted legacy projects and posts are normalized before serving", async 
   assert.match(source, /function normalizeUnverifiedVideoProject\(/);
   assert.match(source, /function normalizeUnverifiedScheduledPost\(/);
   assert.match(source, /persistedState\.videoProjects as VideoProject\[\]\)\.filter\(\(project\) => !LEGACY_DEMO_VIDEO_PROJECT_IDS\.has\(project\.id\)\)\.map\(normalizeUnverifiedVideoProject\)/);
-  assert.match(source, /persistedState\.scheduledPosts as ScheduledPost\[\]\)\.map\(normalizeUnverifiedScheduledPost\)/);
+  assert.match(source, /persistedState\.scheduledPosts as ScheduledPost\[\]\)\.filter\(\(post\) => !LEGACY_DEMO_VIDEO_PROJECT_IDS\.has\(post\.project_id\)\)\.map\(normalizeUnverifiedScheduledPost\)/);
   assert.match(source, /videoProjects\.unshift\(normalizeUnverifiedVideoProject\(rp as VideoProject\)\)/);
   assert.match(source, /scheduledPosts\.unshift\(normalizeUnverifiedScheduledPost\(sp as ScheduledPost\)\)/);
   assert.match(source, /auto_post:\s*false/);
