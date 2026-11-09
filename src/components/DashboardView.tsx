@@ -59,7 +59,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTo,
   onNotify,
 }) => {
-  const [boundaryStatus, setBoundaryStatus] = useState<string>("ISOLATED_AND_VERIFIED");
+  const [boundaryStatus, setBoundaryStatus] = useState<string>("UNVERIFIED");
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
 
   useEffect(() => {
@@ -87,16 +87,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-zinc-500" />
               <span>VOOM AFFILIATE ENTERPRISE · CORE WORKSPACE</span>
               <span className="text-zinc-600">/</span>
-              <span className="text-zinc-400">DATABASE: ISOLATED FROM NOVA</span>
+              <span className="text-zinc-400">DATABASE BOUNDARY: {boundaryStatus}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               แดชบอร์ดภาพรวมธุรกิจ (Business Overview)
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl">
-              ติดตามประสิทธิภาพยอดคลิก ค่าคอมมิชชัน แคมเปญการตลาด และสถานะคิวงาน Auto-Pilot ทั้ง 4 แพลตฟอร์มแบบเรียลไทม์
+              ติดตามข้อมูลยอดคลิก ค่าคอมมิชชัน แคมเปญ และคิวงานเมื่อ API และแหล่งข้อมูลจริงพร้อมใช้งาน
             </p>
           </div>
 
