@@ -153,165 +153,7 @@ interface UserRecord {
   created_by_id?: string;
 }
 
-let videoProjects: VideoProject[] = [
-  {
-    id: "vp_8849201a",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    marketplace: "shopee",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    tone: "อบอุ่น น่าเชื่อถือ ป้ายยาของใช้ในครัวคุณภาพพรีเมียม",
-    hook: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองใบนี้เลย กระจายความร้อนดีมาก!",
-    voiceover_text:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี!",
-    video_prompt:
-      "Close-up cinematic shot of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a sunlit modern kitchen, warm steam rising, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ครีเอเตอร์ถือหม้อทองเหลืองโชว์หน้ากล้องในครัวแสงธรรมชาติ",
-        voiceover_line: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองแท้ตีมือใบนี้เลย!",
-        on_screen_text: "หม้อทองเหลืองแท้ ตีมือช่างไทย",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "ซูมเนื้อทองเหลืองหนาเงางาม ขณะตั้งไฟอ่อนๆ",
-        voiceover_line: "กระจายความร้อนไวและสม่ำเสมอมาก ทำขนมไม่ติดก้นหม้อ ล้างทำความสะอาดง่ายสุดๆ",
-        on_screen_text: "ร้อนไว ไม่ติดหม้อ ทนทาน 10 ปี+",
-      },
-      {
-        scene_number: 3,
-        duration_seconds: 4,
-        visual_description: "ชี้ไปที่ปุ่มปักตะกร้าด้านล่างซ้ายพร้อมรอยยิ้ม",
-        voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ ราคาพิเศษ 1,990 บาท รีบกดก่อนของหมดนะ!",
-        on_screen_text: "กดตะกร้าเหลือง ฿1,990 ส่งฟรี",
-      },
-    ],
-    caption_tiktok:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    caption_youtube:
-      "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ เหมาะกับครัวไทยยุคใหม่ #Shorts #ครัวไทย",
-    caption_instagram:
-      "ยกระดับห้องครัวด้วยหม้อทองเหลืองแท้ตีมือ เงางาม กระจายความร้อนดีเยี่ยม พิกัดในลิงก์หน้าโปรไฟล์",
-    caption_facebook:
-      "หม้อทองเหลืองแท้ 2 หู งานช่างไทย หนาพิเศษ ร้อนไว ทำแกงและขนมไทยอร่อยขึ้นทันตา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-30T08:15:00Z",
-    updated_date: "2026-10-30T08:18:22Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_7721904b",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    marketplace: "lazada",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    tone: "กระชับ ทันสมัย แก้ปัญหาปวดหลังตรงจุด",
-    hook: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม? เปลี่ยนเก้าอี้ตัวเดียวจบ!",
-    voiceover_text:
-      "ชาวออฟฟิศที่นั่งหน้าคอมนานๆ จนปวดเอว ต้องลองเก้าอี้ Ergonomic ตัวนี้เลย มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง เอนนอนพักสายตาได้ถึง 135 องศา กดตะกร้าซ้ายมือได้เลย!",
-    video_prompt:
-      "Modern home office setup with an ergonomic mesh chair, smooth camera pan highlighting adjustable lumbar support and breathable mesh back, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ภาพคนนั่งทำงานจับหลังตัวเองด้วยอาการเมื่อยล้า ก่อนสลับมาที่เก้าอี้ตัวใหม่",
-        voiceover_line: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม?",
-        on_screen_text: "บอกลาอาการปวดหลังออฟฟิศซินโดรม",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "สาธิตการปรับพนักพิงหลัง 135 องศา และพนักพิงศีรษะ",
-        voiceover_line: "ตัวนี้มี Lumbar Support รับสรีระเอวเป๊ะ ตาข่ายโปร่งสบาย ไม่เก็บความร้อน",
-        on_screen_text: "รองรับสรีระ ระบายอากาศดีเยี่ยม",
-      },
-    ],
-    caption_tiktok:
-      "ชาว WFH ต้องมี! เก้าอี้เพื่อสุขภาพนั่งสบายไม่ปวดเอว เอนนอนได้ 135 องศา #เก้าอี้สุขภาพ #จัดโต๊ะคอม #ปักตะกร้า",
-    caption_youtube: "รีวิวเก้าอี้ Ergonomic งบ 3 พันต้นๆ คุ้มไหมสำหรับคนนั่งทำงานนาน #Shorts",
-    caption_instagram: "ไอเท็มช่วยชีวิตชาวออฟฟิศ เก้าอี้ Ergonomic ดีไซน์มินิมอล นั่งสบายตลอดวัน",
-    caption_facebook: "ลดอาการปวดหลังจากการทำงานด้วยเก้าอี้สุขภาพ ErgoWork ปรับได้ทุกสัดส่วน",
-    hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-    channels: ["tiktok", "facebook"],
-    auto_post: true,
-    status: "script_ready",
-    created_date: "2026-10-30T14:20:00Z",
-    updated_date: "2026-10-30T14:21:10Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_5510398c",
-    product_link: "https://shopee.co.th/wireless-lavalier-mic-typec-noise-cancel-i.88312.11902",
-    marketplace: "shopee",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    brand: "SoundFlow Studio",
-    price: "฿590",
-    key_benefits: [
-      "ชิปตัดเสียงรบกวนรอบข้างอัตโนมัติ เสียงคมชัดระดับสตูดิโอ",
-      "เสียบตัวรับสัญญาณเข้ามือถือใช้ได้ทันที ไม่ต้องลงแอป",
-      "ระยะรับส่งสัญญาณไกล 30 เมตร แบตอึดพร้อมกล่องชาร์จ",
-    ],
-    target_audience: "แม่ค้าไลฟ์สด นายหน้า TikTok และครีเอเตอร์สายรีวิว",
-    tone: "ตื่นเต้น เทียบเสียงก่อน-หลังชัดเจน ปิดการขายไว",
-    hook: "ลองฟังเสียงตอนยังไม่เปิดโหมดตัดเสียงรบกวน กับตอนเปิดแล้ว ต่างกันขนาดนี้ในงบหลักร้อย!",
-    voiceover_text:
-      "ใครอัดคลิปขายของนอกบ้านแล้วเสียงลมเข้าฟังไม่รู้เรื่อง แนะนำไมค์ไร้สายตัวนี้เลย เสียบปุ๊บใช้ได้ปั๊บ ตัดเสียงรบกวนเนียนกริบ เสียงพูดชัดใสเหมือนอัดในห้องส่ง กดสั่งที่ตะกร้าเหลืองได้เลย!",
-    video_prompt:
-      "Creator testing a sleek compact wireless lavalier microphone clipped to collar outdoors, clean audio waveform overlay, 9:16 vertical format.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 4,
-        visual_description: "ทดสอบเสียงพูดกลางแจ้งเปรียบเทียบตอนเปิดโหมดตัดเสียงรบกวน",
-        voiceover_line: "ลองฟังความต่างของเสียงตอนเปิดโหมด AI Noise Cancel ดูสิ ชัดกริบ!",
-        on_screen_text: "ทดสอบไมค์ไร้สาย งบ 590.-",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 4,
-        visual_description: "โชว์เคสชาร์จขนาดพกพาและหัวเสียบ Type-C",
-        voiceover_line: "เสียบตูดชาร์จมือถือปุ๊บ อัดคลิปปักตะกร้าได้ทันที แบตอึด 24 ชั่วโมง",
-        on_screen_text: "เสียบใช้ได้ทันที ไม่ต้องเชื่อมบลูทูธ",
-      },
-    ],
-    caption_tiktok:
-      "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #อุปกรณ์ไลฟ์สด #นายหน้าTikTok",
-    caption_youtube: "ทดสอบไมค์ไร้สายงบ 590 บาท ตัดเสียงรบกวนได้จริงไหม? #Shorts",
-    caption_instagram: "พกตัวเดียวจบ อัดรีวิวคาเฟ่หรือกลางแจ้งเสียงก็ใสกริบ",
-    caption_facebook: "ไมค์ไร้สายหนีบปกเสื้อพร้อมกล่องชาร์จ ตัดเสียงรบกวนอัตโนมัติ",
-    hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    channels: ["tiktok", "youtube"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-31T01:05:00Z",
-    updated_date: "2026-10-31T01:09:45Z",
-    created_by_id: "usr_01",
-  },
-];
+let videoProjects: VideoProject[] = [];
 
 let scheduledPosts: ScheduledPost[] = [];
 
@@ -329,32 +171,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
 }
 
 
-let users: UserRecord[] = [
-  {
-    id: "usr_01",
-    email: process.env.ADMIN_EMAIL || "",
-    full_name: "Suwapat Affiliate Lead",
-    role: "admin",
-    created_date: "2026-09-01T00:00:00Z",
-    updated_date: "2026-10-31T00:00:00Z",
-  },
-  {
-    id: "usr_02",
-    email: "ops.alpha@paktakra.com",
-    full_name: "Nattapong Fleet Operator",
-    role: "user",
-    created_date: "2026-09-14T10:30:00Z",
-    updated_date: "2026-10-29T16:15:00Z",
-  },
-  {
-    id: "usr_03",
-    email: "content.beta@paktakra.com",
-    full_name: "Pimchanok Script Specialist",
-    role: "user",
-    created_date: "2026-10-02T09:00:00Z",
-    updated_date: "2026-10-30T11:45:00Z",
-  },
-];
+let users: UserRecord[] = [];
 
 let channelsState: Array<{
   id: string;
@@ -662,22 +479,13 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
     return res.json(existing);
   }
   const archived = deletedVideoProjects.get(id);
-  const now = new Date().toISOString();
-  const restored: VideoProject = archived
-    ? { ...archived, updated_date: now }
-    : {
-        id,
-        product_link: "https://shopee.co.th/restored-affiliate-product",
-        marketplace: "shopee",
-        product_name: `โปรเจกต์ที่กู้คืน (${id})`,
-        status: "script_ready",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) {
+    return res.status(404).json({ ok: false, code: "VIDEO_PROJECT_NOT_ARCHIVED", error: "No archived project exists for this ID." });
+  }
+  const restored: VideoProject = { ...archived, updated_date: new Date().toISOString() };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
-  res.json(restored);
+  return res.json(restored);
 });
 
 // ============================================================================
@@ -853,23 +661,16 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
     return res.json(existing);
   }
   const archived = deletedScheduledPosts.get(id);
-  const now = new Date().toISOString();
-  const restored: ScheduledPost = archived
-    ? { ...normalizeUnverifiedScheduledPost(archived), updated_date: now }
-    : {
-        id,
-        project_id: videoProjects[0]?.id || "vp_01",
-        product_name: `โพสต์ที่กู้คืน (${id})`,
-        platform: "tiktok",
-        scheduled_at: "20:30",
-        status: "queued",
-        created_date: now,
-        updated_date: now,
-        created_by_id: "usr_01",
-      };
+  if (!archived) {
+    return res.status(404).json({ ok: false, code: "SCHEDULED_POST_NOT_ARCHIVED", error: "No archived scheduled post exists for this ID." });
+  }
+  const restored: ScheduledPost = {
+    ...normalizeUnverifiedScheduledPost(archived),
+    updated_date: new Date().toISOString(),
+  };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
-  res.json(restored);
+  return res.json(restored);
 });
 
 // ============================================================================
@@ -1205,68 +1006,7 @@ interface ContentIdeationSchedule {
   recent_ideas: ContentIdeaRecord[];
 }
 
-const dailyTrendIdeationPool = [
-  {
-    trend_keyword: "#พัดลมไอเย็นพกพา #ไอเท็มหน้าร้อนTikTok",
-    product_link: "https://shopee.co.th/ice-cooling-handheld-fan-turbo-100-speed-i.88102.44192",
-    marketplace: "shopee" as const,
-    product_name: "พัดลมพกพาแผ่นทำความเย็น 반도체 ปรับความแรง 100 ระดับ ลมเทอร์โบเย็นเฉียบใน 3 วินาที",
-    brand: "CoolJet Thailand",
-    price: "฿359",
-    tone: "ป้ายยาของใช้พกพา ทดสอบความเย็นจริง ปิดการขายไว",
-    target_audience: "คนเดินทาง BTS/MRT นักศึกษา พนักงานออฟฟิศที่ต้องการคลายร้อนทันที",
-    viral_hook: "เดินตากแดดเมืองไทยยังไงให้หน้าไม่เยิ้ม? ดูแผ่นทำความเย็นพัดลมตัวนี้ขึ้นฝ้าไอน้ำใน 3 วิ!",
-    angle_rationale: "กำลังติดอันดับ 1 สินค้าขายดีหมวด Gadget พกพาบน Shopee และ TikTok Shop ยอดค้นหาพุ่ง +340% ในสัปดาห์นี้",
-  },
-  {
-    trend_keyword: "#เครื่องชงกาแฟแคปซูลมินิ #โฮมคาเฟ่คอนโด",
-    product_link: "https://www.lazada.co.th/products/espresso-capsule-coffee-maker-20bar-mini-i994812.html",
-    marketplace: "lazada" as const,
-    product_name: "เครื่องชงกาแฟสดแรงดัน 20 บาร์ ใช้ได้ทั้งกาแฟบดและแคปซูล ขนาดมินิวางมุมโต๊ะทำงานได้",
-    brand: "BrewCraft Studio",
-    price: "฿1,590",
-    tone: "รีวิวโฮมคาเฟ่ มู้ดอบอุ่น ประหยัดค่ากาแฟรายเดือน",
-    target_audience: "สายดื่มกาแฟทุกเช้า คนทำงาน WFH และชาวคอนโดที่อยากประหยัดค่ากาแฟแก้วละร้อย",
-    viral_hook: "เลิกซื้อกาแฟแก้วละ 120 ไปได้เลย! เครื่องชง 20 บาร์ตัวนี้กดปุ่มเดียวได้ครีม่าหนาฟูเหมือนคาเฟ่ดัง",
-    angle_rationale: "เทรนด์ประหยัดค่าใช้จ่ายสายออฟฟิศ (Cost-per-Cup Angle) สร้างยอดแชร์และยอดกดตะกร้าสูงมากในช่วงเช้า 08:00–10:30 น.",
-  },
-  {
-    trend_keyword: "#เซรั่มวิตซีเกาหลี #กู้ผิวโทรมข้ามคืน",
-    product_link: "https://shopee.co.th/pure-vitamin-c20-glow-ampoule-korea-i.55129.88310",
-    marketplace: "shopee" as const,
-    product_name: "แอมพูลวิตามินซีเข้มข้น 20% ผสานกลูต้าไธโอนและไฮยาลูรอน ลดรอยดำผิวกระจ่างใส",
-    brand: "Lumiere Skin Seoul",
-    price: "฿490",
-    tone: "บิวตี้สายวิทย์ โชว์เนื้อสัมผัสจริง เปรียบเทียบก่อน-หลังใช้",
-    target_audience: "คนนอนดึก ผิวหมองคล้ำ มีรอยสิวที่ต้องการเห็นผลลัพธ์ผิวโกลว์ไว",
-    viral_hook: "นอนตีสองทุกวันแต่ทำไมผิวยังฉ่ำเหมือนนอนเต็มอิ่ม 8 ชั่วโมง? ความลับอยู่ที่แอมพูลขวดสีชาขวดนี้!",
-    angle_rationale: "หมวดสกินแคร์กู้ผิวเร่งด่วนมียอด Conversion สูงสุดในช่วงเวลา 20:30–23:00 น. โดยเฉพาะคลิปโชว์เนื้อเซรั่มซูมใกล้",
-  },
-  {
-    trend_keyword: "#หม้อทอดไร้น้ำมันกระจกใส #เมนูคลีนทำง่าย",
-    product_link: "https://www.lazada.co.th/products/glass-air-fryer-55l-360-view-digital-i773190.html",
-    marketplace: "lazada" as const,
-    product_name: "หม้อทอดไร้น้ำมันโถแก้วใส Borosilicate 5.5 ลิตร มองเห็นอาหารสุกกรอบแบบ 360 องศา",
-    brand: "KitchPro Official",
-    price: "฿1,190",
-    tone: "ทำอาหารยั่วน้ำลาย เสียงกรอบ ASMR ป้ายยาของแต่งครัว",
-    target_audience: "คนทำอาหารกินเองที่หอพัก/คอนโด สายคลีน และแม่บ้านยุคใหม่",
-    viral_hook: "ฟังเสียงหมูกรอบชิ้นนี้! ไม่ใช้น้ำมันสักหยดแถมมองเห็นตอนหนังพองฟูคาตาแบบ 360 องศา!",
-    angle_rationale: "คลิปแนว ASMR เสียงอาหารกรอบคู่กับโถแก้วใสมองเห็นข้างใน ดึงอัตราดูจบคลิป (Watch Time) สูงกว่าหม้อทึบทั่วไป 2.4 เท่า",
-  },
-  {
-    trend_keyword: "#ขาตั้งกล้องตามใบหน้าAI #ถ่ายคลิปคนเดียวไม่ง้อช่าง",
-    product_link: "https://shopee.co.th/ai-auto-face-tracking-tripod-360-rotation-i.61209.11902",
-    marketplace: "shopee" as const,
-    product_name: "ไม้เซลฟี่และขาตั้งกล้อง AI หมุนตามใบหน้าอัตโนมัติ 360 องศา ไม่ต้องง้อแอปพร้อมไฟอ่านหน้า",
-    brand: "CreatorGear TH",
-    price: "฿550",
-    tone: "สาธิตฟีเจอร์ล้ำๆ สำหรับแม่ค้าออนไลน์และสายถ่ายคลิป",
-    target_audience: "ครีเอเตอร์มือใหม่ แม่ค้าไลฟ์สด และคนชอบถ่ายคลิปเต้น/ทำอาหารคนเดียว",
-    viral_hook: "ถ่ายรีวิวขายของคนเดียวยังไงให้กล้องแพนตามเหมือนมีตากล้องส่วนตัว? แค่ยกมือสั่งงานแบบนี้!",
-    angle_rationale: "สินค้ากลุ่มอุปกรณ์ช่วยไลฟ์สดและทำคลิปขายดีต่อเนื่องในกลุ่มนายหน้า TikTok และครีเอเตอร์สายรีวิว",
-  },
-];
+const dailyTrendIdeationPool: any[] = [];
 
 let ideationScheduleState: ContentIdeationSchedule = {
   enabled: false,
@@ -1481,81 +1221,7 @@ app.post("/api/ai/generate-video", async (req, res) => {
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
-function buildFreeStudioSvgDataUri(
-  promptText: string,
-  stylePreset: string,
-  aspectRatio: string,
-  seed: number
-): string {
-  const dims: Record<string, { w: number; h: number }> = {
-    "1:1": { w: 1024, h: 1024 },
-    "9:16": { w: 768, h: 1365 },
-    "16:9": { w: 1365, h: 768 },
-    "3:4": { w: 864, h: 1152 },
-  };
-  const { w, h } = dims[aspectRatio] || dims["1:1"];
 
-  const palettes = [
-    { bg1: "#0E0E11", bg2: "#1E2235", accent: "#C6F24E", glow: "#38BDF8" },
-    { bg1: "#120D1D", bg2: "#2A1842", accent: "#F472B6", glow: "#C084FC" },
-    { bg1: "#0B1614", bg2: "#13332C", accent: "#34D399", glow: "#FBBF24" },
-    { bg1: "#18110B", bg2: "#332211", accent: "#FBBF24", glow: "#FB923C" },
-  ];
-  const pal = palettes[seed % palettes.length];
-  const safeTitle = promptText
-    .replace(/[<>&"']/g, "")
-    .slice(0, 48)
-    .trim();
-  const safeSub = stylePreset.replace(/[<>&"']/g, "");
-  const cx = Math.round(w / 2);
-  const cy = Math.round(h * 0.46);
-  const rMain = Math.round(Math.min(w, h) * 0.24);
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <defs>
-      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${pal.bg1}" />
-        <stop offset="100%" stop-color="${pal.bg2}" />
-      </linearGradient>
-      <radialGradient id="spot" cx="50%" cy="45%" r="50%">
-        <stop offset="0%" stop-color="${pal.glow}" stop-opacity="0.35" />
-        <stop offset="60%" stop-color="${pal.accent}" stop-opacity="0.12" />
-        <stop offset="100%" stop-color="${pal.bg1}" stop-opacity="0" />
-      </radialGradient>
-      <linearGradient id="podium" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#18181B" />
-        <stop offset="50%" stop-color="#3F3F46" />
-        <stop offset="100%" stop-color="#18181B" />
-      </linearGradient>
-      <linearGradient id="prod" x1="20%" y1="0%" x2="80%" y2="100%">
-        <stop offset="0%" stop-color="${pal.accent}" />
-        <stop offset="50%" stop-color="#FFFFFF" />
-        <stop offset="100%" stop-color="${pal.glow}" />
-      </linearGradient>
-    </defs>
-    <rect width="${w}" height="${h}" fill="url(#bg)" />
-    <circle cx="${cx}" cy="${cy}" r="${Math.round(Math.min(w, h) * 0.45)}" fill="url(#spot)" />
-    <!-- Studio Pedestal -->
-    <ellipse cx="${cx}" cy="${cy + rMain + 35}" rx="${Math.round(rMain * 1.35)}" ry="34" fill="#09090B" opacity="0.7" />
-    <rect x="${cx - Math.round(rMain * 1.1)}" y="${cy + rMain - 5}" width="${Math.round(rMain * 2.2)}" height="54" rx="14" fill="url(#podium)" stroke="${pal.accent}" stroke-opacity="0.4" stroke-width="2" />
-    <ellipse cx="${cx}" cy="${cy + rMain - 5}" rx="${Math.round(rMain * 1.1)}" ry="22" fill="#27272A" stroke="${pal.accent}" stroke-opacity="0.6" stroke-width="2" />
-    <!-- 3D Stylized Product Silhouette -->
-    <circle cx="${cx}" cy="${cy}" r="${rMain}" fill="url(#prod)" opacity="0.18" />
-    <rect x="${cx - Math.round(rMain * 0.52)}" y="${cy - Math.round(rMain * 0.68)}" width="${Math.round(rMain * 1.04)}" height="${Math.round(rMain * 1.35)}" rx="28" fill="url(#prod)" stroke="#FFFFFF" stroke-width="3" />
-    <rect x="${cx - Math.round(rMain * 0.28)}" y="${cy - Math.round(rMain * 0.9)}" width="${Math.round(rMain * 0.56)}" height="${Math.round(rMain * 0.24)}" rx="8" fill="${pal.accent}" />
-    <circle cx="${cx}" cy="${cy - Math.round(rMain * 0.08)}" r="${Math.round(rMain * 0.28)}" fill="${pal.bg1}" opacity="0.82" />
-    <text x="${cx}" y="${cy - Math.round(rMain * 0.03)}" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="800" font-size="${Math.round(rMain * 0.2)}">VOOM</text>
-    <!-- Top Studio Tag -->
-    <rect x="48" y="48" width="250" height="44" rx="22" fill="#141419" stroke="${pal.accent}" stroke-width="2" />
-    <text x="173" y="76" text-anchor="middle" fill="${pal.accent}" font-family="sans-serif" font-weight="700" font-size="18">VOOM FREE AI STUDIO</text>
-    <!-- Bottom Caption Banner -->
-    <rect x="48" y="${h - 170}" width="${w - 96}" height="122" rx="24" fill="#141419" fill-opacity="0.92" stroke="#3F3F46" stroke-width="2" />
-    <text x="80" y="${h - 115}" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="28">${safeTitle || "ภาพสินค้า AI สตูดิโอ"}</text>
-    <text x="80" y="${h - 74}" fill="${pal.accent}" font-family="sans-serif" font-weight="600" font-size="20">Style: ${safeSub} · Ratio ${aspectRatio} · Seed #${seed}</text>
-  </svg>`;
-
-  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf-8").toString("base64")}`;
-}
 
 // B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
 app.post("/api/ai/generate-image", async (req, res) => {
@@ -3547,60 +3213,6 @@ app.post("/api/git/sync", async (_req, res) => {
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
 
-app.post("/api/ai/generate-image", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16" } = req.body || {};
-  const startedAt = Date.now();
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-image-preview",
-        contents: String(prompt),
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-        },
-      });
-      const parts = response.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          return res.json({
-            ok: true,
-            model_used: "gemini-3.1-flash-image-preview",
-            aspectRatio,
-            imageDataUrl: `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`,
-            latency_ms: Date.now() - startedAt,
-          });
-        }
-      }
-    } catch {
-      // Fallback to deterministic preview asset below
-    }
-  }
-
-  res.json({
-    ok: true,
-    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
-    aspectRatio,
-    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
-    latency_ms: Date.now() - startedAt,
-  });
-});
-
-app.post("/api/ai/generate-video", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
-  const startedAt = Date.now();
-  res.json({
-    ok: true,
-    model_used: "gemini-omni-1.1-flash",
-    aspectRatio,
-    durationSeconds,
-    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
-    latency_ms: Date.now() - startedAt,
-  });
-});
-
 app.post("/api/ai/transcribe-audio", (_req, res) => {
   return res.status(503).json({
     ok: false,
@@ -3796,98 +3408,12 @@ app.post("/api/series/generate", (_req, res) => {
 
 
 
-app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
-  const { seriesId } = req.params;
-  const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
-  if (!targetSeries) {
-    return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
-  }
-
-  const createdProjects: VideoProject[] = [];
-  const createdPosts: ScheduledPost[] = [];
-
-  targetSeries.episodes.forEach((ep, idx) => {
-    const projId = `vp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const newProj: VideoProject = {
-      id: projId,
-      product_link: targetSeries.sponsored_product_link,
-      marketplace: targetSeries.marketplace,
-      product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
-      brand: targetSeries.title,
-      price: targetSeries.sponsored_price,
-      key_benefits: [
-        ep.opening_hook_3s,
-        ep.product_placement_cue,
-        ep.cliffhanger_ending,
-      ],
-      target_audience: targetSeries.target_audience,
-      tone: targetSeries.genre,
-      hook: ep.opening_hook_3s,
-      voiceover_text: ep.scenes.map((sc) => sc.dialogue_or_vo).join(" "),
-      video_prompt: ep.video_prompt_9_16,
-      script_scenes: ep.scenes.map((sc) => ({
-        scene_number: sc.scene_number,
-        duration_seconds: 15,
-        visual_description: `${sc.camera_angle_9_16} — ${sc.visual_action}`,
-        voiceover_line: sc.dialogue_or_vo,
-        on_screen_text: sc.on_screen_caption,
-      })),
-      caption_tiktok: `${ep.title} 🔥 ${ep.opening_hook_3s} พิกัด ${targetSeries.sponsored_product_name} (${targetSeries.sponsored_price}) ที่ตะกร้าหน้าคลิป! #ซีรีส์แนวตั้ง #ละครสั้น #ป้ายยา`,
-      caption_youtube: `${ep.title} #Shorts #VerticalSeries`,
-      caption_instagram: `${ep.title} ✨ พิกัดในลิงก์หน้าโปรไฟล์`,
-      caption_facebook: `${ep.title} — กดดูพิกัดสินค้าในคอมเมนต์แรกได้เลย`,
-      hashtags: ["#ซีรีส์แนวตั้ง", "#ละครสั้น916", "#TikTokป้ายยา", "#AffiliateTH"],
-      video_url: ep.video_url,
-      channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_post: false,
-      status: "ready",
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    videoProjects.unshift(newProj);
-    createdProjects.push(newProj);
-
-    const postId = `sp_series_${targetSeries.id}_ep${ep.episode_number}_${Date.now()
-      .toString()
-      .slice(-4)}`;
-    const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
-    const newPost: ScheduledPost = {
-      id: postId,
-      project_id: projId,
-      product_name: newProj.product_name,
-      platform: "tiktok",
-      caption: newProj.caption_tiktok || ep.title,
-      video_url: ep.video_url,
-      scheduled_at: scheduledDate,
-      status: "queued",
-      published_url: undefined,
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-
-    scheduledPosts.unshift(newPost);
-    createdPosts.push(newPost);
-    ep.status = "queued";
-  });
-
-  if (isAffiliatePersistenceConfigured()) {
-    await saveAffiliateCoreState({
-      videoProjects,
-      scheduledPosts,
-      users,
-      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    });
-  }
-
-  res.json({
-    ok: true,
-    exported_episodes: createdProjects.length,
-    created_projects: createdProjects,
-    created_posts: createdPosts,
+app.post("/api/series/:seriesId/export-to-pipeline", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "SERIES_EXPORT_UNAVAILABLE",
+    error: "Series export is unavailable until persisted series, real rendered media, and verified publishing queue integration are implemented.",
+    production_ready: false,
   });
 });
 
