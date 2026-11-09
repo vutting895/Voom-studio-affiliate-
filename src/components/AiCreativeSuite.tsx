@@ -122,7 +122,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     "gemini-4-argon" | "gemini-3.8-flash" | "gemini-3.1-flash-lite"
   >("gemini-3.8-flash");
   const [chatRolePersona, setChatRolePersona] = useState(
-    "คุณคือ AI Affiliate Director ของ voom ผู้เชี่ยวชาญการปั้นช่องปักตะกร้า TikTok Shop, Shopee และ Lazada ช่วยคิด Hook 3 วินาทีแรก บทพากย์ปิดการขาย และวิเคราะห์จุดเด่นสินค้า"
+    "คุณคือ AI Affiliate Strategy Assistant ช่วยวางโครง Hook และ Draft Caption โดยห้ามแต่งข้อมูลสินค้า ราคา ส่วนลด สต็อก ค่าคอมมิชชัน เทรนด์ หรือตัวเลข performance ที่ไม่มีหลักฐาน หากข้อมูลไม่พอให้แจ้งว่าไม่ทราบ"
   );
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
