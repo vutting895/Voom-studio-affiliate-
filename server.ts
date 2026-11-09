@@ -4803,7 +4803,7 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
 
 app.get("/api/system/setup-status", async (_req, res) => {
   const geminiKey = process.env.GEMINI_API_KEY;
-  const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
+  const geminiConfigured = Boolean(geminiKey && !["MY_GEMINI_API_KEY", "YOUR_GEMINI_API_KEY"].includes(geminiKey));
   const persistenceHealth = await checkAffiliatePersistence();
 
   res.json({
