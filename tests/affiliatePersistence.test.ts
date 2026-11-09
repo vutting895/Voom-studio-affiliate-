@@ -503,3 +503,35 @@ test("database boundary and public showcase never claim unverified isolation or 
   assert.equal(landingSource.includes("แบบเรียลไทม์"), false);
   assert.match(landingSource, /Pipeline Architecture Preview/);
 });
+
+
+test("dashboard, analytics, and showcase expose no fabricated performance or readiness claims", () => {
+  const dashboardSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "DashboardView.tsx"),
+    "utf-8"
+  );
+  const analyticsSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "AnalyticsPerformanceView.tsx"),
+    "utf-8"
+  );
+  const landingSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "LandingShowcase.tsx"),
+    "utf-8"
+  );
+  const productPageSource = fs.readFileSync(
+    path.join(process.cwd(), "src", "components", "ProductPageShowcase.tsx"),
+    "utf-8"
+  );
+
+  for (const sample of ["256,400", "18,810", "3,420", "1,284", "42%", "89%"]) {
+    assert.equal(dashboardSource.includes(sample), false);
+    assert.equal(analyticsSource.includes(sample), false);
+  }
+  assert.equal(analyticsSource.includes("Veo 3.8 Flash อิงตามพฤติกรรมผู้บริโภค"), false);
+  assert.equal(analyticsSource.includes("โพสต์ช่วงเวลา 12:15 และ 20:45"), false);
+  assert.equal(landingSource.includes("ทุก 3 นาที auto-pilot"), false);
+  assert.equal(landingSource.includes("Pipeline ที่ทำงานจริง"), false);
+  assert.equal(productPageSource.includes("2026-11-07 · Verified"), false);
+  assert.equal(productPageSource.includes("RLS สมบูรณ์"), false);
+  assert.match(productPageSource, /Source review only/);
+});
