@@ -354,6 +354,9 @@ test("showcase and landing UI do not claim unverified customer counts, demo prod
  assert.ok(productShowcase.includes("ยังไม่ Production Ready"));
  assert.equal(productShowcase.includes("พร้อมใช้งานครบทุกโมดูล"), false);
  assert.equal(productShowcase.includes("45 วินาที/คลิป"), false);
+ assert.equal(productShowcase.includes("badgeType: \"ready\""), false);
+ assert.equal(productShowcase.includes("badgeType: \"verified\""), false);
+ assert.equal(productShowcase.includes("อัตโนมัติ 100%"), false);
 });
 
 test("project documentation does not claim unverified Base44 or production readiness", () => {
