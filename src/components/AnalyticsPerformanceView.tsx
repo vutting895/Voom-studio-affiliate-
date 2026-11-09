@@ -58,13 +58,14 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
   // Performance data state
   const [totals, setTotals] = useState({
-    total_views: 108420,
-    total_clicks: 6220,
-    average_ctr: 5.74,
-    total_conversions: 694,
-    total_estimated_commission: 30890,
-    overall_conversion_rate: 11.16,
+    total_views: 0,
+    total_clicks: 0,
+    average_ctr: 0,
+    total_conversions: 0,
+    total_estimated_commission: 0,
+    overall_conversion_rate: 0,
   });
+  const [hasPerformanceData, setHasPerformanceData] = useState(false);
   const [dailyTrends, setDailyTrends] = useState<DailyPerformancePoint[]>([]);
   const [platforms, setPlatforms] = useState<PlatformAnalyticsBreakdown[]>([]);
   const [products, setProducts] = useState<ProductAnalyticsRecord[]>([]);
@@ -85,7 +86,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       ]);
 
       if (perfRes) {
-        if (perfRes.totals) setTotals(perfRes.totals);
+        if (perfRes.totals) { setTotals(perfRes.totals); setHasPerformanceData(true); }
         if (perfRes.daily_trends) setDailyTrends(perfRes.daily_trends);
         if (perfRes.platform_breakdown) setPlatforms(perfRes.platform_breakdown as any);
         if (perfRes.top_products) setProducts(perfRes.top_products);
@@ -95,7 +96,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       if (kgJobsRes?.jobs) setKaggleJobs(kgJobsRes.jobs);
       if (kgArtRes?.artifacts) setKaggleArtifacts(kgArtRes.artifacts);
     } catch {
-      // Fallback data is preserved
+      // No synthetic analytics fallback is used when the API is unavailable.
     } finally {
       setIsLoading(false);
     }
@@ -239,9 +240,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <Eye className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_views.toLocaleString()}
+                {hasPerformanceData ? totals.total_views.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">+16.8% vs สัปดาห์ก่อน</p>
+              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -250,9 +251,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <MousePointerClick className="w-4 h-4 text-indigo-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_clicks.toLocaleString()}
+                {hasPerformanceData ? totals.total_clicks.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">+22.4% อัตราการกดตะกร้า</p>
+              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -261,7 +262,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <Percent className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.average_ctr}%
+                {hasPerformanceData ? `${totals.average_ctr}%` : "—"}
               </div>
               <p className="text-[11px] text-emerald-400 mt-1 font-mono">สูงกว่าค่าเฉลี่ย 3.8%</p>
             </div>
@@ -272,9 +273,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <ShoppingBag className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_conversions.toLocaleString()}
+                {hasPerformanceData ? totals.total_conversions.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1 font-mono">Conversion: {totals.overall_conversion_rate}%</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">Conversion: {hasPerformanceData ? `${totals.overall_conversion_rate}%` : "—"}</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -283,9 +284,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-extrabold text-emerald-400 font-mono">
-                ฿{totals.total_estimated_commission.toLocaleString()}
+                {hasPerformanceData ? `฿${totals.total_estimated_commission.toLocaleString()}` : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">Shopee 65% · Lazada 35%</p>
+              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลแยกตาม Marketplace</p>
             </div>
           </div>
 
