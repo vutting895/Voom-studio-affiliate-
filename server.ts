@@ -157,6 +157,12 @@ let videoProjects: VideoProject[] = [];
 
 let scheduledPosts: ScheduledPost[] = [];
 
+const LEGACY_DEMO_VIDEO_PROJECT_IDS = new Set([
+  "vp_8849201a",
+  "vp_7721904b",
+  "vp_5510398c",
+]);
+
 function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
   const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\\.co|sampleVideos)/i.test(project.video_url);
   const unverifiedReadyState = project.status === "ready" || project.status === "rendering";
@@ -3099,7 +3105,7 @@ app.post("/api/git/sync", async (_req, res) => {
       const persisted = await loadAffiliateCoreState();
       if (persisted) {
         for (const rp of persisted.videoProjects || []) {
-          if (rp && (rp as VideoProject).id && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
+          if (rp && (rp as VideoProject).id && !LEGACY_DEMO_VIDEO_PROJECT_IDS.has((rp as VideoProject).id) && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
             videoProjects.unshift(normalizeUnverifiedVideoProject(rp as VideoProject));
             syncedRemoteProjects++;
           }
@@ -3528,17 +3534,17 @@ async function startServer() {
     const persistedState = await loadAffiliateCoreState();
     if (persistedState) {
       videoProjects = Array.isArray(persistedState.videoProjects)
-        ? (persistedState.videoProjects as VideoProject[]).map(normalizeUnverifiedVideoProject)
+        ? (persistedState.videoProjects as VideoProject[]).filter((project) => !LEGACY_DEMO_VIDEO_PROJECT_IDS.has(project.id)).map(normalizeUnverifiedVideoProject)
         : [];
       scheduledPosts = Array.isArray(persistedState.scheduledPosts)
         ? (persistedState.scheduledPosts as ScheduledPost[]).map(normalizeUnverifiedScheduledPost)
         : [];
       users = Array.isArray(persistedState.users)
-        ? (persistedState.users as UserRecord[])
+        ? (persistedState.users as UserRecord[]).filter((user) => !["usr_01", "usr_02", "usr_03"].includes(user.id))
         : [];
       deletedVideoProjects.clear();
       for (const [id, record] of persistedState.deletedVideoProjects || []) {
-        deletedVideoProjects.set(id, normalizeUnverifiedVideoProject(record as VideoProject));
+        if (!LEGACY_DEMO_VIDEO_PROJECT_IDS.has(id)) deletedVideoProjects.set(id, normalizeUnverifiedVideoProject(record as VideoProject));
       }
       deletedScheduledPosts.clear();
       for (const [id, record] of persistedState.deletedScheduledPosts || []) {
@@ -3558,7 +3564,7 @@ async function startServer() {
       "Supabase persistence is required in production. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
     );
   } else {
-    console.warn("Supabase persistence is not configured; local development uses in-memory demo data.");
+    console.warn("Supabase persistence is not configured; local development starts with an empty in-memory workspace.");
   }
 
   if (process.env.NODE_ENV !== "production") {
