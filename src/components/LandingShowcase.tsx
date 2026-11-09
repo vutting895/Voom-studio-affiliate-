@@ -272,7 +272,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   onClick={() => onEnterWorkspace("pipeline")}
                   className="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>เปิดสตูดิโอสร้างวิดีโอ</span>
+                  <span>ดูหน้าจอ Pipeline</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -291,7 +291,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xl font-bold text-white">Veo 3.1 Voice</h3>
+                  <h3 className="text-xl font-bold text-white">AI Voice · Planned</h3>
                   <Volume2 className="w-4 h-4 text-sky-400" />
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
@@ -433,7 +433,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 onClick={() => onEnterWorkspace("pipeline")}
                 className="px-5 py-3 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>เริ่มรัน Pipeline แรกของคุณ</span>
+                <span>ดูโครงสร้าง Pipeline</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
