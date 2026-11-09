@@ -120,6 +120,9 @@ interface VideoProject {
   channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
   auto_post?: boolean;
   status: "analyzing" | "script_ready" | "rendering" | "ready" | "failed";
+  legacy_status?: "analyzing" | "script_ready" | "rendering" | "ready" | "failed";
+  legacy_video_url?: string;
+  verification_status?: "not_verified";
   error?: string;
   created_date: string;
   updated_date: string;
@@ -135,6 +138,9 @@ interface ScheduledPost {
   video_url?: string;
   scheduled_at?: string;
   status: "queued" | "posted" | "failed" | "needs_connection";
+  legacy_status?: "queued" | "posted" | "failed" | "needs_connection";
+  historical_published_url?: string;
+  verification_status?: "not_verified";
   published_url?: string;
   error?: string;
   attempts?: number;
@@ -166,26 +172,37 @@ const LEGACY_DEMO_VIDEO_PROJECT_IDS = new Set([
 function normalizeUnverifiedVideoProject(project: VideoProject): VideoProject {
   const hasStockMedia = typeof project.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(project.video_url);
   const unverifiedReadyState = project.status === "ready" || project.status === "rendering";
+  const mustDowngrade = hasStockMedia || unverifiedReadyState;
   return {
     ...project,
     video_url: hasStockMedia ? undefined : project.video_url,
+    legacy_video_url: hasStockMedia ? (project.legacy_video_url || project.video_url) : project.legacy_video_url,
+    legacy_status: mustDowngrade ? (project.legacy_status || project.status) : project.legacy_status,
+    verification_status: mustDowngrade ? "not_verified" : project.verification_status,
     auto_post: false,
-    status: hasStockMedia || unverifiedReadyState ? "failed" : project.status,
-    error: hasStockMedia || unverifiedReadyState
-      ? "Legacy media completion is unverified; a real stored render must be verified before marking this project ready."
+    status: mustDowngrade ? "failed" : project.status,
+    error: mustDowngrade
+      ? "Legacy media completion is unverified; the previous status and media reference are retained for audit."
       : project.error,
   };
 }
 
 function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
   const hasStockMedia = typeof post.video_url === "string" && /(?:mixkit\.co|sampleVideos)/i.test(post.video_url);
+  const unverifiedPublishedState = post.status === "posted" || post.status === "queued";
+  const mustDowngrade = hasStockMedia || unverifiedPublishedState;
   return {
     ...post,
+    legacy_status: mustDowngrade ? (post.legacy_status || post.status) : post.legacy_status,
+    historical_published_url: post.published_url
+      ? (post.historical_published_url || post.published_url)
+      : post.historical_published_url,
+    verification_status: mustDowngrade ? "not_verified" : post.verification_status,
     status: post.status === "failed" ? "failed" : "needs_connection",
     video_url: hasStockMedia ? undefined : post.video_url,
     published_url: undefined,
-    error: post.status === "posted" || post.status === "queued" || hasStockMedia
-      ? "Legacy publication or queue state is unverified; provider confirmation is required."
+    error: mustDowngrade
+      ? "Legacy publication or queue state is unverified; historical status and URL are retained for audit."
       : post.error,
   };
 }
