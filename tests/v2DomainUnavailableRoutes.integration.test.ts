@@ -159,3 +159,21 @@ test("readiness does not claim unverified schema, tenant isolation, rendering, o
     assert.equal(health.architecture?.server_only_tokens, "not_verified");
   });
 });
+
+test("secret environment presence is not reported as provider verification", { timeout: 15000 }, async () => {
+  await withTestServer(async (baseUrl) => {
+    const response = await fetch(baseUrl + "/api/secrets/connections");
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      raw_secrets_exposed?: boolean;
+      connections?: Array<{ configured?: boolean; status?: string; last_verified_at?: string | null }>;
+    };
+    assert.equal(body.raw_secrets_exposed, false);
+    assert.ok(Array.isArray(body.connections));
+    for (const connection of body.connections || []) {
+      assert.notEqual(connection.status, "ready");
+      assert.notEqual(connection.status, "enforced");
+      assert.equal(connection.last_verified_at, null);
+    }
+  });
+});
