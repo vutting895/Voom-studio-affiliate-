@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   affiliate-ci:
     docker:
-      - image: cimg/base:2026.11
+      - image: cimg/base:current
     resource_class: small
     steps:
       - checkout
