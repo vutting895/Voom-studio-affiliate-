@@ -1,0 +1,41 @@
+version: 2.1
+
+jobs:
+  affiliate-ci:
+    docker:
+      - image: cimg/node:22.13
+    resource_class: small
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install Bun
+          command: |
+            curl -fsSL https://bun.sh/install | bash
+            echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
+            echo 'export PATH="$BUN_INSTALL/bin:$PATH"' >> "$BASH_ENV"
+      - restore_cache:
+          keys:
+            - bun-v1-{{ checksum "bun.lock" }}
+            - bun-v1-
+      - run:
+          name: Install locked dependencies
+          command: bun install --frozen-lockfile
+      - save_cache:
+          key: bun-v1-{{ checksum "bun.lock" }}
+          paths:
+            - ~/.bun/install/cache
+      - run:
+          name: TypeScript typecheck
+          command: bun run lint
+      - run:
+          name: Unit and safety tests
+          command: bun run test
+      - run:
+          name: Frontend production build
+          command: bun run build
+
+workflows:
+  affiliate-ci:
+    jobs:
+      - affiliate-ci

@@ -58,13 +58,14 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
   // Performance data state
   const [totals, setTotals] = useState({
-    total_views: 108420,
-    total_clicks: 6220,
-    average_ctr: 5.74,
-    total_conversions: 694,
-    total_estimated_commission: 30890,
-    overall_conversion_rate: 11.16,
+    total_views: 0,
+    total_clicks: 0,
+    average_ctr: 0,
+    total_conversions: 0,
+    total_estimated_commission: 0,
+    overall_conversion_rate: 0,
   });
+  const [hasPerformanceData, setHasPerformanceData] = useState(false);
   const [dailyTrends, setDailyTrends] = useState<DailyPerformancePoint[]>([]);
   const [platforms, setPlatforms] = useState<PlatformAnalyticsBreakdown[]>([]);
   const [products, setProducts] = useState<ProductAnalyticsRecord[]>([]);
@@ -85,7 +86,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       ]);
 
       if (perfRes) {
-        if (perfRes.totals) setTotals(perfRes.totals);
+        if (perfRes.totals) { setTotals(perfRes.totals); setHasPerformanceData(true); }
         if (perfRes.daily_trends) setDailyTrends(perfRes.daily_trends);
         if (perfRes.platform_breakdown) setPlatforms(perfRes.platform_breakdown as any);
         if (perfRes.top_products) setProducts(perfRes.top_products);
@@ -95,7 +96,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       if (kgJobsRes?.jobs) setKaggleJobs(kgJobsRes.jobs);
       if (kgArtRes?.artifacts) setKaggleArtifacts(kgArtRes.artifacts);
     } catch {
-      // Fallback data is preserved
+      // No synthetic analytics fallback is used when the API is unavailable.
     } finally {
       setIsLoading(false);
     }
@@ -125,7 +126,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       onNotify(res.message || "ส่งคำสั่งประมวลผล Kaggle Batch สำเร็จ");
       await loadAnalytics();
     } catch {
-      onNotify("ส่งคำสั่งประมวลผล Kaggle Batch เรียบร้อย");
+      onNotify("ส่งงาน Kaggle ไม่สำเร็จ ระบบยังยืนยันการสร้าง Batch Job ไม่ได้");
     } finally {
       setIsDispatchingKaggle(false);
     }
@@ -154,7 +155,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             <TrendingUp className="w-3.5 h-3.5" />
             <span>ANALYTICS &amp; PERFORMANCE ENGINE</span>
             <span className="text-zinc-600">·</span>
-            <span className="text-zinc-400">AI Compute Runtime: Kaggle Batch</span>
+            <span className="text-zinc-400">Kaggle Batch Integration · Status Unverified</span>
           </div>
           <h1 className="text-2xl font-extrabold text-white">
             วิเคราะห์ยอดคลิก ประสิทธิภาพ และการประมวลผล AI
@@ -221,7 +222,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             </div>
 
             <div className="flex items-center gap-2 text-xs text-zinc-500 font-mono">
-              <span>อัปเดตข้อมูลล่าสุด: เรียลไทม์</span>
+              <span>ข้อมูลล่าสุดจะแสดงหลัง API ตอบกลับและรีเฟรช</span>
               <button
                 onClick={loadAnalytics}
                 className="hover:text-zinc-300 transition-colors cursor-pointer"
@@ -239,9 +240,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <Eye className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_views.toLocaleString()}
+                {hasPerformanceData ? totals.total_views.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">+16.8% vs สัปดาห์ก่อน</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -250,9 +251,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <MousePointerClick className="w-4 h-4 text-indigo-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_clicks.toLocaleString()}
+                {hasPerformanceData ? totals.total_clicks.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">+22.4% อัตราการกดตะกร้า</p>
+              <p className="text-[11px] text-emerald-400 mt-1 font-mono">รอข้อมูลเปรียบเทียบที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -261,9 +262,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <Percent className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.average_ctr}%
+                {hasPerformanceData ? `${totals.average_ctr}%` : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">สูงกว่าค่าเฉลี่ย 3.8%</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">ไม่มีข้อมูล Benchmark ที่ตรวจสอบได้</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -272,9 +273,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <ShoppingBag className="w-4 h-4 text-amber-400" />
               </div>
               <div className="text-2xl font-extrabold text-white font-mono">
-                {totals.total_conversions.toLocaleString()}
+                {hasPerformanceData ? totals.total_conversions.toLocaleString() : "—"}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1 font-mono">Conversion: {totals.overall_conversion_rate}%</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">Conversion: {hasPerformanceData ? `${totals.overall_conversion_rate}%` : "—"}</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-[#11131C] border border-zinc-800">
@@ -283,9 +284,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                 <TrendingUp className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-extrabold text-emerald-400 font-mono">
-                ฿{totals.total_estimated_commission.toLocaleString()}
+                {hasPerformanceData ? `฿${totals.total_estimated_commission.toLocaleString()}` : "—"}
               </div>
-              <p className="text-[11px] text-emerald-400 mt-1 font-mono">Shopee 65% · Lazada 35%</p>
+              <p className="text-[11px] text-zinc-400 mt-1 font-mono">รอข้อมูลแยกตาม Marketplace</p>
             </div>
           </div>
 
@@ -485,37 +486,18 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             <div className="p-6 rounded-2xl bg-[#11131C] border border-zinc-800 flex flex-col justify-between">
               <div>
                 <h3 className="text-sm font-bold text-white mb-1">
-                  คำแนะนำจาก AI ในการเพิ่มยอดขาย (Affiliate Growth Insights)
+                  คำแนะนำจาก AI · ยังไม่มีข้อมูลยืนยัน
                 </h3>
                 <p className="text-xs text-zinc-400 mb-4">
-                  วิเคราะห์โดย Gemini 3.8 Flash อิงตามพฤติกรรมผู้บริโภคในไทย
+                  จะแสดงผลเมื่อมี metrics ที่ยืนยันได้และมีผลวิเคราะห์จาก provider จริง
                 </p>
 
-                <div className="space-y-2.5 text-xs text-zinc-300 leading-relaxed">
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">1. ปรับช่วงเวลาปล่อยคลิปหมวดของใช้ในบ้าน</strong>
-                    โพสต์ช่วงเวลา 12:15 และ 20:45 น. สร้างยอดคลิกตะกร้าสูงกว่าช่วงบ่ายถึง 42%
-                  </div>
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">2. เพิ่มฉากทดสอบเปรียบเทียบในหม้อทองเหลือง</strong>
-                    การโชว์ทำขนมไทยไม่ติดก้นหม้อในวินาทีที่ 4 ช่วยเพิ่มคะแนน Retention ขึ้นเป็น 89%
-                  </div>
-                  <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
-                    <strong className="text-cyan-300 block mb-0.5">3. ขยายแคมเปญเก้าอี้สุขภาพใน YouTube Shorts</strong>
-                    ผู้ชมกลุ่มคนทำงานหน้าคอมใน YouTube มีอัตรา Average Watch Time สูงที่สุด
-                  </div>
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-xs text-zinc-400 leading-relaxed">
+                  ยังไม่มีคำแนะนำจาก AI ที่อ้างอิงกับ performance metrics ซึ่งตรวจสอบได้ ระบบจะไม่แสดงตัวเลข CTR, Retention หรือผลลัพธ์ของสินค้าเป็นตัวอย่างแทนข้อมูลจริง
                 </div>
               </div>
 
-              {onNavigateToStudio && (
-                <button
-                  onClick={onNavigateToStudio}
-                  className="mt-4 w-full py-2.5 rounded-xl font-bold text-xs bg-[#06B6D4] hover:bg-[#22d3ee] text-[#0E0E11] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>นำคำแนะนำไปสร้างคลิปใหม่ในสตูดิโอ</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
-              )}
+
             </div>
           </div>
         </div>
@@ -563,23 +545,23 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-amber-400 font-bold block mb-1">Non-Standing Ephemeral Model</span>
+                <span className="text-amber-400 font-bold block mb-1">Kaggle Runtime · Not Verified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  ไม่ใช่เซิร์ฟเวอร์ถาวร ระบบจะเปิดรันเฉพาะเมื่อมี Batch Job เท่านั้น ช่วยประหยัดต้นทุนคลาวด์และได้ GPU แรง (P100 / T4x2)
+                  การเชื่อมต่อ Kaggle worker และชนิด GPU จะยืนยันได้เมื่อมี job run จริงที่ตรวจสอบได้
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-cyan-400 font-bold block mb-1">Model Artifacts Return</span>
+                <span className="text-amber-400 font-bold block mb-1">Model Artifacts · Not Verified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  เมื่อรันเสร็จ Kaggle จะส่ง LoRA Weights (.safetensors) และไฟล์ประเมินผลกลับมาเก็บที่ Backend โดยอัตโนมัติ
+                  การส่งกลับและจัดเก็บ Model Artifacts ยังไม่ยืนยันจนกว่าจะมีผลทดสอบ end-to-end
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
-                <span className="text-emerald-400 font-bold block mb-1">Zero Database Bleed</span>
+                <span className="text-amber-400 font-bold block mb-1">Database Boundary · Unverified</span>
                 <p className="text-zinc-400 leading-relaxed">
-                  รันงานแยกส่วนโดยอ่านข้อมูลผ่าน Manifest ที่ปลอดภัย ไม่มีการเชื่อมต่อตรงที่กระทบกับ Namespace ของ NOVA
+                  การแยกฐานข้อมูลและการอ่านผ่าน Manifest ยังต้องยืนยันด้วย runtime และ cross-project access tests
                 </p>
               </div>
             </div>
@@ -661,7 +643,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
                   <div className="mt-4 pt-3 border-t border-zinc-800 flex items-center justify-between">
                     <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Ready in Studio</span>
+                      <span>Unverified</span>
                     </span>
                     <button
                       onClick={() => onNotify(`ดาวน์โหลด Model Artifact: ${art.artifact_name}`)}

@@ -13,7 +13,7 @@ export function getOwnerGateConfig(): OwnerGateConfig {
     rawToken === "MY_VOOM_OWNER_API_TOKEN" ||
     rawToken === "YOUR_VOOM_OWNER_API_TOKEN";
   const ownerEmail =
-    (process.env.VOOM_OWNER_EMAIL || "suwapat787@gmail.com").trim();
+    (process.env.VOOM_OWNER_EMAIL || "").trim();
 
   return {
     enforced: !isPlaceholder,

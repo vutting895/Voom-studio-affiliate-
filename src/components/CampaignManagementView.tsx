@@ -23,84 +23,7 @@ interface CampaignManagementViewProps {
   onNotify: (msg: string) => void;
 }
 
-const INITIAL_CAMPAIGNS: CampaignRecord[] = [
-  {
-    id: "camp_1111",
-    name: "เทศกาล 11.11 ปักตะกร้าเครื่องครัวทองเหลือง & โฮมคาเฟ่",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-01",
-    end_date: "2026-11-12",
-    target_platforms: ["tiktok", "youtube", "instagram"],
-    linked_product_ids: ["prod_shopee_brass_pot"],
-    budget_thb: 2500,
-    target_revenue_thb: 50000,
-    actual_commission_thb: 14250,
-    total_impressions: 142000,
-    total_clicks: 9800,
-    total_conversions: 420,
-    roi_percent: 470,
-    created_at: "2026-10-31T10:00:00Z",
-    updated_at: "2026-11-07T12:00:00Z",
-  },
-  {
-    id: "camp_ergo_wfh",
-    name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี ลดปวดหลังชาวออฟฟิศ",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-03",
-    end_date: "2026-11-20",
-    target_platforms: ["tiktok", "facebook"],
-    linked_product_ids: ["prod_lazada_ergo_chair"],
-    budget_thb: 3000,
-    target_revenue_thb: 65000,
-    actual_commission_thb: 18400,
-    total_impressions: 98000,
-    total_clicks: 6400,
-    total_conversions: 280,
-    roi_percent: 513,
-    created_at: "2026-11-02T14:30:00Z",
-    updated_at: "2026-11-07T11:00:00Z",
-  },
-  {
-    id: "camp_skin_glow",
-    name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้องสำหรับครีเอเตอร์",
-    objective: "brand_awareness",
-    status: "scheduled",
-    start_date: "2026-11-10",
-    end_date: "2026-11-25",
-    target_platforms: ["tiktok", "instagram"],
-    linked_product_ids: ["prod_shopee_collagen_tripeptide"],
-    budget_thb: 1500,
-    target_revenue_thb: 30000,
-    actual_commission_thb: 0,
-    total_impressions: 0,
-    total_clicks: 0,
-    total_conversions: 0,
-    roi_percent: 0,
-    created_at: "2026-11-06T09:00:00Z",
-    updated_at: "2026-11-06T09:00:00Z",
-  },
-  {
-    id: "camp_wireless_mic",
-    name: "ไมค์ไวเลส AI เสียงคมชัด ตัดเสียงลม สำหรับไลฟ์สด",
-    objective: "flash_sale",
-    status: "completed",
-    start_date: "2026-10-20",
-    end_date: "2026-10-31",
-    target_platforms: ["tiktok", "youtube"],
-    linked_product_ids: ["prod_tiktok_wireless_mic"],
-    budget_thb: 2000,
-    target_revenue_thb: 40000,
-    actual_commission_thb: 11200,
-    total_impressions: 88400,
-    total_clicks: 5200,
-    total_conversions: 215,
-    roi_percent: 460,
-    created_at: "2026-10-18T08:00:00Z",
-    updated_at: "2026-10-31T23:59:00Z",
-  },
-];
+const INITIAL_CAMPAIGNS: CampaignRecord[] = [];
 
 export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
   onNavigateTo,
@@ -151,7 +74,7 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
     setCampaigns([created, ...campaigns]);
     setCreateModalOpen(false);
     setNewCampName("");
-    onNotify(`สร้างแคมเปญ "${created.name}" เรียบร้อยแล้ว`);
+    onNotify(`สร้างร่างแคมเปญ "${created.name}" ใน session นี้เท่านั้น ยังไม่ได้บันทึกถาวร`);
   };
 
   const togglePlatform = (p: PlatformType) => {
@@ -207,6 +130,16 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
           </button>
         ))}
       </div>
+
+      {filteredCampaigns.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-zinc-700 bg-[#11121A] px-6 py-10 text-center" role="status">
+          <Layers className="mx-auto h-8 w-8 text-zinc-500" />
+          <h2 className="mt-3 text-base font-bold text-white">ยังไม่มีข้อมูลแคมเปญ</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-zinc-400">
+            รายการแคมเปญที่สร้างจากหน้าจอนี้เป็นเพียงร่างใน session และยังไม่ถูกบันทึกลงฐานข้อมูล
+          </p>
+        </div>
+      )}
 
       {/* Campaign Cards List */}
       <div className="space-y-4">

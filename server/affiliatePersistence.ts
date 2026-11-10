@@ -39,10 +39,6 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
 
-// Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
-// so we fail closed / downgrade without spamming unauthorized requests.
-let unauthorizedConfigSignature: string | null = null;
-
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -55,19 +51,13 @@ function getPersistenceConfig() {
   const endpoint = restBaseUrl
     ? restBaseUrl + "/affiliate_state_snapshots"
     : "";
-  const signature = `${endpoint}|${serviceRoleKey}`;
-
-  if (
-    isPlaceholder ||
-    (unauthorizedConfigSignature && unauthorizedConfigSignature === signature)
-  ) {
+  if (isPlaceholder) {
     return {
       supabaseUrl: "",
       restBaseUrl: "",
       storageBaseUrl: "",
       endpoint: "",
       serviceRoleKey: "",
-      signature,
     };
   }
 
@@ -77,7 +67,6 @@ function getPersistenceConfig() {
     storageBaseUrl,
     endpoint,
     serviceRoleKey,
-    signature,
   };
 }
 
@@ -95,7 +84,11 @@ export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const normalizedOwnerId = ownerId.trim();
+  if (!normalizedOwnerId) {
+    throw new Error("A verified owner ID is required for media storage paths.");
+  }
+  const cleanOwner = normalizedOwnerId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -110,14 +103,12 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  verifiedOwnerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
+  const ownerId = verifiedOwnerId.trim();
+  if (!ownerId) {
+    throw new Error("A verified owner ID is required before persisting an Affiliate entity.");
+  }
 
   const base: Record<string, unknown> = {
     ...row,
@@ -152,7 +143,6 @@ export function sanitizeEntityRowForPersistence(
 }
 
 export function resetAffiliatePersistenceStateForTests(): void {
-  unauthorizedConfigSignature = null;
   writeQueue = Promise.resolve();
 }
 
@@ -193,8 +183,7 @@ async function readSnapshotRows(options?: {
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return [];
+        throw new Error(`Supabase state read unauthorized (HTTP ${response.status})`);
       }
       if (options?.throwOnRemoteFailure) {
         throw new Error(
@@ -235,9 +224,12 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
 
 export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
   try {
-    const rows = await readSnapshotRows();
+    const rows = await readSnapshotRows({
+      throwOnRemoteFailure: process.env.NODE_ENV === "production",
+    });
     return rows[0]?.payload ?? null;
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") throw error;
     return null;
   }
 }
@@ -245,8 +237,11 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before writing an Affiliate entity.");
+  }
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
@@ -264,8 +259,7 @@ export async function upsertAffiliateEntityRow(
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return false;
+      throw new Error(`Supabase entity table (${table}) write unauthorized (HTTP ${response.status})`);
     }
     throw new Error(
       `Supabase entity table (${table}) write failed (HTTP ${response.status})`
@@ -275,11 +269,41 @@ export async function upsertAffiliateEntityRow(
   return true;
 }
 
+export async function insertAffiliateAuditLog(
+  row: Record<string, unknown>,
+  ownerId: string
+): Promise<boolean> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before writing an Affiliate audit record.");
+  }
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    return false;
+  }
+
+  const normalizedRow = sanitizeEntityRowForPersistence("audit_logs", row, ownerId);
+  const response = await fetch(`${config.restBaseUrl}/audit_logs`, {
+    method: "POST",
+    headers: headers(config.serviceRoleKey, {
+      Prefer: "return=minimal",
+    }),
+    body: JSON.stringify([normalizedRow]),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Supabase audit log insert failed (HTTP ${response.status})`);
+  }
+  return true;
+}
+
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before querying Affiliate entities.");
+  }
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
@@ -294,8 +318,7 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return [];
+      throw new Error(`Supabase entity table (${table}) read unauthorized (HTTP ${response.status})`);
     }
     throw new Error(
       `Supabase entity table (${table}) read failed (HTTP ${response.status})`
@@ -315,6 +338,9 @@ export async function saveAffiliateCoreState(
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("Supabase persistence is required in production.");
+      }
       return;
     }
 
@@ -334,8 +360,7 @@ export async function saveAffiliateCoreState(
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return;
+        throw new Error("Supabase state write unauthorized (HTTP " + response.status + ")");
       }
       throw new Error(
         "Supabase state write failed (HTTP " + response.status + ")"

@@ -21,8 +21,8 @@ $$;
 -- 1. video_projects
 create table if not exists public.video_projects (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  idempotency_key text unique,
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  idempotency_key text,
   product_link text not null,
   marketplace text check (marketplace in ('shopee', 'lazada')),
   product_name text,
@@ -57,15 +57,15 @@ create index if not exists idx_video_projects_owner_created
 -- 2. scheduled_posts (Queue with Retry & Idempotency)
 create table if not exists public.scheduled_posts (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  idempotency_key text unique,
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  idempotency_key text,
   project_id text not null,
   product_name text,
   platform text not null check (platform in ('tiktok', 'youtube', 'instagram', 'facebook')),
   caption text,
   video_url text,
   scheduled_at text,
-  status text not null default 'queued' check (status in ('queued', 'posted', 'failed', 'needs_connection')),
+  status text not null default 'needs_connection' check (status in ('queued', 'posted', 'failed', 'needs_connection')),
   published_url text,
   error text,
   attempts integer not null default 0,
@@ -83,8 +83,8 @@ create index if not exists idx_scheduled_posts_owner_created
 -- 3. affiliate_users
 create table if not exists public.affiliate_users (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  email text not null unique,
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  email text not null,
   full_name text not null,
   role text not null default 'user' check (role in ('admin', 'user')),
   created_date timestamptz not null default now(),
@@ -95,7 +95,7 @@ create table if not exists public.affiliate_users (
 -- 4. marketplace_accounts (Affiliate account metadata — no raw secret values)
 create table if not exists public.marketplace_accounts (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   marketplace text not null check (marketplace in ('shopee', 'lazada')),
   account_name text not null,
   affiliate_id text not null,
@@ -113,7 +113,7 @@ create table if not exists public.marketplace_accounts (
 -- 5. social_accounts (Social OAuth metadata only — tokens stored strictly server-side)
 create table if not exists public.social_accounts (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   platform text not null check (platform in ('tiktok', 'youtube', 'instagram', 'facebook')),
   account_handle text not null,
   proxy_region text not null default 'TH-BKK',
@@ -130,8 +130,8 @@ create table if not exists public.social_accounts (
 -- 6. media_assets (Supabase Storage backed files)
 create table if not exists public.media_assets (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  idempotency_key text unique,
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  idempotency_key text,
   project_id text,
   asset_type text not null check (asset_type in ('video', 'image', 'audio', 'workflow_json')),
   file_name text not null,
@@ -141,7 +141,7 @@ create table if not exists public.media_assets (
   storage_path text not null,
   public_url text,
   checksum_sha256 text,
-  status text not null default 'ready' check (status in ('uploading', 'ready', 'failed', 'archived')),
+  status text not null default 'uploading' check (status in ('uploading', 'ready', 'failed', 'archived')),
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now()
 );
@@ -152,8 +152,8 @@ create index if not exists idx_media_assets_owner_created
 -- 7. ai_jobs (Long-running AI Queue with Retry & Idempotency)
 create table if not exists public.ai_jobs (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  idempotency_key text not null unique,
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  idempotency_key text not null,
   job_type text not null check (job_type in ('analyze_product', 'render_video', 'generate_series', 'generate_image', 'generate_audio', 'ideate_batch')),
   status text not null default 'queued' check (status in ('queued', 'running', 'succeeded', 'failed', 'retrying')),
   attempts integer not null default 0,
@@ -173,14 +173,14 @@ create index if not exists idx_ai_jobs_owner_status
 -- 8. automation_rules (Auto-Pilot & Scheduler rules — default disabled for safety)
 create table if not exists public.automation_rules (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   rule_name text not null,
   enabled boolean not null default false check (enabled = false),
   interval_seconds integer not null default 180,
-  daily_run_times jsonb not null default '["09:00","18:30"]'::jsonb,
+  daily_run_times jsonb not null default '[]'::jsonb,
   batch_size_per_run integer not null default 3,
-  sources_enabled jsonb not null default '["daily_trend","project_remix","google_search"]'::jsonb,
-  target_channels jsonb not null default '["tiktok","youtube","instagram","facebook"]'::jsonb,
+  sources_enabled jsonb not null default '[]'::jsonb,
+  target_channels jsonb not null default '[]'::jsonb,
   auto_publish_immediately boolean not null default false check (auto_publish_immediately = false),
   idempotency_window_seconds integer not null default 300,
   last_run_at timestamptz,
@@ -191,8 +191,8 @@ create table if not exists public.automation_rules (
 -- 9. audit_logs (Immutable security & operation audit trail)
 create table if not exists public.audit_logs (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  actor_id text not null default 'usr_01',
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+  actor_id text not null check (actor_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   action text not null,
   resource_type text not null,
   resource_id text,
@@ -208,18 +208,35 @@ create index if not exists idx_audit_logs_owner_created
 -- 10. secret_connections (Secret connection metadata ONLY — never stores raw secret values)
 create table if not exists public.secret_connections (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null check (owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
   provider text not null,
   secret_key_name text not null,
   configured boolean not null default false,
   storage_location text not null default 'server_env_only',
   fingerprint_masked text,
-  status text not null default 'unconfigured' check (status in ('ready', 'unconfigured', 'degraded', 'enforced')),
+  status text not null default 'unconfigured' check (status in ('configured_unverified', 'unconfigured')),
+  verification_status text not null default 'not_verified' check (verification_status = 'not_verified'),
+  checked_at timestamptz not null default now(),
   last_verified_at timestamptz,
   created_date timestamptz not null default now(),
   updated_date timestamptz not null default now(),
   unique (owner_id, provider, secret_key_name)
 );
+
+-- Idempotency is scoped per owner, never globally across tenants.
+create unique index if not exists video_projects_owner_idempotency_unique
+  on public.video_projects (owner_id, idempotency_key)
+  where idempotency_key is not null;
+create unique index if not exists scheduled_posts_owner_idempotency_unique
+  on public.scheduled_posts (owner_id, idempotency_key)
+  where idempotency_key is not null;
+create unique index if not exists media_assets_owner_idempotency_unique
+  on public.media_assets (owner_id, idempotency_key)
+  where idempotency_key is not null;
+create unique index if not exists ai_jobs_owner_idempotency_unique
+  on public.ai_jobs (owner_id, idempotency_key);
+create unique index if not exists affiliate_users_owner_email_unique
+  on public.affiliate_users (owner_id, email);
 
 -- Enable RLS across all 10 tables
 alter table public.video_projects enable row level security;
@@ -282,7 +299,19 @@ create policy secret_connections_owner_isolation on public.secret_connections
   for select to authenticated
   using (owner_id = public.current_owner_id());
 
--- Grant full server-side control to service_role
+-- No client role accesses these tables directly; the server authenticates owners and
+-- applies owner_id filters before using the server-only service_role key.
+revoke all on table public.video_projects, public.scheduled_posts, public.affiliate_users,
+  public.marketplace_accounts, public.social_accounts, public.media_assets,
+  public.ai_jobs, public.automation_rules, public.audit_logs, public.secret_connections
+  from public, anon, authenticated;
+
+-- Audit records are append-only for the application service role.
+revoke all on table public.audit_logs from service_role;
+grant select, insert on table public.audit_logs to service_role;
+
+-- Grant server-side control to service_role for mutable domain tables.
+
 grant all on table public.video_projects to service_role;
 grant all on table public.scheduled_posts to service_role;
 grant all on table public.affiliate_users to service_role;
@@ -291,5 +320,4 @@ grant all on table public.social_accounts to service_role;
 grant all on table public.media_assets to service_role;
 grant all on table public.ai_jobs to service_role;
 grant all on table public.automation_rules to service_role;
-grant all on table public.audit_logs to service_role;
 grant all on table public.secret_connections to service_role;
