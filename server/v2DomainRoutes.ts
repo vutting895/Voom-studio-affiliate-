@@ -6,6 +6,7 @@ import {
   checkAffiliatePersistence,
   getSupabaseStorageObjectUrl,
   isAffiliatePersistenceConfigured,
+  queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
@@ -951,22 +952,49 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 10. /api/audit — ตรวจสอบประวัติการทำงาน (audit_logs)
   // --------------------------------------------------------------------------
-  app.get("/api/audit", (req, res) => {
+  app.get("/api/audit", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const logs = auditLogs.filter((l) => l.owner_id === ownerId);
-    res.json({
-      ok: true,
-      owner_id: ownerId,
-      table: "audit_logs",
-      total: logs.length,
-      logs,
-      idempotency_stats: {
-        ai_jobs_tracked: aiJobsByIdempotencyKey.size,
-        media_assets_tracked: mediaAssetsByIdempotencyKey.size,
-        project_keys_tracked: idempotentProjectKeys.size,
-        schedule_keys_tracked: idempotentScheduleKeys.size,
-      },
-    });
+    if (!isAffiliatePersistenceConfigured()) {
+      return res.status(503).json({
+        ok: false,
+        code: "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE",
+        error: "Audit history is unavailable because durable storage is not configured.",
+      });
+    }
+
+    try {
+      const logs = await queryAffiliateEntityTable<AuditLogRecord>(
+        "audit_logs",
+        ownerId,
+        "order=created_date.desc&limit=100"
+      );
+      if (!isAffiliatePersistenceConfigured()) {
+        return res.status(503).json({
+          ok: false,
+          code: "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE",
+          error: "Audit history is unavailable because durable storage rejected the request.",
+        });
+      }
+      return res.json({
+        ok: true,
+        owner_id: ownerId,
+        table: "audit_logs",
+        total: logs.length,
+        logs,
+        idempotency_stats: {
+          ai_jobs_tracked: aiJobsByIdempotencyKey.size,
+          media_assets_tracked: mediaAssetsByIdempotencyKey.size,
+          project_keys_tracked: idempotentProjectKeys.size,
+          schedule_keys_tracked: idempotentScheduleKeys.size,
+        },
+      });
+    } catch {
+      return res.status(503).json({
+        ok: false,
+        code: "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE",
+        error: "Audit history could not be loaded from durable storage.",
+      });
+    }
   });
 
   // --------------------------------------------------------------------------
