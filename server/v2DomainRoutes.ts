@@ -224,6 +224,31 @@ export interface V2DomainRouteContext {
   executeContentIdeationBatch: (opts: any) => Promise<any>;
 }
 
+async function persistEntityRowOr503(
+  res: Response,
+  table: "ai_jobs" | "media_assets",
+  row: Record<string, unknown>,
+  ownerId: string
+): Promise<boolean> {
+  try {
+    if (!isAffiliatePersistenceConfigured()) {
+      throw new Error("Affiliate persistence is not configured");
+    }
+    const persisted = await upsertAffiliateEntityRow(table, row, ownerId);
+    if (!persisted) {
+      throw new Error("Affiliate persistence rejected the write");
+    }
+    return true;
+  } catch {
+    res.status(503).json({
+      ok: false,
+      code: "AFFILIATE_PERSISTENCE_UNAVAILABLE",
+      error: "The requested change was not saved. Affiliate persistence is unavailable.",
+    });
+    return false;
+  }
+}
+
 export function registerV2DomainRoutes(
   app: Express,
   ctx: V2DomainRouteContext
@@ -574,16 +599,19 @@ export function registerV2DomainRoutes(
       updated_date: now,
     };
 
-    aiJobsById.set(job.id, job);
-    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
+    if (
+      !(await persistEntityRowOr503(
+        res,
         "ai_jobs",
         job as unknown as Record<string, unknown>,
         ownerId
-      ).catch(() => {});
+      ))
+    ) {
+      return;
     }
+
+    aiJobsById.set(job.id, job);
+    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
 
     appendAuditLog({
       owner_id: ownerId,
@@ -620,24 +648,31 @@ export function registerV2DomainRoutes(
     }
 
     const now = new Date().toISOString();
-    job.attempts += 1;
-    job.status = "succeeded";
-    job.next_retry_at = undefined;
-    job.error = undefined;
-    job.output_payload = {
-      completed_at: now,
-      retried_attempt: job.attempts,
-      auto_post: false,
+    const nextJob: AiJobRecord = {
+      ...job,
+      attempts: job.attempts + 1,
+      status: "succeeded",
+      next_retry_at: undefined,
+      error: undefined,
+      output_payload: {
+        completed_at: now,
+        retried_attempt: job.attempts + 1,
+        auto_post: false,
+      },
+      updated_date: now,
     };
-    job.updated_date = now;
 
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
+    if (
+      !(await persistEntityRowOr503(
+        res,
         "ai_jobs",
-        job as unknown as Record<string, unknown>,
+        nextJob as unknown as Record<string, unknown>,
         ownerId
-      ).catch(() => {});
+      ))
+    ) {
+      return;
     }
+    Object.assign(job, nextJob);
 
     appendAuditLog({
       owner_id: ownerId,
@@ -720,16 +755,19 @@ export function registerV2DomainRoutes(
       updated_date: now,
     };
 
-    mediaAssetsById.set(asset.id, asset);
-    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
+    if (
+      !(await persistEntityRowOr503(
+        res,
         "media_assets",
         asset as unknown as Record<string, unknown>,
         ownerId
-      ).catch(() => {});
+      ))
+    ) {
+      return;
     }
+
+    mediaAssetsById.set(asset.id, asset);
+    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
 
     appendAuditLog({
       owner_id: ownerId,
