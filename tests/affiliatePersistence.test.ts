@@ -449,3 +449,12 @@ test("Affiliate UI uses honest empty and unavailable states instead of synthetic
   assert.match(readme, /NOT production-ready/);
   assert.equal(readme.includes("฿384,500"), false);
 });
+
+
+test("owner gate has no hardcoded personal email or default owner identity", () => {
+  const ownerGate = fs.readFileSync(path.join(process.cwd(), "server/ownerGate.ts"), "utf8");
+  const persistence = fs.readFileSync(path.join(process.cwd(), "server/affiliatePersistence.ts"), "utf8");
+  assert.match(ownerGate, /process\.env\.VOOM_OWNER_EMAIL\s*\|\|\s*""/);
+  assert.doesNotMatch(ownerGate, /suwapat787@gmail\.com/);
+  assert.doesNotMatch(persistence, /usr_01|ownerId\s*=\s*["']usr_/);
+});
