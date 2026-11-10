@@ -458,3 +458,58 @@ test("owner gate has no hardcoded personal email or default owner identity", () 
   assert.doesNotMatch(ownerGate, /suwapat787@gmail\.com/);
   assert.doesNotMatch(persistence, /usr_01|ownerId\s*=\s*["']usr_/);
 });
+
+
+test("audit persistence uses append-only insert without upsert or update semantics", async () => {
+  configurePersistence();
+  const originalFetch = globalThis.fetch;
+  let requestUrl = "";
+  let requestMethod = "";
+  let requestPrefer = "";
+  let requestBody: Array<Record<string, unknown>> = [];
+  globalThis.fetch = (async (input, init) => {
+    requestUrl = String(input);
+    requestMethod = String(init?.method || "");
+    requestPrefer = new Headers(init?.headers).get("Prefer") || "";
+    requestBody = JSON.parse(String(init?.body || "[]"));
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+
+  try {
+    const inserted = await insertAffiliateAuditLog({
+      id: "audit_append_only",
+      owner_id: "11111111-1111-4111-8111-111111111111",
+      actor_id: "11111111-1111-4111-8111-111111111111",
+      action: "test.append_only",
+      resource_type: "test",
+      status: "succeeded",
+      metadata: {},
+      created_date: new Date().toISOString(),
+    }, "11111111-1111-4111-8111-111111111111");
+
+    assert.equal(inserted, true);
+    assert.match(requestUrl, /\/audit_logs$/);
+    assert.equal(requestUrl.includes("on_conflict"), false);
+    assert.equal(requestMethod, "POST");
+    assert.equal(requestPrefer, "return=minimal");
+    assert.equal(requestBody[0].owner_id, "11111111-1111-4111-8111-111111111111");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Affiliate entity migration requires UUID owners and makes audit rows append-only", () => {
+  const migration = fs.readFileSync(
+    path.join(process.cwd(), "supabase/migrations/20261103110000_affiliate_entity_tables.sql"),
+    "utf8"
+  );
+  assert.equal((migration.match(/owner_id text not null check/g) || []).length, 10);
+  assert.doesNotMatch(migration, /default 'usr_01'/);
+  assert.match(migration, /ai_jobs_owner_idempotency_unique/);
+  assert.match(migration, /scheduled_posts_owner_idempotency_unique/);
+  assert.match(migration, /affiliate_users_owner_email_unique/);
+  assert.match(migration, /grant select, insert on table public\.audit_logs to service_role/);
+  assert.doesNotMatch(migration, /grant all on table public\.audit_logs to service_role/);
+  assert.match(migration, /status text not null default 'configured_unverified'/);
+  assert.match(migration, /verification_status text not null default 'not_verified'/);
+});
