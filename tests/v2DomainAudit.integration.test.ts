@@ -6,6 +6,7 @@ import { resetAffiliatePersistenceStateForTests } from "../server/affiliatePersi
 import { registerV2DomainRoutes } from "../server/v2DomainRoutes.ts";
 
 const ownerId = "11111111-1111-4111-8111-111111111111";
+const foreignOwnerId = "22222222-2222-4222-8222-222222222222";
 
 test("audit writes and reads are owner-scoped, durable, and fail closed", async () => {
   const originalFetch = globalThis.fetch;
@@ -46,11 +47,11 @@ test("audit writes and reads are owner-scoped, durable, and fail closed", async 
     );
   }) as typeof fetch;
 
-  const createTestServer = (): Server => {
+  const createTestServer = (requestOwnerId = ownerId): Server => {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      (req as typeof req & { tenantId?: string }).tenantId = ownerId;
+      (req as typeof req & { tenantId?: string }).tenantId = requestOwnerId;
       next();
     });
     const autoPilotState = { enabled: false };
@@ -99,6 +100,15 @@ test("audit writes and reads are owner-scoped, durable, and fail closed", async 
     const auditPayload = await auditResponse.json() as { total: number; logs: Array<Record<string, unknown>> };
     assert.equal(auditPayload.total, 1);
     assert.equal(auditPayload.logs[0].owner_id, ownerId);
+
+    await stopServer(server);
+    server = createTestServer(foreignOwnerId);
+    baseUrl = await startServer(server);
+    const foreignAuditResponse = await httpFetch(`${baseUrl}/api/audit`);
+    assert.equal(foreignAuditResponse.status, 200);
+    assert.equal(requestedOwnerFilter, `eq.${foreignOwnerId}`);
+    const foreignAuditPayload = await foreignAuditResponse.json() as { total: number; logs: Array<Record<string, unknown>> };
+    assert.equal(foreignAuditPayload.total, 0, "foreign owner must not read another owner's audit rows");
 
     failWrites = true;
     const failedWrite = await httpFetch(`${baseUrl}/api/automation/cycle`, { method: "POST" });
