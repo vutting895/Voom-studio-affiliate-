@@ -42,9 +42,27 @@ export const SUPABASE_MEDIA_BUCKET = "voom-media";
 // Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
 // so we fail closed / downgrade without spamming unauthorized requests.
 let unauthorizedConfigSignature: string | null = null;
+// The last snapshot revision observed by this process. Undefined means it has not been loaded yet.
+let snapshotUpdatedAt: string | null | undefined;
 
 function getPersistenceConfig() {
-  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const configuredSupabaseUrl = (process.env.SUPABASE_URL || "").trim();
+  let supabaseUrl = "";
+  try {
+    const parsedUrl = new URL(configuredSupabaseUrl);
+    if (
+      parsedUrl.protocol === "https:" &&
+      !parsedUrl.username &&
+      !parsedUrl.password &&
+      parsedUrl.pathname === "/" &&
+      !parsedUrl.search &&
+      !parsedUrl.hash
+    ) {
+      supabaseUrl = parsedUrl.origin;
+    }
+  } catch {
+    // Invalid or non-HTTPS Supabase URLs remain unconfigured; never send the service-role key.
+  }
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const isPlaceholder =
     !serviceRoleKey ||
@@ -153,6 +171,7 @@ export function sanitizeEntityRowForPersistence(
 
 export function resetAffiliatePersistenceStateForTests(): void {
   unauthorizedConfigSignature = null;
+  snapshotUpdatedAt = undefined;
   writeQueue = Promise.resolve();
 }
 
@@ -175,7 +194,7 @@ function headers(
 
 async function readSnapshotRows(options?: {
   throwOnRemoteFailure?: boolean;
-}): Promise<Array<{ payload?: AffiliateCoreState }>> {
+}): Promise<Array<{ payload?: AffiliateCoreState; updated_at?: string }>> {
   const config = getPersistenceConfig();
   if (!config.endpoint || !config.serviceRoleKey) {
     return [];
@@ -183,7 +202,7 @@ async function readSnapshotRows(options?: {
 
   try {
     const response = await fetch(
-      config.endpoint + "?state_key=eq.core_entities&select=payload",
+      config.endpoint + "?state_key=eq.core_entities&select=payload,updated_at",
       {
         method: "GET",
         headers: headers(config.serviceRoleKey),
@@ -194,6 +213,9 @@ async function readSnapshotRows(options?: {
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
+        if (options?.throwOnRemoteFailure) {
+          throw new Error("Supabase state read unauthorized (HTTP " + response.status + ")");
+        }
         return [];
       }
       if (options?.throwOnRemoteFailure) {
@@ -204,7 +226,7 @@ async function readSnapshotRows(options?: {
       return [];
     }
 
-    return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
+    return (await response.json()) as Array<{ payload?: AffiliateCoreState; updated_at?: string }>;
   } catch (error) {
     if (options?.throwOnRemoteFailure) {
       throw error;
@@ -233,9 +255,17 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
   }
 }
 
-export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+export async function loadAffiliateCoreState(options?: {
+  throwOnRemoteFailure?: boolean;
+}): Promise<AffiliateCoreState | null> {
+  if (options?.throwOnRemoteFailure) {
+    const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    snapshotUpdatedAt = rows[0]?.updated_at ?? null;
+    return rows[0]?.payload ?? null;
+  }
   try {
     const rows = await readSnapshotRows();
+    snapshotUpdatedAt = rows[0]?.updated_at ?? null;
     return rows[0]?.payload ?? null;
   } catch {
     return null;
@@ -318,29 +348,58 @@ export async function saveAffiliateCoreState(
       return;
     }
 
-    const response = await fetch(config.endpoint + "?on_conflict=state_key", {
-      method: "POST",
+    // A process-local queue prevents same-instance races. The updated_at predicate
+    // below is the cross-instance compare-and-swap that prevents stale snapshots
+    // from silently overwriting a newer write from another Fly machine.
+    if (snapshotUpdatedAt === undefined) {
+      const currentRows = await readSnapshotRows({ throwOnRemoteFailure: true });
+      snapshotUpdatedAt = currentRows[0]?.updated_at ?? null;
+    }
+
+    const previousUpdatedAt = snapshotUpdatedAt;
+    const nextUpdatedAt = new Date(
+      Math.max(Date.now(), previousUpdatedAt ? Date.parse(previousUpdatedAt) + 1 : 0)
+    ).toISOString();
+    const row = {
+      state_key: "core_entities",
+      payload: snapshot,
+      updated_at: nextUpdatedAt,
+    };
+
+    const isInitialInsert = previousUpdatedAt === null;
+    const url = isInitialInsert
+      ? config.endpoint + "?on_conflict=state_key&select=updated_at"
+      : config.endpoint +
+        "?state_key=eq.core_entities&updated_at=eq." +
+        encodeURIComponent(previousUpdatedAt) +
+        "&select=updated_at";
+    const response = await fetch(url, {
+      method: isInitialInsert ? "POST" : "PATCH",
       headers: headers(config.serviceRoleKey, {
-        Prefer: "resolution=merge-duplicates,return=minimal",
+        Prefer: isInitialInsert
+          ? "resolution=ignore-duplicates,return=representation"
+          : "return=representation",
       }),
-      body: JSON.stringify([
-        {
-          state_key: "core_entities",
-          payload: snapshot,
-          updated_at: new Date().toISOString(),
-        },
-      ]),
+      body: JSON.stringify(isInitialInsert ? [row] : row),
     });
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
-        return;
+        throw new Error("Supabase state write unauthorized (HTTP " + response.status + ")");
       }
       throw new Error(
         "Supabase state write failed (HTTP " + response.status + ")"
       );
     }
+
+    const affectedRows = (await response.json()) as Array<{ updated_at?: string }>;
+    if (!Array.isArray(affectedRows) || affectedRows.length !== 1) {
+      throw new Error(
+        "Supabase snapshot write conflict: another instance changed the snapshot; reload and reconcile before retrying."
+      );
+    }
+    snapshotUpdatedAt = affectedRows[0].updated_at ?? nextUpdatedAt;
   });
 
   writeQueue = write.catch(() => undefined);

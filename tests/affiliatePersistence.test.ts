@@ -43,6 +43,28 @@ test("persistence is not configured when the URL is missing, even if a key exist
   assert.equal(isAffiliatePersistenceConfigured(), false);
 });
 
+test("refuses non-HTTPS, credential-bearing, or malformed Supabase URLs before sending the service-role key", async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-placeholder";
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("[]", { status: 200 });
+  }) as typeof fetch;
+
+  for (const url of [
+    "http://affiliate-test.supabase.co",
+    "https://user:password@affiliate-test.supabase.co",
+    "not-a-url",
+    "https://affiliate-test.supabase.co/unexpected-path",
+    "https://affiliate-test.supabase.co?redirect=attacker",
+  ]) {
+    process.env.SUPABASE_URL = url;
+    resetAffiliatePersistenceStateForTests();
+    assert.equal(isAffiliatePersistenceConfigured(), false);
+  }
+  assert.equal(calls, 0);
+});
+
 test("health reports an unconfigured local-memory state without making a request", async () => {
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -121,43 +143,120 @@ test("load reads the persisted core snapshot", async () => {
   assert.deepEqual(await loadAffiliateCoreState(), expected);
 });
 
-test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
+test("strict production snapshot loading throws on Supabase read failures instead of treating them as first boot", async () => {
   configurePersistence();
-  const calls: Array<{ body: any; release: () => void }> = [];
-  globalThis.fetch = ((input, init) =>
-    new Promise<Response>((resolve) => {
-      const body = JSON.parse(String(init?.body));
-      calls.push({
-        body,
-        release: () => resolve(new Response(null, { status: 204 })),
-      });
-    })) as typeof fetch;
+  globalThis.fetch = (async () => new Response("Service Unavailable", { status: 503 })) as typeof fetch;
+  await assert.rejects(
+    () => loadAffiliateCoreState({ throwOnRemoteFailure: true }),
+    /Supabase state read failed \(HTTP 503\)/
+  );
+});
 
-  const first = saveAffiliateCoreState({
+test("strict production snapshot loading throws on invalid Supabase credentials", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+  await assert.rejects(
+    () => loadAffiliateCoreState({ throwOnRemoteFailure: true }),
+    /Supabase state read unauthorized \(HTTP 401\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+
+test("snapshot writes reject unauthorized Supabase responses instead of acknowledging unpersisted state", async () => {
+  configurePersistence();
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("Unauthorized", { status: 401 });
+  }) as typeof fetch;
+
+  await assert.rejects(
+    () => saveAffiliateCoreState({ videoProjects: [{ id: "must-not-be-acknowledged" }], scheduledPosts: [], users: [] }),
+    /Supabase state write unauthorized \(HTTP 401\)/
+  );
+  assert.equal(calls, 1);
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
+test("snapshot writes use compare-and-swap across instances and preserve invocation-time snapshots", async () => {
+  configurePersistence();
+  const calls: Array<{ url: string; method: string; body: any }> = [];
+  let revision = "2026-11-09T00:00:00.000Z";
+  globalThis.fetch = (async (input, init) => {
+    const url = String(input);
+    const method = String(init?.method || "GET");
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, method, body });
+
+    if (method === "GET") {
+      return new Response("[]", { status: 200 });
+    }
+    if (method === "POST") {
+      revision = body[0].updated_at;
+      return new Response(JSON.stringify([{ updated_at: revision }]), { status: 201 });
+    }
+    if (method === "PATCH") {
+      revision = body.updated_at;
+      return new Response(JSON.stringify([{ updated_at: revision }]), { status: 200 });
+    }
+    throw new Error("Unexpected persistence method: " + method);
+  }) as typeof fetch;
+
+  const first = await saveAffiliateCoreState({
     videoProjects: [{ id: "first" }],
     scheduledPosts: [],
     users: [],
   });
-  const second = saveAffiliateCoreState({
+  const firstWrite = calls.find((call) => call.method === "POST");
+  assert.ok(firstWrite);
+  assert.equal(firstWrite.body[0].payload.videoProjects[0].id, "first");
+
+  const second = await saveAffiliateCoreState({
     videoProjects: [{ id: "second" }],
     scheduledPosts: [],
     users: [],
   });
-
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
-  calls[0].release();
-
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].body[0].payload.videoProjects[0].id, "second");
-  calls[1].release();
-
-  await Promise.all([first, second]);
+  const secondWrite = calls.find((call) => call.method === "PATCH");
+  assert.ok(secondWrite);
+  assert.match(secondWrite.url, /state_key=eq\.core_entities&updated_at=eq\./);
+  assert.equal(secondWrite.body.payload.videoProjects[0].id, "second");
+  assert.equal(calls.filter((call) => call.method === "GET").length, 1);
 
   const localStateFile = path.join(process.cwd(), "server", "data", "core_state.json");
   assert.equal(fs.existsSync(localStateFile), false);
+});
+
+test("snapshot compare-and-swap rejects a stale instance instead of overwriting a newer revision", async () => {
+  configurePersistence();
+  const observedRevision = "2026-11-09T00:00:00.000Z";
+  let patchUrl = "";
+  globalThis.fetch = (async (input, init) => {
+    const method = String(init?.method || "GET");
+    if (method === "GET") {
+      return new Response(JSON.stringify([{
+        payload: { videoProjects: [], scheduledPosts: [], users: [] },
+        updated_at: observedRevision,
+      }]), { status: 200 });
+    }
+    if (method === "PATCH") {
+      patchUrl = String(input);
+      // Zero rows means another instance won the compare-and-swap.
+      return new Response("[]", { status: 200 });
+    }
+    throw new Error("Unexpected persistence method: " + method);
+  }) as typeof fetch;
+
+  await loadAffiliateCoreState({ throwOnRemoteFailure: true });
+  await assert.rejects(
+    () => saveAffiliateCoreState({
+      videoProjects: [{ id: "stale-write-must-not-win" }],
+      scheduledPosts: [],
+      users: [],
+    }),
+    /Supabase snapshot write conflict/
+  );
+  assert.match(patchUrl, new RegExp("updated_at=eq\\." + encodeURIComponent(observedRevision)));
 });
 
 test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
