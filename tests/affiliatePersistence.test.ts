@@ -7,6 +7,7 @@ import {
   AFFILIATE_ENTITY_TABLES,
   checkAffiliatePersistence,
   getSupabaseStorageObjectUrl,
+  insertAffiliateAuditLog,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
   resetAffiliatePersistenceStateForTests,
