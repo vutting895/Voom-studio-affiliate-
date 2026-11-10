@@ -224,7 +224,7 @@ export interface V2DomainRouteContext {
   executeContentIdeationBatch: (opts: any) => Promise<any>;
 }
 
-async function persistEntityRowOr503(
+export async function persistEntityRowOr503(
   res: Response,
   table: "ai_jobs" | "media_assets",
   row: Record<string, unknown>,
