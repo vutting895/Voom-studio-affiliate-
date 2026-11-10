@@ -42,22 +42,18 @@ test("vertical series generation cannot return sample video URLs as rendered epi
   assert.doesNotMatch(route, /sampleVideos|mixkit\.co|status:\s*"rendered"/);
 });
 
-test("AI media endpoints never substitute stock clips or synthetic SVGs as provider output", async () => {
+test("AI media endpoints fail closed without making provider calls", async () => {
   const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
   const videoStart = source.indexOf('app.post("/api/ai/generate-video"');
   const imageStart = source.indexOf('app.post("/api/ai/generate-image"');
-  assert.ok(videoStart >= 0 && imageStart > videoStart);
+  const transcribeStart = source.indexOf('app.post("/api/ai/transcribe"');
+  assert.ok(videoStart >= 0 && imageStart > videoStart && transcribeStart > imageStart);
   const videoRoute = source.slice(videoStart, imageStart);
-  assert.match(videoRoute, /VIDEO_PROVIDER_UNAVAILABLE/);
-  assert.match(videoRoute, /VIDEO_PROVIDER_NOT_CONFIGURED/);
-  assert.doesNotMatch(videoRoute, /fallback_video_url|mixkit\.co/);
-
-  const imageEnd = source.indexOf('// C. Audio Transcription', imageStart);
-  assert.ok(imageEnd > imageStart);
-  const imageRoute = source.slice(imageStart, imageEnd);
-  assert.match(imageRoute, /IMAGE_PROVIDER_UNAVAILABLE/);
-  assert.doesNotMatch(imageRoute, /buildFreeStudioSvgDataUri\(prompt/);
-  assert.doesNotMatch(imageRoute, /voom-free-studio-ai/);
+  const imageRoute = source.slice(imageStart, transcribeStart);
+  assert.match(videoRoute, /VIDEO_PROVIDER_DISABLED/);
+  assert.match(imageRoute, /IMAGE_PROVIDER_DISABLED/);
+  assert.match(videoRoute + imageRoute, /provider_calls_disabled:\s*true/);
+  assert.doesNotMatch(source, /GoogleGenAI|getGenAI\(|generateContent\(|image\.pollinations\.ai/);
 });
 
 test("legacy audio transcription and series listing expose no canned or seeded records", async () => {
@@ -103,22 +99,24 @@ test("restore endpoints cannot fabricate projects or scheduled posts for unknown
   assert.doesNotMatch(postRestore, /vp_01|usr_01|20:30/);
 });
 
-test("market research, music, and live voice never return canned or synthetic success", async () => {
+test("AI chat, market research, music, and live voice are disabled under zero-cost policy", async () => {
   const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
   const searchStart = source.indexOf('app.post("/api/ai/search-grounding"');
   const musicStart = source.indexOf('app.post("/api/ai/generate-music"');
   const liveStart = source.indexOf('app.post("/api/ai/live-voice"');
-  assert.ok(searchStart >= 0 && musicStart > searchStart && liveStart > musicStart);
+  const flyStart = source.indexOf("// Fly.io Read-Only MCP Connector", liveStart);
+  const chatStart = source.indexOf('app.post("/api/ai/chat"');
+  assert.ok(chatStart >= 0 && searchStart > chatStart && musicStart > searchStart && liveStart > musicStart && flyStart > liveStart);
+  const chatRoute = source.slice(chatStart, searchStart);
   const searchRoute = source.slice(searchStart, musicStart);
   const musicRoute = source.slice(musicStart, liveStart);
-  const liveRoute = source.slice(liveStart, source.indexOf('// Fly.io Read-Only MCP Connector', liveStart));
-  assert.match(searchRoute, /MARKET_RESEARCH_UNAVAILABLE/);
-  assert.match(musicRoute, /MUSIC_PROVIDER_UNAVAILABLE/);
-  assert.match(liveRoute, /LIVE_VOICE_UNAVAILABLE/);
-  assert.doesNotMatch(searchRoute, /ยอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง/);
-  assert.doesNotMatch(musicRoute + liveRoute, /buildSynthesizedMusicWavDataUri|Studio Synth Engine/);
+  const liveRoute = source.slice(liveStart, flyStart);
+  assert.match(chatRoute, /AI_PROVIDER_DISABLED/);
+  assert.match(searchRoute, /MARKET_RESEARCH_DISABLED/);
+  assert.match(musicRoute, /MUSIC_PROVIDER_DISABLED/);
+  assert.match(liveRoute, /LIVE_VOICE_DISABLED/);
+  assert.match(chatRoute + searchRoute + musicRoute + liveRoute, /provider_calls_disabled:\s*true/);
 });
-
 test("persisted legacy projects and posts are normalized before serving", async () => {
   const source = await readFile(new URL("../server.ts", import.meta.url), "utf8");
   assert.match(source, /function normalizeUnverifiedVideoProject\(/);
