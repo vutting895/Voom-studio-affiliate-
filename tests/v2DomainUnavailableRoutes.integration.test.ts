@@ -255,13 +255,28 @@ test("database boundary and performance metrics are not presented as verified li
     assert.equal(marketplace.products_source, "not_configured");
     assert.equal(marketplace.live_products_verified, false);
 
-    const auditResponse = await fetch(baseUrl + "/api/audit");
-    assert.equal(auditResponse.status, 200);
-    const audit = await auditResponse.json() as {
-      data_source?: string;
-      durable_persistence_verified?: boolean;
-    };
-    assert.equal(audit.data_source, "process_memory_only");
-    assert.equal(audit.durable_persistence_verified, false);
+    const originalSupabaseUrl = process.env.SUPABASE_URL;
+    const originalServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    try {
+      delete process.env.SUPABASE_URL;
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const auditResponse = await fetch(baseUrl + "/api/audit");
+      assert.equal(auditResponse.status, 503);
+      const audit = await auditResponse.json() as {
+        ok?: boolean;
+        code?: string;
+        data_source?: string;
+        durable_persistence_verified?: boolean;
+      };
+      assert.equal(audit.ok, false);
+      assert.equal(audit.code, "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE");
+      assert.equal(audit.data_source, undefined);
+      assert.equal(audit.durable_persistence_verified, undefined);
+    } finally {
+      if (originalSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+      else process.env.SUPABASE_URL = originalSupabaseUrl;
+      if (originalServiceRoleKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = originalServiceRoleKey;
+    }
   });
 });
