@@ -167,15 +167,12 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
-test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
-  const demo = createDemoSeedState();
-  assert.ok(demo.videoProjects.length >= 3);
-  for (const project of demo.videoProjects) {
-    assert.equal(project.auto_post, false, `Demo project ${project.id} must have auto_post=false`);
-  }
-  assert.deepEqual(demo.scheduledPosts, []);
+test("local and database boot states never synthesize demo business records", () => {
+  const emptyState = createDemoSeedState();
+  assert.deepEqual(emptyState.videoProjects, []);
+  assert.deepEqual(emptyState.scheduledPosts, []);
+  assert.deepEqual(emptyState.users, []);
 
-  // Database-backed first boot starts clean without demo seed leakage
   const cleanDbBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
@@ -186,7 +183,16 @@ test("demo seed state enforces auto_post=false and isolates demo records from da
   assert.deepEqual(cleanDbBoot.scheduledPosts, []);
   assert.deepEqual(cleanDbBoot.users, []);
 
-  // Persisted snapshot normalizes unverified posted statuses to needs_connection
+  const cleanLocalBoot = resolveInitialAffiliateState({
+    nodeEnv: "development",
+    persistenceConfigured: false,
+    persistedState: null,
+  });
+  assert.equal(cleanLocalBoot.source, "clean_local_init");
+  assert.deepEqual(cleanLocalBoot.videoProjects, []);
+  assert.deepEqual(cleanLocalBoot.scheduledPosts, []);
+  assert.deepEqual(cleanLocalBoot.users, []);
+
   const persistedBoot = resolveInitialAffiliateState({
     nodeEnv: "production",
     persistenceConfigured: true,
@@ -208,31 +214,15 @@ test("demo seed state enforces auto_post=false and isolates demo records from da
   assert.equal(persistedBoot.scheduledPosts[0].status, "needs_connection");
   assert.equal(persistedBoot.scheduledPosts[0].published_url, undefined);
 
-  // Production without persistence fails closed
   assert.throws(
-    () =>
-      resolveInitialAffiliateState({
-        nodeEnv: "production",
-        persistenceConfigured: false,
-        persistedState: null,
-      }),
+    () => resolveInitialAffiliateState({
+      nodeEnv: "production",
+      persistenceConfigured: false,
+      persistedState: null,
+    }),
     /Supabase persistence is required in production/
   );
-
-  // Unverified post normalization strips published_url
-  const normalized = normalizeUnverifiedScheduledPost({
-    id: "sp_1",
-    project_id: "vp_1",
-    platform: "youtube",
-    status: "posted",
-    published_url: "https://youtube.com/shorts/fake",
-    created_date: "2026-10-31T00:00:00Z",
-    updated_date: "2026-10-31T00:00:00Z",
-  });
-  assert.equal(normalized.status, "needs_connection");
-  assert.equal(normalized.published_url, undefined);
 });
-
 test("Dockerfile and ignore files enforce tsx runtime loader, build verification, and local state exclusion", () => {
   const dockerfile = fs.readFileSync(path.join(process.cwd(), "Dockerfile"), "utf-8");
   const dockerignore = fs.readFileSync(path.join(process.cwd(), ".dockerignore"), "utf-8");
