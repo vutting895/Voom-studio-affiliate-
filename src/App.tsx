@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Sparkles,
   Bot,
-  HardDrive,
   FlaskConical,
   Box,
   ShieldAlert,
@@ -49,7 +48,6 @@ import { VerticalSeriesStudio } from "./components/VerticalSeriesStudio";
 import { ScheduleQueue } from "./components/ScheduleQueue";
 import { FleetAndUsers } from "./components/FleetAndUsers";
 import { ApiPlayground } from "./components/ApiPlayground";
-import { GoogleDriveManager } from "./components/GoogleDriveManager";
 import { AiCreativeSuite } from "./components/AiCreativeSuite";
 import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
@@ -84,7 +82,6 @@ type ActiveView =
   | "portfolio"
   | "schedule"
   | "ai_suite"
-  | "drive"
   | "fly_infra"
   | "admin"
   | "stage3d";
@@ -829,9 +826,6 @@ export default function App() {
 
           {activeView === "ai_suite" && <AiCreativeSuite onNotify={notify} />}
 
-          {activeView === "drive" && (
-            <GoogleDriveManager projects={projects} onNotify={notify} />
-          )}
 
           {activeView === "fly_infra" && (
             <FlyInfrastructureOverview onNotify={notify} />
@@ -1089,12 +1083,6 @@ export default function App() {
               className="hover:text-zinc-300 transition-colors cursor-pointer"
             >
               AI Studio & Chat
-            </button>
-            <button
-              onClick={() => setActiveView("drive")}
-              className="hover:text-zinc-300 transition-colors cursor-pointer"
-            >
-              Google Drive
             </button>
             <button
               onClick={() => setActiveView("admin")}
