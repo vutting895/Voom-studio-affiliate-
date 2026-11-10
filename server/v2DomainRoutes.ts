@@ -84,6 +84,37 @@ export interface AuditLogRecord {
   created_date: string;
 }
 
+export async function persistAuditLogOr503(
+  res: Response,
+  record: AuditLogRecord
+): Promise<boolean> {
+  if (!isAffiliatePersistenceConfigured()) {
+    res.status(503).json({
+      ok: false,
+      code: "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE",
+      error: "The request was not completed because its audit record could not be saved.",
+    });
+    return false;
+  }
+
+  try {
+    const persisted = await upsertAffiliateEntityRow(
+      "audit_logs",
+      record as unknown as Record<string, unknown>,
+      record.owner_id
+    );
+    if (!persisted) throw new Error("Audit persistence rejected the write");
+    return true;
+  } catch {
+    res.status(503).json({
+      ok: false,
+      code: "AFFILIATE_AUDIT_PERSISTENCE_UNAVAILABLE",
+      error: "The request was not completed because its audit record could not be saved.",
+    });
+    return false;
+  }
+}
+
 export interface SecretConnectionMetadata {
   id: string;
   owner_id: string;
@@ -295,45 +326,21 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const auditLogs: AuditLogRecord[] = [
-    {
-      id: "aud_boot_01",
-      owner_id: "usr_01",
-      actor_id: "system",
-      action: "system.boot.safety_verified",
-      resource_type: "runtime",
-      resource_id: "voom-studio-affiliate",
-      status: "succeeded",
-      metadata: {
-        auto_publishing_disabled: true,
-        local_json_fallback_removed: true,
-        rls_owner_isolation: true,
-        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
-      },
-      created_date: defaultNow,
-    },
-  ];
+  const auditLogs: AuditLogRecord[] = [];
 
-  function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
+  async function appendAuditLog(
+    res: Response,
+    entry: Omit<AuditLogRecord, "id" | "created_date">
+  ): Promise<boolean> {
     const record: AuditLogRecord = {
       ...entry,
-      id: `aud_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 6)}`,
+      id: `aud_${Date.now().toString(36)}_${crypto.randomUUID()}`,
       created_date: new Date().toISOString(),
     };
+    if (!(await persistAuditLogOr503(res, record))) return false;
     auditLogs.unshift(record);
-    if (auditLogs.length > 100) {
-      auditLogs.pop();
-    }
-    if (isAffiliatePersistenceConfigured()) {
-      void upsertAffiliateEntityRow(
-        "audit_logs",
-        record as unknown as Record<string, unknown>,
-        record.owner_id
-      ).catch(() => {});
-    }
-    return record;
+    if (auditLogs.length > 100) auditLogs.pop();
+    return true;
   }
 
   // --------------------------------------------------------------------------
@@ -430,18 +437,18 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/auth/session", (req, res) => {
+  app.post("/api/auth/session", async (req, res) => {
     const verification = verifyOwnerRequest(req);
     const ownerId = resolveRequestOwnerId(req);
     if (!verification.authorized) {
-      appendAuditLog({
+      if (!(await appendAuditLog(res, {
         owner_id: ownerId,
         actor_id: ownerId,
         action: "auth.session.verify",
         resource_type: "session",
         status: "blocked",
         metadata: { reason: verification.reason },
-      });
+      }))) return;
       return res.status(401).json({
         ok: false,
         authenticated: false,
@@ -450,14 +457,14 @@ export function registerV2DomainRoutes(
       });
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "auth.session.verify",
       resource_type: "session",
       status: "allowed",
       metadata: { owner_email: verification.ownerEmail },
-    });
+    }))) return;
 
     return res.json({
       ok: true,
@@ -585,7 +592,7 @@ export function registerV2DomainRoutes(
       ).catch(() => {});
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: `ai_job.${jobType}.enqueued`,
@@ -594,7 +601,7 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       idempotency_key: idempotencyKey,
       metadata: { status: job.status, attempts: job.attempts },
-    });
+    }))) return;
 
     res.status(201).json({
       ok: true,
@@ -639,7 +646,7 @@ export function registerV2DomainRoutes(
       ).catch(() => {});
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "ai_job.retry.succeeded",
@@ -648,7 +655,7 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       idempotency_key: job.idempotency_key,
       metadata: { attempts: job.attempts },
-    });
+    }))) return;
 
     res.json({ ok: true, job });
   });
@@ -731,7 +738,7 @@ export function registerV2DomainRoutes(
       ).catch(() => {});
     }
 
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "media.storage.registered",
@@ -743,7 +750,7 @@ export function registerV2DomainRoutes(
         bucket: SUPABASE_MEDIA_BUCKET,
         storage_path: asset.storage_path,
       },
-    });
+    }))) return;
 
     res.status(201).json({
       ok: true,
@@ -792,16 +799,16 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/social/accounts/connect", (req, res) => {
+  app.post("/api/social/accounts/connect", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "social.connect.blocked",
       resource_type: "social_accounts",
       status: "blocked",
       metadata: { reason: "SOCIAL_CONNECTION_NOT_IMPLEMENTED" },
-    });
+    }))) return;
     return res.status(409).json({
       ...socialConnectionDisabled(),
       channels: [],
@@ -824,18 +831,18 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/toggle", (req, res) => {
+  app.post("/api/automation/toggle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "automation.toggle.blocked",
       resource_type: "automation_rules",
       status: "blocked",
       metadata: { reason: "Auto-Publishing disabled for safety" },
-    });
+    }))) return;
     return res.status(409).json({
       ...apState,
       enabled: false,
@@ -844,18 +851,18 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/automation/cycle", (req, res) => {
+  app.post("/api/automation/cycle", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const apState = ctx.getAutoPilotState();
     apState.enabled = false;
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "automation.cycle.blocked",
       resource_type: "automation_rules",
       status: "blocked",
       metadata: { reason: "Auto-Pilot cycle disabled for safety" },
-    });
+    }))) return;
     return res.status(409).json({
       ...apState,
       enabled: false,
@@ -872,7 +879,7 @@ export function registerV2DomainRoutes(
       ...(req.body || {}),
       auto_publish_immediately: false,
     });
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: "automation.ideate.queued",
@@ -883,7 +890,7 @@ export function registerV2DomainRoutes(
         created_projects: result.created_projects?.length || 0,
         created_posts: result.created_posts?.length || 0,
       },
-    });
+    }))) return;
     res.json(result);
   });
 
@@ -903,7 +910,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/secrets/connections", (req, res) => {
+  app.post("/api/secrets/connections", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     // Reject any attempt to store raw secrets via client API; secrets must stay in Server Env
     if (
@@ -912,7 +919,7 @@ export function registerV2DomainRoutes(
       req.body?.access_token ||
       req.body?.api_key
     ) {
-      appendAuditLog({
+      if (!(await appendAuditLog(res, {
         owner_id: ownerId,
         actor_id: ownerId,
         action: "secrets.client_upload.rejected",
@@ -922,7 +929,7 @@ export function registerV2DomainRoutes(
           reason:
             "Raw secrets and tokens must be provisioned server-side only.",
         },
-      });
+      }))) return;
       return res.status(400).json({
         ok: false,
         code: "RAW_SECRET_REJECTED",
@@ -1116,7 +1123,7 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/ai/kaggle/jobs", (req, res) => {
+  app.post("/api/ai/kaggle/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "kgjob");
     const jobType = req.body?.job_type || "video_analysis";
@@ -1151,7 +1158,7 @@ export function registerV2DomainRoutes(
 
     kaggleJobsById.set(newJob.id, newJob);
 
-    appendAuditLog({
+    if (!(await appendAuditLog(res, {
       owner_id: ownerId,
       actor_id: ownerId,
       action: `kaggle_batch.${jobType}.dispatched`,
@@ -1160,7 +1167,7 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       idempotency_key: idempotencyKey,
       metadata: { accelerator, title },
-    });
+    }))) return;
 
     res.status(201).json({
       ok: true,
