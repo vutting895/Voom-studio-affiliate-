@@ -256,8 +256,8 @@ export interface SecretConnectionMetadata {
   configured: boolean;
   storage_location: 'server_env_only';
   fingerprint_masked: string | null;
-  status: 'ready' | 'unconfigured' | 'degraded' | 'enforced';
-  last_verified_at: string;
+  status: 'configured_unverified' | 'unconfigured' | 'degraded';
+  last_verified_at: string | null;
   created_date: string;
   updated_date: string;
 }

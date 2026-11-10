@@ -62,38 +62,28 @@ const QUICK_MUSIC_PROMPTS = [
 ];
 
 export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) => {
-  // 1. Free AI Image Generator & Editor State (gemini-nano-banana-2.1, gemini-nano-banana-1.5, Free Flux)
-  const [imagePrompt, setImagePrompt] = useState(
-    "หม้อทองเหลืองแท้ตีมือวางบนเคาน์เตอร์หินอ่อน แสงธรรมชาติอบอุ่น ระดับโฆษณา 8k"
-  );
+  // 1. Gemini image generation state; provider cost/quota is not verified.
+  const [imagePrompt, setImagePrompt] = useState("");
   const [imageEngine, setImageEngine] = useState<
-    "free" | "gemini-nano-banana-1.5" | "gemini-nano-banana-2.1"
-  >("free");
+    "gemini-nano-banana-1.5" | "gemini-nano-banana-2.1"
+  >("gemini-nano-banana-1.5");
   const [imageAspectRatio, setImageAspectRatio] = useState<"1:1" | "9:16" | "16:9">(
     "1:1"
   );
   const [imageStyle, setImageStyle] = useState("Photorealistic Commercial Studio");
   const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
   const [editImageMime, setEditImageMime] = useState<string>("image/png");
-  const [generatedImageUrl, setGeneratedImageUrl] = useState<string>(
-    "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg"
-  );
-  const [lastImageModel, setLastImageModel] = useState<string>(
-    "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)"
-  );
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string>("");
+  const [lastImageModel, setLastImageModel] = useState<string>("Not generated");
   const [imageGallery, setImageGallery] = useState<GeneratedImageItem[]>([]);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
   // 2. Video Generation & Animate Photo State (gemini-omni-1.1-flash via Interactions API)
-  const [videoPrompt, setVideoPrompt] = useState(
-    "A cinematic close-up of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a bright modern kitchen, warm steam rising."
-  );
+  const [videoPrompt, setVideoPrompt] = useState("");
   const [videoAspectRatio, setVideoAspectRatio] = useState<"9:16" | "16:9">("9:16");
   const [animateImageBase64, setAnimateImageBase64] = useState<string | null>(null);
   const [animateImageMime, setAnimateImageMime] = useState<string>("image/png");
-  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>(
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4"
-  );
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>("");
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
   // 3. Microphone Audio Transcription State (gemini-3.5-transcribe)
@@ -104,9 +94,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const audioChunksRef = useRef<Blob[]>([]);
 
   // 4. Google Search Grounding State (gemini-3.8-flash + googleSearch tool)
-  const [searchQuery, setSearchQuery] = useState(
-    "เทรนด์สินค้าขายดี TikTok Shop ไทย เดือนนี้ หมวดของใช้ในบ้านและบิวตี้"
-  );
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchAnswer, setSearchAnswer] = useState<string>("");
   const [searchSources, setSearchSources] = useState<SearchSourceLink[]>([]);
   const [isSearchingWeb, setIsSearchingWeb] = useState(false);
@@ -115,19 +103,13 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const [liveVoiceName, setLiveVoiceName] = useState<
     "Zephyr" | "Puck" | "Kore" | "Fenrir" | "Aoede"
   >("Zephyr");
-  const [liveVoiceInput, setLiveVoiceInput] = useState(
-    "ช่วยพูดเปิดคลิปปักตะกร้าหม้อทองเหลืองแท้ให้น่าตื่นเต้นภายใน 5 วินาทีหน่อยครับ"
-  );
-  const [liveVoiceTranscript, setLiveVoiceTranscript] = useState<string>(
-    "พร้อมสนทนาด้วยเสียงเรียลไทม์ผ่านโมเดล gemini-3.8-live (เลือกโทนเสียงด้านบนแล้วกดเริ่มพูดหรือส่งข้อความได้เลย)"
-  );
+  const [liveVoiceInput, setLiveVoiceInput] = useState("");
+  const [liveVoiceTranscript, setLiveVoiceTranscript] = useState<string>("");
   const [liveVoiceAudioUrl, setLiveVoiceAudioUrl] = useState<string | null>(null);
   const [isLiveVoiceLoading, setIsLiveVoiceLoading] = useState(false);
 
   // 6. AI Commercial Music Studio State (lyria-3-clip-preview & lyria-3-pro-preview)
-  const [musicPrompt, setMusicPrompt] = useState(
-    "Upbeat modern Thai pop commercial background music, acoustic guitar & bright synth, 120 BPM"
-  );
+  const [musicPrompt, setMusicPrompt] = useState("");
   const [musicModel, setMusicModel] = useState<
     "lyria-3-clip-preview" | "lyria-3-pro-preview"
   >("lyria-3-clip-preview");
@@ -140,17 +122,11 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     "gemini-4-argon" | "gemini-3.8-flash" | "gemini-3.1-flash-lite"
   >("gemini-3.8-flash");
   const [chatRolePersona, setChatRolePersona] = useState(
-    "คุณคือ AI Affiliate Director ของ voom ผู้เชี่ยวชาญการปั้นช่องปักตะกร้า TikTok Shop, Shopee และ Lazada ช่วยคิด Hook 3 วินาทีแรก บทพากย์ปิดการขาย และวิเคราะห์จุดเด่นสินค้า"
+    "คุณคือ AI Affiliate Strategy Assistant ช่วยวางโครง Hook และ Draft Caption โดยห้ามแต่งข้อมูลสินค้า ราคา ส่วนลด สต็อก ค่าคอมมิชชัน เทรนด์ หรือตัวเลข performance ที่ไม่มีหลักฐาน หากข้อมูลไม่พอให้แจ้งว่าไม่ทราบ"
   );
   const [chatInput, setChatInput] = useState("");
   const [isChatLoading, setIsChatLoading] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      role: "model",
-      text: "สวัสดีครับ! ผมคือ AI Affiliate Director ประจำสตูดิโอ voom คุณสามารถสร้างรูปสินค้า AI ฟรีไม่จำกัด ค้นหาเทรนด์ด้วย Google Search คุยเสียงสดด้วย Gemini Live หรือแต่งเพลงประกอบด้วย Lyria 3 ได้ครบในหน้านี้เลยครับ",
-      modelUsed: "gemini-3.8-flash",
-    },
-  ]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
   // File reader helper for Image-to-Video & Image Editing
   const handleFileUpload = (
@@ -175,7 +151,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     reader.readAsDataURL(file);
   };
 
-  // Trigger Free AI Image Generation / Editing
+  // Trigger provider-backed image generation; cost/quota is not verified.
   const handleGenerateOrEditImage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!imagePrompt.trim()) {
@@ -199,27 +175,27 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.fallback_image_url) {
-          setGeneratedImageUrl(data.fallback_image_url);
-        }
         onNotify(data.error || "ไม่สามารถสร้างภาพได้");
         return;
       }
+      if (typeof data.image_url !== "string" || !data.image_url.trim()) {
+        throw new Error("Image provider returned no image output.");
+      }
       setGeneratedImageUrl(data.image_url);
-      setLastImageModel(data.model || "voom-free-ai");
+      setLastImageModel(data.model || "Provider model not identified");
       setImageGallery((prev) =>
         [
           {
             id: `img_${Date.now()}`,
             url: data.image_url,
             prompt: imagePrompt,
-            model: data.model || "voom-free-ai",
+            model: data.model || "Provider model not identified",
             aspectRatio: imageAspectRatio,
           },
           ...prev,
         ].slice(0, 8)
       );
-      onNotify(`สร้างรูปภาพฟรีสำเร็จด้วย ${data.model}!`);
+      onNotify("Provider returned an image. Review content, source facts, and provider cost before use.");
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
@@ -238,7 +214,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
     }
   };
 
-  // Trigger Text-to-Video or Image-to-Video via gemini-omni-1.1-flash
+  // Trigger provider-backed video generation; availability and cost are unverified.
   const handleGenerateVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsGeneratingVideo(true);
@@ -255,14 +231,14 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
         onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
         return;
       }
+      if (typeof data.video_url !== "string" || !data.video_url.trim()) {
+        throw new Error("Video provider returned no video output.");
+      }
       setGeneratedVideoUrl(data.video_url);
-      onNotify(`สร้างวิดีโอ (${data.aspect_ratio}) ด้วย ${data.model} สำเร็จ!`);
+      onNotify("Provider returned a video. Verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
@@ -373,7 +349,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: liveVoiceInput,
+          user_text: liveVoiceInput,
           voice_name: liveVoiceName,
         }),
       });
@@ -381,9 +357,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       if (!res.ok) {
         throw new Error(data.error || "Live API connection failed");
       }
-      setLiveVoiceTranscript(data.transcript || "");
-      setLiveVoiceAudioUrl(data.audio_url || null);
-      onNotify(`สนทนาเสียงสดด้วย ${data.model} (เสียง ${data.voice_name}) สำเร็จ!`);
+      if (typeof data.audio_url !== "string" || !data.audio_url.trim()) {
+        throw new Error("Live voice provider returned no audio output.");
+      }
+      setLiveVoiceTranscript(data.reply_text || data.transcript || "");
+      setLiveVoiceAudioUrl(data.audio_url);
+      onNotify("Live voice provider returned audio; verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`Live Voice ขัดข้อง: ${err.message}`);
     } finally {
@@ -409,9 +388,12 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       if (!res.ok) {
         throw new Error(data.error || "Music generation failed");
       }
-      setGeneratedMusicUrl(data.audio_url || null);
+      if (typeof data.audio_url !== "string" || !data.audio_url.trim()) {
+        throw new Error("Music provider returned no audio output.");
+      }
+      setGeneratedMusicUrl(data.audio_url);
       setGeneratedMusicLyrics(data.lyrics_or_structure || "");
-      onNotify(`แต่งเพลงประกอบคลิปด้วย ${data.model} สำเร็จ!`);
+      onNotify("Music provider returned audio; verify output and provider cost before use.");
     } catch (err: any) {
       onNotify(`ไม่สามารถสร้างเพลงได้: ${err.message}`);
     } finally {
@@ -470,21 +452,19 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
 
   return (
     <div className="space-y-8">
-      {/* Section 1: Free Unlimited AI Image Generator & Editor Studio */}
+      {/* Section 1: Provider-backed image generation; cost/quota unverified */}
       <section className="bg-[#141419] border border-zinc-800/90 rounded-2xl p-6 space-y-5 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
             <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#06B6D4] uppercase tracking-wider mb-1">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>VOOM FREE AI IMAGE STUDIO · สร้างและแก้ไขรูปฟรีไม่จำกัด</span>
+              <span>GEMINI IMAGE STUDIO · PROVIDER COST/QUOTA UNVERIFIED</span>
             </div>
             <h2 className="text-xl font-bold text-white">
-              AI สร้างรูปสินค้า & แต่งภาพปกคลิปปักตะกร้าฟรี
+              AI Image Generation & Editing · Provider Availability Unverified
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              รองรับทั้งโหมดสร้างรูปฟรีไม่จำกัด (Free Flux AI), โมเดลฟรีมาตรฐาน{" "}
-              <code className="text-[#06B6D4]">gemini-nano-banana-1.5</code> และโหมดสร้าง/แก้ไขภาพ{" "}
-              <code className="text-sky-400">gemini-nano-banana-2.1</code>
+              รองรับเฉพาะ Gemini provider ที่เลือกได้; ค่าใช้จ่าย quota และ model access ยังไม่ผ่านการยืนยัน
             </p>
           </div>
 
@@ -492,8 +472,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
           <div className="flex flex-wrap items-center gap-1.5 bg-[#0E0E11] p-1 rounded-xl border border-zinc-800">
             {(
               [
-                { id: "free", label: "สร้างรูปฟรีไม่จำกัด (Free AI)" },
-                { id: "gemini-nano-banana-1.5", label: "Nano Banana 1.5 (ฟรี)" },
+                { id: "gemini-nano-banana-1.5", label: "Gemini Nano Banana 1.5 · unverified" },
                 { id: "gemini-nano-banana-2.1", label: "Nano Banana 2.1 (สร้าง/แต่งรูป)" },
               ] as const
             ).map((eng) => (
@@ -535,7 +514,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             {/* Quick Prompt Chips */}
             <div>
               <span className="block text-[11px] text-zinc-500 mb-1.5">
-                ตัวอย่างคำสั่งยอดฮิต (คลิกเพื่อลองสร้างรูปฟรี):
+                ตัวอย่าง Prompt (คลิกเพื่อเติมข้อความ; ไม่ได้สร้างผลลัพธ์อัตโนมัติ):
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_IMAGE_PROMPTS.map((q, i) => (
@@ -646,7 +625,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                     <span>
                       {editImageBase64
                         ? "แก้ไขรูปภาพด้วย AI (Nano Banana 2.1)"
-                        : "สร้างรูปภาพ AI ฟรีทันที"}
+                        : "สร้างรูปภาพผ่าน Gemini · ตรวจสอบค่าใช้จ่ายก่อนใช้"}
                     </span>
                   </>
                 )}
@@ -676,12 +655,18 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "aspect-square"
               }`}
             >
-              <img
-                src={generatedImageUrl}
-                alt="AI generated product"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
+              {generatedImageUrl ? (
+                <img
+                  src={generatedImageUrl}
+                  alt="Provider-returned AI image"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-zinc-500">
+                  ยังไม่มีภาพที่ provider ส่งกลับมา
+                </div>
+              )}
             </div>
 
             <div className="w-full mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -689,28 +674,29 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                 Engine: {lastImageModel}
               </span>
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={generatedImageUrl}
-                  download={`voom-ai-${Date.now()}.png`}
-                  className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
-                  <span>ดาวน์โหลด</span>
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => handleUseImageForVideo(generatedImageUrl)}
-                  className="px-3 py-1.5 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-[#06B6D4] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Film className="w-3.5 h-3.5" />
-                  <span>ทำคลิปเคลื่อนไหว</span>
-                </button>
-              </div>
+              {generatedImageUrl && (
+                <div className="flex items-center gap-2">
+                  <a
+                    href={generatedImageUrl}
+                    download={`voom-ai-${Date.now()}.png`}
+                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#06B6D4]" />
+                    <span>ดาวน์โหลด</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleUseImageForVideo(generatedImageUrl)}
+                    className="px-3 py-1.5 rounded-lg bg-[#06B6D4]/20 hover:bg-[#06B6D4]/30 border border-[#06B6D4]/40 text-[#06B6D4] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>ทำคลิปเคลื่อนไหว</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Recent Free Generated Images Strip */}
+            {/* Recent provider-returned images */}
             {imageGallery.length > 0 && (
               <div className="w-full mt-4 pt-3 border-t border-zinc-800/80">
                 <p className="text-[11px] text-zinc-400 mb-2">
@@ -852,7 +838,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
             </button>
           </form>
 
-          {/* Video Output Player */}
+          {/* Video Output · provider response only */}
           <div className="pt-2 flex justify-center">
             <div
               className={`rounded-xl overflow-hidden bg-[#0E0E11] border border-zinc-800 ${
@@ -861,15 +847,21 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "w-full aspect-video"
               }`}
             >
-              <video
-                key={generatedVideoUrl}
-                src={generatedVideoUrl}
-                controls
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
+              {generatedVideoUrl ? (
+                <video
+                  key={generatedVideoUrl}
+                  src={generatedVideoUrl}
+                  controls
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center p-4 text-center text-xs text-zinc-500">
+                  ยังไม่มีวิดีโอที่ provider ส่งกลับมา
+                </div>
+              )}
             </div>
           </div>
         </section>

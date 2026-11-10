@@ -55,7 +55,6 @@ import { BioscienceVerifier } from "./components/BioscienceVerifier";
 import { ProductStage3D } from "./components/ProductStage3D";
 import { SocialLoginModal } from "./components/SocialLoginModal";
 import { FlyInfrastructureOverview } from "./components/FlyInfrastructureOverview";
-import { NovaMediaStudio } from "./components/NovaMediaStudio";
 import { SystemHealthMonitor } from "./components/SystemHealthMonitor";
 import { SystemSetupModal } from "./components/SystemSetupModal";
 
@@ -88,110 +87,20 @@ type ActiveView =
   | "drive"
   | "fly_infra"
   | "admin"
-  | "stage3d"
-  | "media_studio";
+  | "stage3d";
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
-const INITIAL_DEMO_PROJECTS: VideoProject[] = [
-  {
-    id: "vp_8849201a",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    marketplace: "shopee",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    tone: "อบอุ่น น่าเชื่อถือ ป้ายยาของใช้ในครัวคุณภาพพรีเมียม",
-    hook: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองแท้ตีมือใบนี้เลย กระจายความร้อนดีมาก!",
-    voiceover_text:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี!",
-    video_prompt:
-      "Close-up cinematic shot of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a sunlit modern kitchen, warm steam rising, 9:16 vertical video.",
-    caption_tiktok:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    channels: ["tiktok", "youtube", "instagram"],
-    auto_post: false,
-    status: "ready",
-    created_date: "2026-10-30T08:15:00Z",
-    updated_date: "2026-10-30T08:18:22Z",
-  },
-  {
-    id: "vp_7721904b",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    marketplace: "lazada",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    tone: "กระชับ ทันสมัย แก้ปัญหาปวดหลังตรงจุด",
-    hook: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม? เปลี่ยนเก้าอี้ตัวเดียวจบ!",
-    voiceover_text:
-      "ชาวออฟฟิศที่นั่งหน้าคอมนานๆ จนปวดเอว ต้องลองเก้าอี้ Ergonomic ตัวนี้เลย มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง เอนนอนพักสายตาได้ถึง 135 องศา กดตะกร้าซ้ายมือได้เลย!",
-    video_prompt:
-      "Modern home office desk setup with Thai creator reclining comfortably on a sleek black ergonomic chair with lumbar support, 9:16 vertical video.",
-    caption_tiktok:
-      "ใครทำงานหน้าคอมทั้งวันแล้วปวดหลังปวดเอว ต้องจัดเก้าอี้สุขภาพตัวนี้เลย นั่งสบายมาก #เก้าอี้เพื่อสุขภาพ #WorkFromHome #ของดีบอกต่อ #Lazadaป้ายยา",
-    hashtags: ["#เก้าอี้เพื่อสุขภาพ", "#WorkFromHome", "#ปักตะกร้า", "#LazadaTH"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-308-large.mp4",
-    channels: ["tiktok", "facebook"],
-    auto_post: false,
-    status: "ready",
-    created_date: "2026-10-30T09:20:00Z",
-    updated_date: "2026-10-30T09:24:10Z",
-  },
-];
-
-const INITIAL_DEMO_CHANNELS: ChannelConnection[] = [
-  {
-    id: "ch_01",
-    platform: "tiktok",
-    account_handle: "@thai_kitchen_living (ครัวไทยแม่บ้าน)",
-    avatar_url: "/src/assets/images/avatar_alpha_account_1793450029762.jpg",
-    status: "connected",
-    proxy_region: "Bangkok (AIS Fiber)",
-    daily_limit: 6,
-    posts_today: 0,
-
-  },
-  {
-    id: "ch_02",
-    platform: "tiktok",
-    account_handle: "@ergowork_official (รีวิวโต๊ะคอมชาวออฟฟิศ)",
-    avatar_url: "/src/assets/images/avatar_beta_account_1793450029403.jpg",
-    status: "connected",
-    proxy_region: "Chiang Mai (True Giga)",
-    daily_limit: 6,
-    posts_today: 0,
-
-  },
-];
-
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("products");
-  const [portfolioInitialTab, setPortfolioInitialTab] = useState<
-    "projects" | "firestore"
-  >("projects");
   const [portfolioSelectedProjectId, setPortfolioSelectedProjectId] = useState<
     string | undefined
   >(undefined);
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
-  const [projects, setProjects] = useState<VideoProject[]>(INITIAL_DEMO_PROJECTS);
+  const [projects, setProjects] = useState<VideoProject[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
-  const [channels, setChannels] = useState<ChannelConnection[]>(INITIAL_DEMO_CHANNELS);
+  const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
     enabled: false,
     interval_seconds: 180,
@@ -309,21 +218,8 @@ export default function App() {
       <div className="pointer-events-none absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-indigo-600/15 blur-[150px]" />
       <div className="pointer-events-none absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-cyan-600/15 blur-[150px]" />
       <div className="pointer-events-none absolute bottom-10 left-1/3 w-[700px] h-[700px] rounded-full bg-violet-600/15 blur-[180px]" />
-      {/* Project Nova Ecosystem Top Ticker */}
-      <div className="bg-gradient-to-r from-violet-950 via-indigo-950 to-slate-950 border-b border-indigo-500/20 px-6 py-1.5 text-[11px] text-indigo-200 flex items-center justify-between font-mono">
-        <div className="flex items-center gap-2 overflow-hidden whitespace-nowrap">
-          <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">PROJECT NOVA</span>
-          <span className="text-zinc-500">/</span>
-          <span className="text-slate-300">Nova Ecosystem Cloud · Service Node #07 (VOOM AI TikTok Affiliate Engine)</span>
-        </div>
-        <div className="hidden sm:flex items-center gap-2 text-emerald-400 font-semibold">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Nova Neural Grid: Online</span>
-        </div>
-      </div>
-
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-[31px] z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
+      <header className="sticky top-0 z-40 bg-[#0E0E11]/95 backdrop-blur-md border-b border-zinc-800/80">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
           {/* Zone 1: Single text element Brand Wordmark */}
           <a
@@ -335,10 +231,10 @@ export default function App() {
             className="flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 group"
           >
             <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-[#06B6D4] bg-clip-text text-transparent group-hover:opacity-90 transition-opacity">
-              NOVA // VOOM
+              VOOM STUDIO
             </span>
             <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-950 text-cyan-300 border border-indigo-500/30">
-              Nova OS
+              AFFILIATE
             </span>
           </a>
 
@@ -806,7 +702,7 @@ export default function App() {
 
           {/* 4. Social Media Management View (TikTok, Instagram, YouTube, Facebook & Calendar) */}
           {activeView === "social_media" && (
-            <SocialMediaManagementView onNotify={notify} />
+            <SocialMediaManagementView scheduledPosts={posts} channels={channels} onOpenLoginModal={handleOpenLoginModal} onNotify={notify} />
           )}
 
           {/* 5. Campaign Management View (Lifecycle, Goals, ROI) */}
@@ -903,12 +799,10 @@ export default function App() {
               projects={projects}
               posts={posts}
               channels={channels}
-              initialTab={portfolioInitialTab}
               initialSelectedProjectId={portfolioSelectedProjectId}
               onRefresh={loadAllData}
               onNotify={notify}
               onGoToStudio={() => setActiveView("pipeline")}
-              onGoToMediaStudio={() => setActiveView("media_studio")}
             />
           )}
 
@@ -941,17 +835,6 @@ export default function App() {
 
           {activeView === "fly_infra" && (
             <FlyInfrastructureOverview onNotify={notify} />
-          )}
-
-          {activeView === "media_studio" && (
-            <NovaMediaStudio
-              onNotify={notify}
-              onOpenPortfolio={() => {
-                setPortfolioInitialTab("firestore");
-                setActiveView("portfolio");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            />
           )}
 
           {/* Dedicated Admin Control Center grouping Fly.io MCP Overview, Fleet (4), Base44 SDK, Bioscience Lab, and 3D Stage */}
