@@ -422,3 +422,30 @@ test("audit persistence succeeds only after Supabase confirms the write", async 
   assert.equal(statusCode, 0);
   assert.equal(responseBody, undefined);
 });
+
+
+test("Affiliate UI uses honest empty and unavailable states instead of synthetic business metrics", () => {
+  const read = (relativePath: string) =>
+    fs.readFileSync(path.join(process.cwd(), relativePath), "utf8");
+  const app = read("src/App.tsx");
+  const dashboard = read("src/components/DashboardView.tsx");
+  const products = read("src/components/ProductManagementView.tsx");
+  const analytics = read("src/components/AnalyticsPerformanceView.tsx");
+  const campaigns = read("src/components/CampaignManagementView.tsx");
+  const autopilot = read("src/components/AutoPilotHub.tsx");
+  const pipeline = read("src/components/PipelineStudio.tsx");
+  const readme = read("README.md");
+
+  assert.equal(app.includes("GoogleDriveManager"), false);
+  assert.equal(app.includes("NovaMediaStudio"), false);
+  assert.equal(app.includes("firebase"), false);
+  assert.match(dashboard, /const totalGMV: number \| null = null/);
+  assert.match(dashboard, /const totalCommission: number \| null = null/);
+  assert.match(products, /const INITIAL_PRODUCTS: ProductItem\[\] = \[\]/);
+  assert.match(analytics, /No synthetic analytics fallback/);
+  assert.match(campaigns, /session นี้เท่านั้น ยังไม่ได้บันทึกถาวร/);
+  assert.match(autopilot, /Auto-Pilot · Disabled/);
+  assert.match(pipeline, /Pipeline Studio · Read Only/);
+  assert.match(readme, /NOT production-ready/);
+  assert.equal(readme.includes("฿384,500"), false);
+});
