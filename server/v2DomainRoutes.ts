@@ -5,10 +5,10 @@ import {
   SUPABASE_MEDIA_BUCKET,
   checkAffiliatePersistence,
   getSupabaseStorageObjectUrl,
+  insertAffiliateAuditLog,
   isAffiliatePersistenceConfigured,
   queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
-  upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
 import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
@@ -99,8 +99,7 @@ export async function persistAuditLogOr503(
   }
 
   try {
-    const persisted = await upsertAffiliateEntityRow(
-      "audit_logs",
+    const persisted = await insertAffiliateAuditLog(
       record as unknown as Record<string, unknown>,
       record.owner_id
     );
