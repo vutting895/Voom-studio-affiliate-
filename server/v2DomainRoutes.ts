@@ -327,8 +327,6 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const auditLogs: AuditLogRecord[] = [];
-
   async function appendAuditLog(
     res: Response,
     entry: Omit<AuditLogRecord, "id" | "created_date">
@@ -339,8 +337,6 @@ export function registerV2DomainRoutes(
       created_date: new Date().toISOString(),
     };
     if (!(await persistAuditLogOr503(res, record))) return false;
-    auditLogs.unshift(record);
-    if (auditLogs.length > 100) auditLogs.pop();
     return true;
   }
 
