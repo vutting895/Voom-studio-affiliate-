@@ -269,6 +269,33 @@ export async function upsertAffiliateEntityRow(
   return true;
 }
 
+export async function insertAffiliateAuditLog(
+  row: Record<string, unknown>,
+  ownerId: string
+): Promise<boolean> {
+  if (!ownerId?.trim()) {
+    throw new Error("A verified owner ID is required before writing an Affiliate audit record.");
+  }
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    return false;
+  }
+
+  const normalizedRow = sanitizeEntityRowForPersistence("audit_logs", row, ownerId);
+  const response = await fetch(`${config.restBaseUrl}/audit_logs`, {
+    method: "POST",
+    headers: headers(config.serviceRoleKey, {
+      Prefer: "return=minimal",
+    }),
+    body: JSON.stringify([normalizedRow]),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Supabase audit log insert failed (HTTP ${response.status})`);
+  }
+  return true;
+}
+
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
   ownerId: string,
