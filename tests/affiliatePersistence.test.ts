@@ -511,6 +511,6 @@ test("Affiliate entity migration requires UUID owners and makes audit rows appen
   assert.match(migration, /affiliate_users_owner_email_unique/);
   assert.match(migration, /grant select, insert on table public\.audit_logs to service_role/);
   assert.doesNotMatch(migration, /grant all on table public\.audit_logs to service_role/);
-  assert.match(migration, /status text not null default 'configured_unverified'/);
+  assert.match(migration, /status text not null default 'unconfigured' check \(status in \('configured_unverified', 'unconfigured'\)\)/);
   assert.match(migration, /verification_status text not null default 'not_verified'/);
 });
