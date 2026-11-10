@@ -53,28 +53,23 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
             </div>
 
             <div className="inline-flex items-center gap-3 text-xs tracking-wider text-slate-400 mb-4 font-mono-tabular">
-              <span className="text-[#06B6D4] font-bold">NOVA // VOOM ENGINE 3.0</span>
+              <span className="text-[#06B6D4] font-bold">VOOM STUDIO AFFILIATE · DEVELOPMENT PREVIEW</span>
               <span aria-hidden="true">·</span>
-              <span className="text-amber-400">★★★★★</span>
-              <span>ได้รับความไว้วางใจจาก Affiliate กว่า 5,000+ คน</span>
+              <span>ตัวอย่างหน้าจอ ไม่ใช่ข้อมูลผู้ใช้งานหรือผลลัพธ์ธุรกิจจริง</span>
             </div>
 
             <h1
               className="font-extrabold tracking-tight text-white mb-6 leading-[1.08]"
               style={{ fontSize: "clamp(2.5rem, 5vw, 4.25rem)", textWrap: "balance" }}
             >
-              Automate your{" "}
+              Affiliate Workspace{" "}
               <span className="bg-gradient-to-r from-indigo-400 via-sky-400 to-teal-300 bg-clip-text text-transparent">
-                TikTok Empire.
+                Studio Preview.
               </span>
             </h1>
 
             <p className="text-base md:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed mb-8">
-              เอเจนต์ AI ที่ฉลาดที่สุด ทำหน้าที่ดึงสินค้า เขียนบทพากย์ ตัดต่อวิดีโอ และสุ่มโพสต์ปักตะกร้าลง
-              TikTok ของคุณ{" "}
-              <span className="text-slate-100 font-semibold">
-                แบบไม่ต้องสัมผัสแอปสักคลิกเดียว
-              </span>
+              พื้นที่จัดการงาน Affiliate สำหรับสินค้า สคริปต์ สื่อ และคิวโพสต์ โดยฟังก์ชันเชื่อมต่อ Marketplace, AI rendering และ social publishing ยังอยู่ระหว่างพัฒนาและปิดใช้งานจนกว่าจะตรวจสอบได้
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-4">
@@ -198,10 +193,10 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-white truncate">
-                          {featuredProject?.product_name || "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกง"}
+                          {featuredProject?.product_name || "ยังไม่มีสินค้าเชื่อมต่อ"}
                         </p>
                         <p className="text-[11px] font-semibold text-amber-400 font-mono-tabular">
-                          {featuredProject?.price || "฿ 1,990"} · ช้อปเลยตอนนี้
+                          {featuredProject?.price || "รอข้อมูลจาก Marketplace API"}
                         </p>
                       </div>
                     </button>
@@ -240,12 +235,11 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-3"
               style={{ textWrap: "balance" }}
             >
-              Everything you need.{" "}
-              <span className="text-slate-400 block mt-1">Built for infinite scale.</span>
+              Affiliate tools in development.{" "}
+              <span className="text-slate-400 block mt-1">Designed around your workflow.</span>
             </h2>
             <p className="text-sm md:text-base text-slate-400 leading-relaxed">
-              ฟีเจอร์ระดับโลกที่รวมอยู่ในที่เดียว ออกแบบมาเพื่อให้บอททำงานแทนคุณอย่างสมบูรณ์แบบ
-              เพิ่มยอดขายทะลุเป้าแบบไร้ขีดจำกัด
+              แนวคิด workspace สำหรับจัดการงาน Affiliate; การเชื่อมต่อและระบบอัตโนมัติจะเปิดเมื่อผ่านการทดสอบจริง
             </p>
           </div>
 
@@ -272,21 +266,19 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   End-to-End Video Pipeline
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed mb-4">
-                  ดึงสินค้าจาก TikTok Shop / Shopee / Lazada → Gemini เขียนบทไทย →
-                  nano-banana-pro ทำภาพ composite (อวตาร + สินค้า) → Veo 3.1 สร้างวิดีโอ →
-                  ปักตะกร้าโพสต์ลง TikTok อัตโนมัติ
+                  ลำดับงานนี้เป็นแผนสถาปัตยกรรมเท่านั้น: Marketplace import และ video rendering ยังไม่พร้อมใช้งาน และ social publishing ถูกปิดไว้
                 </p>
                 <button
                   onClick={() => onEnterWorkspace("pipeline")}
                   className="text-xs font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>เปิดสตูดิโอสร้างวิดีโอ</span>
+                  <span>ดูหน้าจอ Pipeline</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* Card 2: Veo 3.1 Voice (Span 5) */}
+            {/* Card 2: AI Voice · Planned (Span 5) */}
             <div className="md:col-span-5 bg-[#11131C] border border-slate-800/90 rounded-2xl p-7 flex flex-col justify-between">
               <div className="py-8 flex items-center justify-center gap-1.5">
                 {[18, 34, 48, 26, 42, 20, 14].map((height, i) => (
@@ -299,12 +291,11 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xl font-bold text-white">Veo 3.1 Voice</h3>
+                  <h3 className="text-xl font-bold text-white">AI Voice · Planned</h3>
                   <Volume2 className="w-4 h-4 text-sky-400" />
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  เสียงพากย์ไทยจาก Veo 3.1 — พูดเฉพาะบทที่กำหนด ปากตรงเสียง ไม่เพี้ยน
-                  ไม่มีเสียงรบกวน พร้อมสร้างสคริปต์แยกซีนอัตโนมัติ
+                  การสร้างเสียงและ lip-sync ยังไม่มีผลทดสอบคุณภาพจาก runtime จริง จึงไม่แสดงเป็นความสามารถที่พร้อมใช้งาน
                 </p>
               </div>
             </div>
@@ -385,8 +376,7 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                   <CalendarClock className="w-4 h-4 text-indigo-400" />
                 </div>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  ตั้งตารางโพสต์เป็นช่วงเวลา (เช่น 08:00 / 12:00 / 20:30) หรือเว้นระยะเป็นนาที
-                  — ระบบจัดคิวให้เองตามเวลาไทย
+                  หน้าจอรองรับการเตรียมข้อมูลกำหนดเวลา แต่ยังไม่มี durable scheduler หรือ provider OAuth; การเผยแพร่ยังปิดใช้งาน
                 </p>
               </div>
             </div>
@@ -414,10 +404,9 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               </div>
 
               <div>
-                <h3 className="text-xl font-bold text-white mb-2">Pipeline Stats</h3>
+                <h3 className="text-xl font-bold text-white mb-2">Pipeline Preview · Not Live</h3>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  ดู timing ทุก stage (สร้างภาพ / วิดีโอ / โพสต์), throughput รายวัน,
-                  และสถานะ Queue-Only Safety แบบเรียลไทม์
+                  ภาพนี้เป็นตัวอย่างการไหลของงาน ไม่ใช่ telemetry; stage timing, throughput และ live queue metrics ยังไม่มีข้อมูลยืนยัน
                 </p>
               </div>
             </div>
@@ -434,18 +423,17 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
                 THE ENGINE ARCHITECTURE
               </p>
               <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
-                Pipeline ที่ทำงานจริง
+                Pipeline Architecture Preview
                 <span className="block text-slate-500 mt-1">ไม่ต้องเขียนโค้ด</span>
               </h2>
               <p className="text-sm md:text-base text-slate-400 leading-relaxed mb-6">
-                ระบบทั้งหมด — ตั้งแต่ดึงสินค้า สร้างวิดีโอด้วย AI ไปจนถึงโพสต์ปักตะกร้า —
-                ทำงานเป็น pipeline ต่อเนื่อง ทุก 3 นาที auto-pilot จะหยิบงานจากคิวมาทำให้ทันที
+                นี่คือ workflow เป้าหมายเท่านั้น ปัจจุบัน product import, durable AI rendering worker และ social publishing ยังไม่เปิดใช้งาน; Auto-Pilot ปิดอยู่
               </p>
               <button
                 onClick={() => onEnterWorkspace("pipeline")}
                 className="px-5 py-3 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>เริ่มรัน Pipeline แรกของคุณ</span>
+                <span>ดูโครงสร้าง Pipeline</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -454,22 +442,22 @@ export const LandingShowcase: React.FC<LandingShowcaseProps> = ({
               {[
                 {
                   step: "01. Import สินค้า (analyzeProduct)",
-                  desc: "แปะลิงก์สินค้าจาก TikTok Shop, Shopee หรือ Lazada ระบบจะสกัดจุดเด่น ราคา กลุ่มเป้าหมาย และ Hook เปิดคลิปให้อัตโนมัติ",
+                  desc: "การนำเข้าสินค้าจาก Marketplace ยังไม่เปิดใช้งาน จะแสดงข้อมูลสินค้าเมื่อมี provider response ที่ตรวจสอบได้เท่านั้น",
                   actionTab: "pipeline" as const,
                 },
                 {
                   step: "02. AI สร้างวิดีโอ (renderProjectVideo)",
-                  desc: "Gemini 3.8 Flash เขียนบทพากย์ไทย → nano-banana-pro สร้างภาพ composite (อวตาร+สินค้า) → Veo 3.1 สร้างวิดีโอพร้อมเสียงพากย์ตรงปาก",
+                  desc: "AI script, image, video และเสียงต้องผ่านการตั้งค่า provider และทดสอบ output จริงก่อนใช้งาน; video rendering ปัจจุบันตอบ unavailable",
                   actionTab: "pipeline" as const,
                 },
                 {
                   step: "03. ตั้งเวลาโพสต์ปักตะกร้า (ScheduledPost & publishPost)",
-                  desc: "กระจายคลิปลง TikTok, YouTube Shorts, Instagram Reels และ Facebook ตามช่วงเวลาขายดี พร้อมแนบพิกัดตะกร้าสินค้าอัตโนมัติ",
+                  desc: "Social OAuth และการเผยแพร่ยังปิดใช้งาน; ระบบไม่ส่งโพสต์หรือแนบลิงก์ตะกร้าโดยอัตโนมัติ",
                   actionTab: "schedule" as const,
                 },
                 {
                   step: "04. ควบคุมฝูงบัญชี (Fleet Control & channelStatus)",
-                  desc: "สลับโพสต์หลายบัญชีพร้อมกันผ่าน Chrome Server แยก Residential Proxy รายบัญชี ปลอดภัยและขยายสเกลได้ไม่จำกัด",
+                  desc: "การจัดการหลายบัญชีและ proxy ยังไม่ถูกติดตั้งหรือทดสอบ; แสดงเฉพาะบัญชีที่ API ส่งกลับมาและไม่มีการสั่งโพสต์",
                   actionTab: "fleet" as const,
                 },
               ].map((item, idx) => (
