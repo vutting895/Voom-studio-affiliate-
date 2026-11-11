@@ -365,12 +365,12 @@ const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
           <div>
             <h2 className="text-lg font-bold text-white">ประวัติการทำงานของระบบ (Execution History & Audit)</h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              บันทึกทุกคำสั่งอัตโนมัติ การตรวจสอบสิทธิ์ และข้อผิดพลาดพร้อมระบบ Idempotency
+              แสดง Audit Events เมื่อระบบบันทึกแบบถาวรและตรวจสอบย้อนกลับได้
             </p>
           </div>
-          <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Audit Trail Active</span>
+          <span className="text-xs font-mono text-amber-400 flex items-center gap-1">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Audit Trail Not Verified</span>
           </span>
         </div>
 
