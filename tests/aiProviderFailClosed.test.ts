@@ -9,9 +9,9 @@ const serverSource = fs.readFileSync(path.join(rootDir, "server.ts"), "utf8");
 
 function extractRoute(startMarker: string, endMarker: string): string {
   const start = serverSource.indexOf(startMarker);
-  assert.notEqual(start, -1, \`Missing route marker: \${startMarker}\`);
+  assert.notEqual(start, -1, "Missing route marker: " + startMarker);
   const end = serverSource.indexOf(endMarker, start);
-  assert.notEqual(end, -1, \`Missing route boundary: \${endMarker}\`);
+  assert.notEqual(end, -1, "Missing route boundary: " + endMarker);
   return serverSource.slice(start, end);
 }
 
