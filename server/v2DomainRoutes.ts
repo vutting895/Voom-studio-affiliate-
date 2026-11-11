@@ -272,7 +272,7 @@ export function registerV2DomainRoutes(
       readiness: false,
       checked_at: new Date().toISOString(),
       architecture: {
-        owner_id_enforced: true,
+        owner_id_enforced: "source_gate_present_database_isolation_not_verified",
         rls_enabled: "not_verified_for_domain_tables",
         server_only_tokens: true,
         process_global_memory_store: true,
