@@ -41,6 +41,11 @@ test("VideoProject creation rejects missing or non-HTTPS product links and does 
   assert.match(route, /PRODUCT_LINK_REQUIRED/);
   assert.match(route, /PRODUCT_LINK_INVALID/);
   assert.match(route, /MARKETPLACE_UNVERIFIED/);
+  assert.match(route, /host === "lazada\\.co\\.th"/);
+  assert.match(route, /host\.endsWith\("\\.lazada\\.co\\.th"\)/);
+  assert.match(route, /host === "shopee\\.co\\.th"/);
+  assert.match(route, /host\.endsWith\("\\.shopee\\.co\\.th"\)/);
+  assert.match(route, /!inferredMarketplace/);
   assert.match(route, /req as any\)\.authUser\?\.id/);
   assert.match(route, /created_by_id: ownerId/);
   assert.match(route, /auto_post: false/);
