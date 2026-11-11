@@ -98,7 +98,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               แดชบอร์ดภาพรวมธุรกิจ (Business Overview)
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl">
-              ติดตามประสิทธิภาพยอดคลิก ค่าคอมมิชชัน แคมเปญการตลาด และสถานะคิวงาน Auto-Pilot ทั้ง 4 แพลตฟอร์มแบบเรียลไทม์
+              แสดงผลข้อมูลธุรกิจเมื่อเชื่อมต่อ Marketplace และ Social Provider ที่ตรวจสอบได้
             </p>
           </div>
 
@@ -364,7 +364,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60">
-              {CAMPAIGN_SUMMARY_LIST.map((camp) => (
+              {CAMPAIGN_SUMMARY_LIST.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 px-4 text-center text-zinc-400">
+                    ยังไม่มีข้อมูลแคมเปญที่ตรวจสอบได้
+                  </td>
+                </tr>
+              ) : CAMPAIGN_SUMMARY_LIST.map((camp) => (
                 <tr key={camp.id} className="hover:bg-zinc-800/30 transition-colors">
                   <td className="py-3 px-4 font-bold text-white">{camp.name}</td>
                   <td className="py-3 px-4">
