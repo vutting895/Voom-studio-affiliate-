@@ -23,6 +23,9 @@ test("Affiliate process starts without synthetic project, user, or marketplace p
     "vp_8849201a",
     "vp_7721904b",
     "vp_5510398c",
+    "usr_01",
+    "series_916_ceo_01",
+    "assets.mixkit.co",
     "prod_shopee_brass_pot",
     "prod_lazada_ergo_chair",
     "Siam Brass Craft",
@@ -111,4 +114,22 @@ test("V2 routes do not report fake media, Kaggle jobs, analytics, or verified da
     assert.equal(v2Source.includes(marker), false, "Unexpected synthetic/false-readiness marker: " + marker);
   }
   assert.equal(migrationSource.includes("usr_01"), false);
+});
+
+
+test("AI, media, series, and runtime configuration endpoints do not report unverified success", () => {
+  assert.match(serverSource, /AI_TRANSCRIPTION_UNAVAILABLE/);
+  assert.match(serverSource, /SEARCH_GROUNDING_UNAVAILABLE/);
+  assert.match(serverSource, /AI_MUSIC_PROVIDER_UNAVAILABLE/);
+  assert.match(serverSource, /AI_LIVE_VOICE_UNAVAILABLE/);
+  assert.match(serverSource, /SERIES_GENERATION_UNAVAILABLE/);
+  assert.match(serverSource, /SERIES_EXPORT_UNAVAILABLE/);
+  assert.match(serverSource, /SYSTEM_CONFIG_PERSISTENCE_UNAVAILABLE/);
+  assert.match(serverSource, /let verticalSeriesProjects: VerticalSeriesRecord\[\] = \[\];/);
+  assert.match(serverSource, /status: "disabled_pending_zero_cost_provider_review"/);
+  assert.match(serverSource, /status: "legacy_snapshot_only"/);
+  assert.match(serverSource, /domain_tables_verified: false/);
+  assert.equal(serverSource.includes("fallback_preview"), false);
+  assert.equal(serverSource.includes("studio-fallback"), false);
+  assert.equal(serverSource.includes("assets.mixkit.co"), false);
 });
