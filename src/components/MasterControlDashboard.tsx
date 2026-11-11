@@ -10,6 +10,7 @@ import {
   CalendarClock,
   Sparkles,
   ShieldCheck,
+  AlertTriangle,
   CheckCircle2,
   Cpu,
   Layers,
