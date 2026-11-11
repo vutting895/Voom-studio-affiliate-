@@ -83,7 +83,7 @@ function getGenAI() {
 }
 
 // ============================================================================
-// In-Memory Synchronized Store (Seeded with authentic Thai TikTok Affiliate data)
+// Transitional in-memory cache. Never seed synthetic product or user records.
 // ============================================================================
 
 interface ScriptScene {
@@ -150,166 +150,7 @@ interface UserRecord {
   created_by_id?: string;
 }
 
-let videoProjects: VideoProject[] = [
-  {
-    id: "vp_8849201a",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    marketplace: "shopee",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    tone: "อบอุ่น น่าเชื่อถือ ป้ายยาของใช้ในครัวคุณภาพพรีเมียม",
-    hook: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองใบนี้เลย กระจายความร้อนดีมาก!",
-    voiceover_text:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี!",
-    video_prompt:
-      "Close-up cinematic shot of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a sunlit modern kitchen, warm steam rising, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ครีเอเตอร์ถือหม้อทองเหลืองโชว์หน้ากล้องในครัวแสงธรรมชาติ",
-        voiceover_line: "ใครชอบทำแกงหรือขนมไทย ต้องดูหม้อทองเหลืองแท้ตีมือใบนี้เลย!",
-        on_screen_text: "หม้อทองเหลืองแท้ ตีมือช่างไทย",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "ซูมเนื้อทองเหลืองหนาเงางาม ขณะตั้งไฟอ่อนๆ",
-        voiceover_line: "กระจายความร้อนไวและสม่ำเสมอมาก ทำขนมไม่ติดก้นหม้อ ล้างทำความสะอาดง่ายสุดๆ",
-        on_screen_text: "ร้อนไว ไม่ติดหม้อ ทนทาน 10 ปี+",
-      },
-      {
-        scene_number: 3,
-        duration_seconds: 4,
-        visual_description: "ชี้ไปที่ปุ่มปักตะกร้าด้านล่างซ้ายพร้อมรอยยิ้ม",
-        voiceover_line: "พิกัดปักตะกร้าเหลืองซ้ายมือ ราคาพิเศษ 1,990 บาท รีบกดก่อนของหมดนะ!",
-        on_screen_text: "กดตะกร้าเหลือง ฿1,990 ส่งฟรี",
-      },
-    ],
-    caption_tiktok:
-      "ไม่ต้องเหนื่อยแพ็คของ แค่ใช้ระบบนี้ดึงคลิปมาตัดต่อใหม่พร้อมปักตะกร้าให้เลย หม้อทองเหลืองแท้ตีมือ #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    caption_youtube:
-      "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ เหมาะกับครัวไทยยุคใหม่ #Shorts #ครัวไทย",
-    caption_instagram:
-      "ยกระดับห้องครัวด้วยหม้อทองเหลืองแท้ตีมือ เงางาม กระจายความร้อนดีเยี่ยม พิกัดในลิงก์หน้าโปรไฟล์",
-    caption_facebook:
-      "หม้อทองเหลืองแท้ 2 หู งานช่างไทย หนาพิเศษ ร้อนไว ทำแกงและขนมไทยอร่อยขึ้นทันตา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-30T08:15:00Z",
-    updated_date: "2026-10-30T08:18:22Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_7721904b",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    marketplace: "lazada",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    tone: "กระชับ ทันสมัย แก้ปัญหาปวดหลังตรงจุด",
-    hook: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม? เปลี่ยนเก้าอี้ตัวเดียวจบ!",
-    voiceover_text:
-      "ชาวออฟฟิศที่นั่งหน้าคอมนานๆ จนปวดเอว ต้องลองเก้าอี้ Ergonomic ตัวนี้เลย มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง เอนนอนพักสายตาได้ถึง 135 องศา กดตะกร้าซ้ายมือได้เลย!",
-    video_prompt:
-      "Modern home office setup with an ergonomic mesh chair, smooth camera pan highlighting adjustable lumbar support and breathable mesh back, 9:16 vertical video.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "ภาพคนนั่งทำงานจับหลังตัวเองด้วยอาการเมื่อยล้า ก่อนสลับมาที่เก้าอี้ตัวใหม่",
-        voiceover_line: "นั่งทำงานวันละ 8 ชั่วโมงแล้วปวดหลังอยู่ใช่ไหม?",
-        on_screen_text: "บอกลาอาการปวดหลังออฟฟิศซินโดรม",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 5,
-        visual_description: "สาธิตการปรับพนักพิงหลัง 135 องศา และพนักพิงศีรษะ",
-        voiceover_line: "ตัวนี้มี Lumbar Support รับสรีระเอวเป๊ะ ตาข่ายโปร่งสบาย ไม่เก็บความร้อน",
-        on_screen_text: "รองรับสรีระ ระบายอากาศดีเยี่ยม",
-      },
-    ],
-    caption_tiktok:
-      "ชาว WFH ต้องมี! เก้าอี้เพื่อสุขภาพนั่งสบายไม่ปวดเอว เอนนอนได้ 135 องศา #เก้าอี้สุขภาพ #จัดโต๊ะคอม #ปักตะกร้า",
-    caption_youtube: "รีวิวเก้าอี้ Ergonomic งบ 3 พันต้นๆ คุ้มไหมสำหรับคนนั่งทำงานนาน #Shorts",
-    caption_instagram: "ไอเท็มช่วยชีวิตชาวออฟฟิศ เก้าอี้ Ergonomic ดีไซน์มินิมอล นั่งสบายตลอดวัน",
-    caption_facebook: "ลดอาการปวดหลังจากการทำงานด้วยเก้าอี้สุขภาพ ErgoWork ปรับได้ทุกสัดส่วน",
-    hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-    channels: ["tiktok", "facebook"],
-    auto_post: true,
-    status: "script_ready",
-    created_date: "2026-10-30T14:20:00Z",
-    updated_date: "2026-10-30T14:21:10Z",
-    created_by_id: "usr_01",
-  },
-  {
-    id: "vp_5510398c",
-    product_link: "https://shopee.co.th/wireless-lavalier-mic-typec-noise-cancel-i.88312.11902",
-    marketplace: "shopee",
-    product_name: "ไมค์ไร้สายหนีบปกเสื้อ ตัดเสียงรบกวน AI ชาร์จเคสใช้ได้ 24 ชม.",
-    brand: "SoundFlow Studio",
-    price: "฿590",
-    key_benefits: [
-      "ชิปตัดเสียงรบกวนรอบข้างอัตโนมัติ เสียงคมชัดระดับสตูดิโอ",
-      "เสียบตัวรับสัญญาณเข้ามือถือใช้ได้ทันที ไม่ต้องลงแอป",
-      "ระยะรับส่งสัญญาณไกล 30 เมตร แบตอึดพร้อมกล่องชาร์จ",
-    ],
-    target_audience: "แม่ค้าไลฟ์สด นายหน้า TikTok และครีเอเตอร์สายรีวิว",
-    tone: "ตื่นเต้น เทียบเสียงก่อน-หลังชัดเจน ปิดการขายไว",
-    hook: "ลองฟังเสียงตอนยังไม่เปิดโหมดตัดเสียงรบกวน กับตอนเปิดแล้ว ต่างกันขนาดนี้ในงบหลักร้อย!",
-    voiceover_text:
-      "ใครอัดคลิปขายของนอกบ้านแล้วเสียงลมเข้าฟังไม่รู้เรื่อง แนะนำไมค์ไร้สายตัวนี้เลย เสียบปุ๊บใช้ได้ปั๊บ ตัดเสียงรบกวนเนียนกริบ เสียงพูดชัดใสเหมือนอัดในห้องส่ง กดสั่งที่ตะกร้าเหลืองได้เลย!",
-    video_prompt:
-      "Creator testing a sleek compact wireless lavalier microphone clipped to collar outdoors, clean audio waveform overlay, 9:16 vertical format.",
-    script_scenes: [
-      {
-        scene_number: 1,
-        duration_seconds: 4,
-        visual_description: "ทดสอบเสียงพูดกลางแจ้งเปรียบเทียบตอนเปิดโหมดตัดเสียงรบกวน",
-        voiceover_line: "ลองฟังความต่างของเสียงตอนเปิดโหมด AI Noise Cancel ดูสิ ชัดกริบ!",
-        on_screen_text: "ทดสอบไมค์ไร้สาย งบ 590.-",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 4,
-        visual_description: "โชว์เคสชาร์จขนาดพกพาและหัวเสียบ Type-C",
-        voiceover_line: "เสียบตูดชาร์จมือถือปุ๊บ อัดคลิปปักตะกร้าได้ทันที แบตอึด 24 ชั่วโมง",
-        on_screen_text: "เสียบใช้ได้ทันที ไม่ต้องเชื่อมบลูทูธ",
-      },
-    ],
-    caption_tiktok:
-      "ตัวช่วยนายหน้า TikTok เสียงชัดยอดขายพุ่ง! ไมค์ไร้สายตัดเสียงรบกวนงบหลักร้อย #ไมค์ไร้สาย #อุปกรณ์ไลฟ์สด #นายหน้าTikTok",
-    caption_youtube: "ทดสอบไมค์ไร้สายงบ 590 บาท ตัดเสียงรบกวนได้จริงไหม? #Shorts",
-    caption_instagram: "พกตัวเดียวจบ อัดรีวิวคาเฟ่หรือกลางแจ้งเสียงก็ใสกริบ",
-    caption_facebook: "ไมค์ไร้สายหนีบปกเสื้อพร้อมกล่องชาร์จ ตัดเสียงรบกวนอัตโนมัติ",
-    hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    channels: ["tiktok", "youtube"],
-    auto_post: true,
-    status: "ready",
-    created_date: "2026-10-31T01:05:00Z",
-    updated_date: "2026-10-31T01:09:45Z",
-    created_by_id: "usr_01",
-  },
-];
-
+let videoProjects: VideoProject[] = [];
 let scheduledPosts: ScheduledPost[] = [];
 
 function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
@@ -326,33 +167,7 @@ function normalizeUnverifiedScheduledPost(post: ScheduledPost): ScheduledPost {
 }
 
 
-let users: UserRecord[] = [
-  {
-    id: "usr_01",
-    email: process.env.ADMIN_EMAIL || "",
-    full_name: "Suwapat Affiliate Lead",
-    role: "admin",
-    created_date: "2026-09-01T00:00:00Z",
-    updated_date: "2026-10-31T00:00:00Z",
-  },
-  {
-    id: "usr_02",
-    email: "ops.alpha@paktakra.com",
-    full_name: "Nattapong Fleet Operator",
-    role: "user",
-    created_date: "2026-09-14T10:30:00Z",
-    updated_date: "2026-10-29T16:15:00Z",
-  },
-  {
-    id: "usr_03",
-    email: "content.beta@paktakra.com",
-    full_name: "Pimchanok Script Specialist",
-    role: "user",
-    created_date: "2026-10-02T09:00:00Z",
-    updated_date: "2026-10-30T11:45:00Z",
-  },
-];
-
+let users: UserRecord[] = [];
 let channelsState: Array<{
   id: string;
   account_handle: string;
@@ -491,34 +306,64 @@ app.get(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => 
 });
 
 app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, res) => {
+  const productLink = typeof req.body?.product_link === "string" ? req.body.product_link.trim() : "";
+  if (!productLink) {
+    return res.status(400).json({ ok: false, code: "PRODUCT_LINK_REQUIRED", error: "A verified product URL is required." });
+  }
+
+  let parsedProductUrl: URL;
+  try {
+    parsedProductUrl = new URL(productLink);
+  } catch {
+    return res.status(400).json({ ok: false, code: "PRODUCT_LINK_INVALID", error: "Product URL must be a valid HTTPS URL." });
+  }
+  if (parsedProductUrl.protocol !== "https:") {
+    return res.status(400).json({ ok: false, code: "PRODUCT_LINK_INVALID", error: "Product URL must use HTTPS." });
+  }
+
+  const host = parsedProductUrl.hostname.toLowerCase();
+  const inferredMarketplace = host.includes("lazada") ? "lazada" : host.includes("shopee") ? "shopee" : null;
+  const requestedMarketplace = req.body?.marketplace;
+  const marketplace = requestedMarketplace === "shopee" || requestedMarketplace === "lazada"
+    ? requestedMarketplace
+    : inferredMarketplace;
+  if (!marketplace || (inferredMarketplace && marketplace !== inferredMarketplace)) {
+    return res.status(400).json({ ok: false, code: "MARKETPLACE_UNVERIFIED", error: "Marketplace must match a supported product URL." });
+  }
+
+  const ownerId = (req as any).authUser?.id as string | undefined;
+  if (!ownerId) {
+    return res.status(401).json({ ok: false, code: "AUTH_CONTEXT_MISSING", error: "Verified Supabase owner context is required." });
+  }
+
   const now = new Date().toISOString();
   const newRecord: VideoProject = {
-    id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
-    product_link: req.body.product_link || "",
-    marketplace: req.body.marketplace || (req.body.product_link?.includes("lazada") ? "lazada" : "shopee"),
-    product_name: req.body.product_name || "สินค้าใหม่จากลิงก์",
-    brand: req.body.brand || "Affiliate Partner",
-    price: req.body.price || "฿990",
-    key_benefits: req.body.key_benefits || [],
-    target_audience: req.body.target_audience || "ลูกค้าทั่วไป",
-    tone: req.body.tone || "ป้ายยา กระชับ น่าสนใจ",
-    hook: req.body.hook || "",
-    voiceover_text: req.body.voiceover_text || "",
-    video_prompt: req.body.video_prompt || "",
-    script_scenes: req.body.script_scenes || [],
-    caption_tiktok: req.body.caption_tiktok || "",
-    caption_youtube: req.body.caption_youtube || "",
-    caption_instagram: req.body.caption_instagram || "",
-    caption_facebook: req.body.caption_facebook || "",
-    hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
-    video_url: req.body.video_url || "",
-    channels: req.body.channels || ["tiktok"],
-    auto_post: req.body.auto_post ?? false,
-    status: req.body.status || "analyzing",
-    error: req.body.error,
+    id: `vp_${crypto.randomUUID()}`,
+    product_link: productLink,
+    marketplace,
+    product_name: typeof req.body?.product_name === "string" ? req.body.product_name.trim() : "",
+    brand: typeof req.body?.brand === "string" ? req.body.brand.trim() : "",
+    price: typeof req.body?.price === "string" ? req.body.price.trim() : "",
+    key_benefits: Array.isArray(req.body?.key_benefits) ? req.body.key_benefits : [],
+    target_audience: typeof req.body?.target_audience === "string" ? req.body.target_audience.trim() : "",
+    tone: typeof req.body?.tone === "string" ? req.body.tone.trim() : "",
+    hook: typeof req.body?.hook === "string" ? req.body.hook : "",
+    voiceover_text: typeof req.body?.voiceover_text === "string" ? req.body.voiceover_text : "",
+    video_prompt: typeof req.body?.video_prompt === "string" ? req.body.video_prompt : "",
+    script_scenes: Array.isArray(req.body?.script_scenes) ? req.body.script_scenes : [],
+    caption_tiktok: typeof req.body?.caption_tiktok === "string" ? req.body.caption_tiktok : "",
+    caption_youtube: typeof req.body?.caption_youtube === "string" ? req.body.caption_youtube : "",
+    caption_instagram: typeof req.body?.caption_instagram === "string" ? req.body.caption_instagram : "",
+    caption_facebook: typeof req.body?.caption_facebook === "string" ? req.body.caption_facebook : "",
+    hashtags: Array.isArray(req.body?.hashtags) ? req.body.hashtags : [],
+    video_url: "",
+    channels: Array.isArray(req.body?.channels) ? req.body.channels : [],
+    auto_post: false,
+    status: "analyzing",
+    error: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: ownerId,
   };
 
   videoProjects.unshift(newRecord);
@@ -873,46 +718,16 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
 // User Endpoints (/api/entities/User & /entities/User)
 // ============================================================================
 
-app.get(["/api/entities/User", "/entities/User"], (req, res) => {
-  res.json(queryCollection(users, req.query));
+const userDirectoryUnavailable: express.RequestHandler = (_req, res) => res.status(503).json({
+  ok: false,
+  code: "USER_DIRECTORY_UNAVAILABLE",
+  error: "User records are managed by Supabase Auth; the legacy in-memory user directory is disabled.",
 });
-
-app.post(["/api/entities/User", "/entities/User"], (req, res) => {
-  const now = new Date().toISOString();
-  const newUser: UserRecord = {
-    id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
-    email: req.body.email || "operator@paktakra.com",
-    full_name: req.body.full_name || "Operator",
-    role: req.body.role || "user",
-    created_date: now,
-    updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
-  };
-  users.push(newUser);
-  res.status(201).json(newUser);
-});
-
-app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
-  const user = users.find((u) => u.id === req.params.id);
-  if (!user) return res.status(404).json({ error: "User not found" });
-  res.json(user);
-});
-
-app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
-  const idx = users.findIndex((u) => u.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: "User not found" });
-  users[idx] = {
-    ...users[idx],
-    ...req.body,
-    updated_date: new Date().toISOString(),
-  };
-  res.json(users[idx]);
-});
-
-app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
-  users = users.filter((u) => u.id !== req.params.id);
-  res.json({ deleted: true, id: req.params.id });
-});
+app.get(["/api/entities/User", "/entities/User"], userDirectoryUnavailable);
+app.post(["/api/entities/User", "/entities/User"], userDirectoryUnavailable);
+app.get(["/api/entities/User/:id", "/entities/User/:id"], userDirectoryUnavailable);
+app.put(["/api/entities/User/:id", "/entities/User/:id"], userDirectoryUnavailable);
+app.delete(["/api/entities/User/:id", "/entities/User/:id"], userDirectoryUnavailable);
 
 // ============================================================================
 // Backend Functions (/api/functions/*)
@@ -4818,64 +4633,7 @@ registerV2DomainRoutes(app, {
   getScheduledPosts: () => scheduledPosts,
   getUsers: () => users,
   getMarketplaceAccounts: () => marketplaceAccounts,
-  getPulledAffiliateProducts: () => [
-    {
-      id: "prod_shopee_brass_pot",
-      marketplace: "shopee",
-      product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-      brand: "Siam Brass Craft",
-      price: "฿1,990",
-      commission_rate: "15%",
-      estimated_commission: "฿298.50",
-      rating: 4.9,
-      sold_count: "1.2k",
-      category: "เครื่องครัว & โฮมคาเฟ่",
-      product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    },
-    {
-      id: "prod_lazada_ergo_chair",
-      marketplace: "lazada",
-      product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-      brand: "ErgoWork Thailand",
-      price: "฿3,490",
-      commission_rate: "18%",
-      estimated_commission: "฿628.20",
-      rating: 4.8,
-      sold_count: "840",
-      category: "ของใช้ในบ้าน & คอนโด",
-      product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    },
-    {
-      id: "prod_shopee_collagen_tripeptide",
-      marketplace: "shopee",
-      product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-      brand: "Nova Glow Pure",
-      price: "฿790",
-      commission_rate: "22%",
-      estimated_commission: "฿173.80",
-      rating: 4.95,
-      sold_count: "3.4k",
-      category: "บิวตี้ & สกินแคร์กู้ผิว",
-      product_link: "https://shopee.co.th/nova-collagen-pure-tripeptide",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    },
-    {
-      id: "prod_tiktok_wireless_mic",
-      marketplace: "shopee",
-      product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
-      brand: "SoundSync Pro",
-      price: "฿1,290",
-      commission_rate: "20%",
-      estimated_commission: "฿258.00",
-      rating: 4.85,
-      sold_count: "2.1k",
-      category: "อุปกรณ์ถ่ายคลิป AI",
-      product_link: "https://shopee.co.th/soundsync-pro-wireless-mic",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    },
-  ],
+  getPulledAffiliateProducts: () => [],
   getAutoPilotState: () => autoPilotState,
   getIdeationScheduleState: () => ideationScheduleState,
   executeContentIdeationBatch,
