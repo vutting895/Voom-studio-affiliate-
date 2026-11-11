@@ -62,3 +62,53 @@ test("legacy in-memory user directory fails closed instead of inventing users", 
   assert.match(route, /Supabase Auth/);
   assert.doesNotMatch(route, /users\.push|Math\.random|operator@paktakra\.com|usr_01/);
 });
+
+
+test("legacy entity writes and unverified product/render/ideation workflows fail closed", () => {
+  const entityGate = extractRoute(
+    'app.use("/api/entities",',
+    'app.use(express.json'
+  );
+  assert.match(entityGate, /AFFILIATE_ENTITY_PERSISTENCE_UNAVAILABLE/);
+  assert.match(entityGate, /status\(503\)/);
+
+  for (const [start, end, code] of [
+    ['app.post("/api/functions/analyzeProduct",', "// 2. POST /api/functions/renderProjectVideo", "PRODUCT_ANALYSIS_UNAVAILABLE"],
+    ['app.post("/api/functions/renderProjectVideo",', "// 3. POST /api/functions/publishPost", "VIDEO_RENDER_WORKER_UNAVAILABLE"],
+    ['const handleIdeateContentBatch =', "const handleGetIdeationScheduler", "IDEATION_WORKER_UNAVAILABLE"],
+    ['const handleUpdateIdeationScheduler =', 'app.get("/api/functions/ideationScheduler"', "IDEATION_SCHEDULER_UNAVAILABLE"],
+    ['app.post("/api/ai/generate-image",', "// C. Audio Transcription", "AI_IMAGE_PROVIDER_UNAVAILABLE"],
+  ] as const) {
+    const route = extractRoute(start, end);
+    assert.match(route, new RegExp(code));
+    assert.match(route, /status\(503\)/);
+  }
+});
+
+test("V2 routes do not report fake media, Kaggle jobs, analytics, or verified database isolation", () => {
+  const v2Source = fs.readFileSync(path.join(rootDir, "server/v2DomainRoutes.ts"), "utf8");
+  const migrationSource = fs.readFileSync(
+    path.join(rootDir, "supabase/migrations/20261103110000_affiliate_entity_tables.sql"),
+    "utf8"
+  );
+
+  assert.match(v2Source, /const automationRules: AutomationRuleRecord\[\] = \[\];/);
+  assert.match(v2Source, /const auditLogs: AuditLogRecord\[\] = \[\];/);
+  assert.match(v2Source, /status: "NOT_VERIFIED"/);
+  assert.match(v2Source, /isolated: false/);
+  assert.match(v2Source, /KAGGLE_WORKER_UNAVAILABLE/);
+  assert.match(v2Source, /MEDIA_STORAGE_UNAVAILABLE/);
+  assert.match(v2Source, /AI_WORKER_UNAVAILABLE/);
+  assert.match(v2Source, /ANALYTICS_DATA_UNAVAILABLE/);
+  for (const marker of [
+    "med_brass_pot_video",
+    "kg_job_eval_991",
+    "art_thai_voice_lora_v2",
+    "viral_potential_score: 88.4",
+    "ISOLATED_AND_VERIFIED",
+    "usr_01",
+  ]) {
+    assert.equal(v2Source.includes(marker), false, "Unexpected synthetic/false-readiness marker: " + marker);
+  }
+  assert.equal(migrationSource.includes("usr_01"), false);
+});
