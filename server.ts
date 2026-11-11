@@ -428,8 +428,8 @@ app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], asy
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
     ...item,
+    created_by_id: (req as any).authUser?.id,
   }));
   videoProjects = [...created, ...videoProjects];
   res.status(201).json(created);
@@ -531,7 +531,7 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
         status: "script_ready",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        created_by_id: (req as any).authUser?.id,
       };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
@@ -561,7 +561,7 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    created_by_id: (req as any).authUser?.id,
   };
   scheduledPosts.unshift(newPost);
   res.status(201).json(newPost);
@@ -610,7 +610,7 @@ app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (
     published_url: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
+    created_by_id: (req as any).authUser?.id,
   }));
   scheduledPosts = [...created, ...scheduledPosts];
   res.status(201).json(created);
@@ -723,7 +723,7 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
         status: "queued",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        created_by_id: (req as any).authUser?.id,
       };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
@@ -1125,335 +1125,19 @@ function computeNextDailyRunLabel(dailyTimes: string[]): string {
   return `พรุ่งนี้ ${sorted[0]} น. (เวลาไทย)`;
 }
 
-async function executeContentIdeationBatch(options: {
+async function executeContentIdeationBatch(_options: {
   batch_size?: number;
   sources?: IdeationSourceType[];
   custom_niche_keyword?: string;
   target_channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
   auto_publish_immediately?: boolean;
 }) {
-  const batchSize = Math.min(Math.max(Number(options.batch_size) || 3, 1), 5);
-  const activeSources: IdeationSourceType[] =
-    Array.isArray(options.sources) && options.sources.length > 0
-      ? options.sources
-      : ideationScheduleState.sources_enabled;
-  const targetChannels: ("tiktok" | "youtube" | "instagram" | "facebook")[] =
-    Array.isArray(options.target_channels) && options.target_channels.length > 0
-      ? options.target_channels
-      : ["tiktok", "youtube", "instagram", "facebook"];
-  const autoPublish = false;
-  const nicheHint = (
-    options.custom_niche_keyword ?? ideationScheduleState.custom_niche_keyword
-  ).trim();
-
-  const generatedIdeas: ContentIdeaRecord[] = [];
-  const createdProjects: VideoProject[] = [];
-  const createdPosts: ScheduledPost[] = [];
-  const ai = getGenAI();
-
-  const sampleVideos = [
-    "/src/assets/videos/brass-pot-demo.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-
-  const primeTimeSlots = ["12:00", "18:30", "20:30", "21:45", "22:30", "08:30"];
-
-  for (let i = 0; i < batchSize; i++) {
-    const nowIso = new Date().toISOString();
-    const sourceType = activeSources[i % activeSources.length];
-    const poolIdx = (ideationScheduleState.total_ideas_generated + i) % dailyTrendIdeationPool.length;
-    const baseTrendItem = dailyTrendIdeationPool[poolIdx];
-
-    let sourceLabel = "เทรนด์ขายดี Shopee / Lazada / TikTok รายวัน";
-    let trendKeyword = nicheHint ? `#${nicheHint.replace(/\s+/g, "")} ${baseTrendItem.trend_keyword}` : baseTrendItem.trend_keyword;
-    let productName = nicheHint
-      ? `${nicheHint} รุ่นขายดี (${baseTrendItem.product_name.slice(0, 38)})`
-      : baseTrendItem.product_name;
-    let productLink = baseTrendItem.product_link;
-    let marketplace: "shopee" | "lazada" = baseTrendItem.marketplace;
-    let price = baseTrendItem.price;
-    let viralHook = baseTrendItem.viral_hook;
-    let angleRationale = baseTrendItem.angle_rationale;
-    let remixedFromId: string | undefined;
-    let remixedFromName: string | undefined;
-    let groundingUrls: string[] = [];
-
-    if (sourceType === "project_remix" && videoProjects.length > 0) {
-      sourceLabel = "วิเคราะห์ต่อยอดจากโปรเจกต์เดิมที่ทำยอดวิวได้ดี";
-      const sourceProj = videoProjects[i % videoProjects.length];
-      remixedFromId = sourceProj.id;
-      remixedFromName = sourceProj.product_name || "โปรเจกต์ขายดีในระบบ";
-      marketplace = sourceProj.marketplace || "shopee";
-      productLink = sourceProj.product_link;
-      price = sourceProj.price || "฿990";
-      const remixAngles = [
-        "เปรียบเทียบชัดๆ ทำไมรุ่นนี้คุ้มกว่าของทั่วไปในตลาด 3 เท่า",
-        "ทดสอบใช้งานจริงแบบไม่ตัดต่อ พิสูจน์จุดที่คนถามเข้ามาเยอะที่สุด",
-        "คำนวณความคุ้มค่าต่อวัน ซื้อครั้งเดียวประหยัดงบไปได้เป็นปี",
-      ];
-      const chosenAngle = remixAngles[i % remixAngles.length];
-      productName = `${sourceProj.product_name} — [มุมคอนเทนต์ใหม่: ${chosenAngle}]`;
-      trendKeyword = `#รีวิวพลิกมุม #ต่อยอดคลิปไวรัล ${sourceProj.hashtags?.[0] || "#ปักตะกร้า"}`;
-      viralHook = `คนถามมาเยอะมากจากคลิปที่แล้ว! วันนี้มาพิสูจน์ "${sourceProj.product_name?.slice(0, 32)}" ให้ดูชัดๆ คาตา!`;
-      angleRationale = `ต่อยอดจากโปรเจกต์ ${sourceProj.id} โดยปรับมุมขายเป็น "${chosenAngle}" เพื่อเก็บตกกลุ่มลูกค้าที่ยังลังเลและขยายฐานผู้ชมใหม่`;
-    } else if (sourceType === "google_search") {
-      sourceLabel = "ค้นหาเทรนด์ไวรัลเรียลไทม์ด้วย Google Search Grounding";
-      trendKeyword = nicheHint
-        ? `#เทรนด์ไวรัลวันนี้ #${nicheHint.replace(/\s+/g, "")}`
-        : `#เทรนด์ไวรัลTikTokไทย ${baseTrendItem.trend_keyword}`;
-
-      if (ai) {
-        try {
-          const searchPrompt = `ค้นหาเทรนด์สินค้าขายดีหรือไอเท็มไวรัลในไทยวันนี้ ${
-            nicheHint ? `เกี่ยวกับ "${nicheHint}"` : "บน Shopee Lazada และ TikTok Shop"
-          } แล้วสรุปไอเดียทำคลิปสั้นปักตะกร้า 1 รายการ ตอบเป็นภาษาไทยสั้นๆ พร้อมชื่อสินค้า จุดขาย และประโยคเปิดคลิป 3 วินาทีแรก`;
-          const searchRes = await ai.models.generateContent({
-            model: "gemini-3.8-flash",
-            contents: searchPrompt,
-            config: {
-              tools: [{ googleSearch: {} }],
-            },
-          });
-          const chunks =
-            searchRes.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-          groundingUrls = chunks
-            .map((c: any) => c.web?.uri)
-            .filter((u: any): u is string => typeof u === "string")
-            .slice(0, 3);
-        } catch {
-          // Fallback URLs if search tool is unavailable
-        }
-      }
-      if (groundingUrls.length === 0) {
-        groundingUrls = [
-          "https://shopee.co.th/campaigns/top-trending",
-          "https://www.lazada.co.th/shop-bestsellers/",
-        ];
-      }
-      angleRationale = `สังเคราะห์จากคำค้นหายอดนิยมแบบเรียลไทม์ผ่าน Google Search Grounding (${
-        nicheHint || "หมวดสินค้าขายดีประจำวัน"
-      }) พร้อมผูกมุกเปิดคลิปให้ตรงกับความสนใจของผู้ซื้อวันนี้`;
-    }
-
-    // Generate full 4-scene script & 4-platform captions via Gemini 3.8 Flash (with instant structured fallback)
-    let scriptScenes: ScriptScene[] = [
-      {
-        scene_number: 1,
-        duration_seconds: 3,
-        visual_description: "เปิดคลิป 3 วินาทีแรก โชว์ผลลัพธ์การใช้สินค้าแบบซูมชัดๆ ดึงสายตาหยุดนิ้วคนเลื่อนผ่าน",
-        voiceover_line: viralHook,
-        on_screen_text: "หยุดดู 3 วิ! ไอเท็มกำลังไวรัล",
-      },
-      {
-        scene_number: 2,
-        duration_seconds: 4,
-        visual_description: "สาธิตการแก้ปัญหาด้วยฟีเจอร์เด่นของสินค้า เปรียบเทียบก่อนและหลังใช้งาน",
-        voiceover_line: `ใครที่เคยเจอปัญหาเดิมๆ บอกเลยว่า ${productName.slice(0, 30)} ตัวนี้เข้ามาช่วยชีวิตได้จริง`,
-        on_screen_text: "แก้ตรงจุด เห็นผลตั้งแต่ครั้งแรก",
-      },
-      {
-        scene_number: 3,
-        duration_seconds: 4,
-        visual_description: "ซูมดีเทลวัสดุและโชว์รีวิวความประทับใจจริงในแสงสตูดิโอคมชัด",
-        voiceover_line: "งานประกอบเนี๊ยบ วัสดุเกรดพรีเมียม คุ้มเกินราคาที่จ่ายไปหลายเท่าตัว",
-        on_screen_text: `คุ้มราคาเพียง ${price}`,
-      },
-      {
-        scene_number: 4,
-        duration_seconds: 4,
-        visual_description: "ครีเอเตอร์ชี้ไปที่ปุ่มตะกร้าเหลืองมุมซ้ายล่าง พร้อมขึ้นป้ายโปรโมชั่นส่งฟรี",
-        voiceover_line: "ตอนนี้มีโปรลดพิเศษจำนวนจำกัด กดสั่งที่พิกัดตะกร้าเหลืองซ้ายมือได้เลยก่อนของหมด!",
-        on_screen_text: `พิกัดตะกร้าเหลือง ${price} ส่งฟรี!`,
-      },
-    ];
-
-    let voiceoverText = scriptScenes.map((s) => s.voiceover_line).join(" ");
-    let captionTiktok = `${viralHook} พิกัดในตะกร้าเหลืองซ้ายมือเลย! ${trendKeyword} #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`;
-    let captionYoutube = `${viralHook} รีวิวจัดเต็มคุ้มไหมต้องดู! #Shorts ${trendKeyword} #ปักตะกร้า`;
-    let captionInstagram = `ป้ายยาไอเท็มเด็ดวันนี้: ${productName} (${price}) พิกัดลิงก์หน้าโปรไฟล์เลย ${trendKeyword}`;
-    let captionFacebook = `บอกต่อของดีที่กำลังฮิตสุดๆ: ${productName} ราคาพิเศษ ${price} พิกัดสั่งซื้อในคอมเมนต์แรกครับ ${trendKeyword}`;
-
-    if (ai) {
-      try {
-        const scriptRes = await ai.models.generateContent({
-          model: "gemini-3.8-flash",
-          contents: `สร้างสคริปต์คลิปสั้นปักตะกร้า 4 ฉาก สำหรับสินค้า "${productName}" (ราคา ${price}, แหล่งไอเดีย: ${sourceLabel}, คำค้นหาเทรนด์: ${trendKeyword}) ตอบเป็น JSON`,
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                viral_hook: { type: Type.STRING },
-                angle_rationale: { type: Type.STRING },
-                voiceover_text: { type: Type.STRING },
-                script_scenes: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      scene_number: { type: Type.INTEGER },
-                      duration_seconds: { type: Type.INTEGER },
-                      visual_description: { type: Type.STRING },
-                      voiceover_line: { type: Type.STRING },
-                      on_screen_text: { type: Type.STRING },
-                    },
-                  },
-                },
-                caption_tiktok: { type: Type.STRING },
-                caption_youtube: { type: Type.STRING },
-                caption_instagram: { type: Type.STRING },
-                caption_facebook: { type: Type.STRING },
-              },
-            },
-          },
-        });
-        const parsed = JSON.parse((scriptRes.text ?? "{}").trim());
-        if (parsed.viral_hook) viralHook = parsed.viral_hook;
-        if (parsed.angle_rationale) angleRationale = parsed.angle_rationale;
-        if (parsed.voiceover_text) voiceoverText = parsed.voiceover_text;
-        if (Array.isArray(parsed.script_scenes) && parsed.script_scenes.length > 0) {
-          scriptScenes = parsed.script_scenes;
-        }
-        if (parsed.caption_tiktok) captionTiktok = parsed.caption_tiktok;
-        if (parsed.caption_youtube) captionYoutube = parsed.caption_youtube;
-        if (parsed.caption_instagram) captionInstagram = parsed.caption_instagram;
-        if (parsed.caption_facebook) captionFacebook = parsed.caption_facebook;
-      } catch {
-        // Keep high-converting structured script fallback
-      }
-    }
-
-    const renderedVideoUrl =
-      sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
-
-    const newProject: VideoProject = {
-      id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
-      product_link: productLink,
-      marketplace,
-      product_name: productName,
-      brand: baseTrendItem.brand,
-      price,
-      key_benefits: [
-        `คิดคอนเทนต์อัตโนมัติจาก: ${sourceLabel}`,
-        angleRationale,
-        "สคริปต์ 4 ฉากพร้อมพากย์ไทยและจัดคิวโพสต์ 4 ช่องทางครบวงจร",
-      ],
-      target_audience: baseTrendItem.target_audience,
-      tone: baseTrendItem.tone,
-      hook: viralHook,
-      voiceover_text: voiceoverText,
-      video_prompt: `9:16 vertical commercial video showcasing ${productName}, crisp studio lighting, dynamic creator presentation.`,
-      script_scenes: scriptScenes,
-      caption_tiktok: captionTiktok,
-      caption_youtube: captionYoutube,
-      caption_instagram: captionInstagram,
-      caption_facebook: captionFacebook,
-      hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
-      video_url: renderedVideoUrl,
-      channels: targetChannels,
-      auto_post: true,
-      status: "ready",
-      created_date: nowIso,
-      updated_date: nowIso,
-      created_by_id: "usr_01",
-    };
-
-    videoProjects.unshift(newProject);
-    createdProjects.push(newProject);
-
-    const queuedPostIds: string[] = [];
-    const scheduledSlots: string[] = [];
-
-    targetChannels.forEach((plat, chIdx) => {
-      const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
-      scheduledSlots.push(slot);
-      const postRecord: ScheduledPost = {
-        id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
-        project_id: newProject.id,
-        product_name: newProject.product_name,
-        platform: plat,
-        caption:
-          plat === "youtube"
-            ? newProject.caption_youtube
-            : plat === "instagram"
-            ? newProject.caption_instagram
-            : plat === "facebook"
-            ? newProject.caption_facebook
-            : newProject.caption_tiktok,
-        video_url: newProject.video_url,
-        scheduled_at: slot,
-        status: "queued",
-        published_url: undefined,
-        created_date: nowIso,
-        updated_date: nowIso,
-        created_by_id: "usr_01",
-      };
-      scheduledPosts.unshift(postRecord);
-      createdPosts.push(postRecord);
-      queuedPostIds.push(postRecord.id);
-    });
-
-    const ideaRecord: ContentIdeaRecord = {
-      id: `idea_${Math.random().toString(36).substring(2, 9)}`,
-      source_type: sourceType,
-      source_label: sourceLabel,
-      trend_keyword: trendKeyword,
-      product_name: productName,
-      product_link: productLink,
-      marketplace,
-      price,
-      viral_hook: viralHook,
-      angle_rationale: angleRationale,
-      remixed_from_project_id: remixedFromId,
-      remixed_from_product_name: remixedFromName,
-      search_grounding_urls: groundingUrls.length > 0 ? groundingUrls : undefined,
-      project_id: newProject.id,
-      video_url: renderedVideoUrl,
-      queued_post_ids: queuedPostIds,
-      target_channels: targetChannels,
-      scheduled_slots: scheduledSlots,
-      auto_published: autoPublish,
-      created_at: nowIso,
-    };
-
-    generatedIdeas.push(ideaRecord);
-  }
-
-  const finishedIso = new Date().toISOString();
-  ideationScheduleState.total_ideas_generated += generatedIdeas.length;
-  ideationScheduleState.total_batches_completed += 1;
-  ideationScheduleState.last_run_at = finishedIso;
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
-  ideationScheduleState.recent_ideas = [
-    ...generatedIdeas,
-    ...ideationScheduleState.recent_ideas,
-  ].slice(0, 24);
-
-  autoPilotState.total_cycles_completed += 1;
-  autoPilotState.total_videos_rendered += createdProjects.length;
-  autoPilotState.last_run_at = finishedIso;
-  autoPilotState.recent_logs = [
-    {
-      id: `log_idea_${Math.random().toString(36).substring(2, 9)}`,
-      timestamp: finishedIso,
-      stage: "publish" as const,
-      title: `AI คิดคอนเทนต์อัตโนมัติสำเร็จ ${generatedIdeas.length} โปรเจกต์ (${createdPosts.length} คิวโพสต์)`,
-      detail: `ดึงไอเดียจาก ${activeSources.join(", ")} พร้อมเรนเดอร์และส่งเข้าคิวโพสต์ ${targetChannels.join(", ").toUpperCase()}`,
-      status: "completed" as const,
-    },
-    ...autoPilotState.recent_logs,
-  ].slice(0, 16);
-
   return {
-    generated_ideas: generatedIdeas,
-    created_projects: createdProjects,
-    created_posts: createdPosts,
-    schedule: ideationScheduleState,
-    auto_pilot: autoPilotState,
+    ok: false,
+    code: "IDEATION_WORKER_UNAVAILABLE",
+    error: "Content ideation is disabled until verified product sources, an approved provider, and durable persistence are configured.",
+    created_projects: [],
+    created_posts: [],
   };
 }
 
