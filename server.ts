@@ -322,14 +322,21 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
   }
 
   const host = parsedProductUrl.hostname.toLowerCase();
-  const inferredMarketplace = host.includes("lazada") ? "lazada" : host.includes("shopee") ? "shopee" : null;
+  const inferredMarketplace =
+    host === "lazada.co.th" || host.endsWith(".lazada.co.th")
+      ? "lazada"
+      : host === "shopee.co.th" || host.endsWith(".shopee.co.th")
+        ? "shopee"
+        : null;
   const requestedMarketplace = req.body?.marketplace;
-  const marketplace = requestedMarketplace === "shopee" || requestedMarketplace === "lazada"
-    ? requestedMarketplace
-    : inferredMarketplace;
-  if (!marketplace || (inferredMarketplace && marketplace !== inferredMarketplace)) {
-    return res.status(400).json({ ok: false, code: "MARKETPLACE_UNVERIFIED", error: "Marketplace must match a supported product URL." });
+  if (!inferredMarketplace || (requestedMarketplace && requestedMarketplace !== inferredMarketplace)) {
+    return res.status(400).json({
+      ok: false,
+      code: "MARKETPLACE_UNVERIFIED",
+      error: "Product URL must belong to the selected supported Thai marketplace.",
+    });
   }
+  const marketplace = inferredMarketplace;
 
   const ownerId = (req as any).authUser?.id as string | undefined;
   if (!ownerId) {
