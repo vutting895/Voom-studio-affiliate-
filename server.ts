@@ -2852,16 +2852,9 @@ app.get("/api/system/setup-status", async (_req, res) => {
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
-        status: geminiConfigured ? "ready" : "fallback_preview",
-        models: [
-          "gemini-3-flash-preview",
-          "gemini-3.1-flash-image-preview",
-          "gemini-omni-1.1-flash",
-          "lyria-3-pro-preview",
-        ],
-        note: geminiConfigured
-          ? "เชื่อมต่อ Gemini API Key บนฝั่งเซิร์ฟเวอร์เรียบร้อยแล้ว"
-          : "กำลังทำงานในโหมด Studio Fallback (ตั้งค่า GEMINI_API_KEY ใน Environment เพื่อเปิดใช้ AI เต็มรูปแบบ)",
+        status: "disabled_pending_zero_cost_provider_review",
+        models: [],
+        note: "Provider calls are disabled under the zero-cost policy until provider pricing and an approved execution path are verified.",
       },
       firebase_cloud: {
         configured: false,
@@ -2883,21 +2876,19 @@ app.get("/api/system/setup-status", async (_req, res) => {
       supabase_persistence: {
         configured: persistenceHealth.configured,
         reachable: persistenceHealth.reachable,
-        status: persistenceHealth.configured
-          ? persistenceHealth.reachable
-            ? "ready"
-            : "degraded"
-          : "in_memory_dev",
-        note: persistenceHealth.configured
-          ? "เชื่อมต่อฐานข้อมูลหลัก Supabase สำเร็จ"
-          : "โหมดพัฒนาใช้ In-Memory Store (กำหนดค่า SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY สำหรับ Production)",
+        status: persistenceHealth.configured && persistenceHealth.reachable
+          ? "legacy_snapshot_only"
+          : "unavailable",
+        domain_tables_verified: false,
+        note: "Legacy affiliate_state_snapshots reachability does not prove owner-scoped domain-table persistence or tenant isolation.",
       },
       social_safety_gate: {
         configured: true,
-        status: "enforced_queue_only",
+        status: "publishing_disabled",
         publishing_enabled: false,
         auto_post_forced_false: true,
-        note: "เปิดระบบนิรภัย Fail-Closed Queue-Only: คิวโพสต์ทั้งหมดถูกจัดเก็บในสถานะ queued เพื่อตรวจสอบก่อนเผยแพร่จริง",
+        queue_persistence_verified: false,
+        note: "Publishing is disabled. Queue storage and provider state are not yet verified.",
       },
     },
     counts: {
@@ -2909,71 +2900,11 @@ app.get("/api/system/setup-status", async (_req, res) => {
   });
 });
 
-app.post("/api/system/setup-config", (req, res) => {
-  const {
-    shopee_affiliate_id,
-    shopee_sub_id,
-    lazada_affiliate_id,
-    lazada_sub_id,
-    default_marketplace,
-    default_aspect_ratio,
-    default_voice_tone,
-    auto_append_sub_id,
-    admin_email,
-  } = req.body || {};
-
-  if (shopee_affiliate_id || shopee_sub_id) {
-    marketplaceAccounts.shopee = {
-      ...marketplaceAccounts.shopee,
-      status: "disconnected",
-      affiliate_id: String(
-        shopee_affiliate_id || marketplaceAccounts.shopee.affiliate_id
-      ).trim(),
-      sub_id_tag: String(
-        shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
-      ).trim(),
-      last_synced_at: new Date().toISOString(),
-    };
-  }
-
-  if (lazada_affiliate_id || lazada_sub_id) {
-    marketplaceAccounts.lazada = {
-      ...marketplaceAccounts.lazada,
-      status: "connected",
-      affiliate_id: String(
-        lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
-      ).trim(),
-      sub_id_tag: String(
-        lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
-      ).trim(),
-      last_synced_at: new Date().toISOString(),
-    };
-  }
-
-  systemRuntimeConfig = {
-    default_marketplace:
-      default_marketplace === "lazada" ? "lazada" : "shopee",
-    default_aspect_ratio:
-      default_aspect_ratio === "16:9" || default_aspect_ratio === "1:1"
-        ? default_aspect_ratio
-        : "9:16",
-    default_voice_tone: String(
-      default_voice_tone || systemRuntimeConfig.default_voice_tone
-    ).trim(),
-    auto_append_sub_id:
-      typeof auto_append_sub_id === "boolean"
-        ? auto_append_sub_id
-        : systemRuntimeConfig.auto_append_sub_id,
-    admin_email: String(admin_email || systemRuntimeConfig.admin_email).trim(),
-  };
-
-  res.json({
-    ok: true,
-    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
-    runtime_config: systemRuntimeConfig,
-    marketplace_accounts: marketplaceAccounts,
-  });
-});
+app.post("/api/system/setup-config", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "SYSTEM_CONFIG_PERSISTENCE_UNAVAILABLE",
+  error: "Runtime configuration writes are disabled until durable owner-scoped configuration storage is implemented.",
+}));
 
 registerV2DomainRoutes(app, {
   getVideoProjects: () => videoProjects,
