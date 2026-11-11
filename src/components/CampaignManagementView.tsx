@@ -23,84 +23,7 @@ interface CampaignManagementViewProps {
   onNotify: (msg: string) => void;
 }
 
-const INITIAL_CAMPAIGNS: CampaignRecord[] = [
-  {
-    id: "camp_1111",
-    name: "เทศกาล 11.11 ปักตะกร้าเครื่องครัวทองเหลือง & โฮมคาเฟ่",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-01",
-    end_date: "2026-11-12",
-    target_platforms: ["tiktok", "youtube", "instagram"],
-    linked_product_ids: ["prod_shopee_brass_pot"],
-    budget_thb: 2500,
-    target_revenue_thb: 50000,
-    actual_commission_thb: 14250,
-    total_impressions: 142000,
-    total_clicks: 9800,
-    total_conversions: 420,
-    roi_percent: 470,
-    created_at: "2026-10-31T10:00:00Z",
-    updated_at: "2026-11-07T12:00:00Z",
-  },
-  {
-    id: "camp_ergo_wfh",
-    name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี ลดปวดหลังชาวออฟฟิศ",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-03",
-    end_date: "2026-11-20",
-    target_platforms: ["tiktok", "facebook"],
-    linked_product_ids: ["prod_lazada_ergo_chair"],
-    budget_thb: 3000,
-    target_revenue_thb: 65000,
-    actual_commission_thb: 18400,
-    total_impressions: 98000,
-    total_clicks: 6400,
-    total_conversions: 280,
-    roi_percent: 513,
-    created_at: "2026-11-02T14:30:00Z",
-    updated_at: "2026-11-07T11:00:00Z",
-  },
-  {
-    id: "camp_skin_glow",
-    name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้องสำหรับครีเอเตอร์",
-    objective: "brand_awareness",
-    status: "scheduled",
-    start_date: "2026-11-10",
-    end_date: "2026-11-25",
-    target_platforms: ["tiktok", "instagram"],
-    linked_product_ids: ["prod_shopee_collagen_tripeptide"],
-    budget_thb: 1500,
-    target_revenue_thb: 30000,
-    actual_commission_thb: 0,
-    total_impressions: 0,
-    total_clicks: 0,
-    total_conversions: 0,
-    roi_percent: 0,
-    created_at: "2026-11-06T09:00:00Z",
-    updated_at: "2026-11-06T09:00:00Z",
-  },
-  {
-    id: "camp_wireless_mic",
-    name: "ไมค์ไวเลส AI เสียงคมชัด ตัดเสียงลม สำหรับไลฟ์สด",
-    objective: "flash_sale",
-    status: "completed",
-    start_date: "2026-10-20",
-    end_date: "2026-10-31",
-    target_platforms: ["tiktok", "youtube"],
-    linked_product_ids: ["prod_tiktok_wireless_mic"],
-    budget_thb: 2000,
-    target_revenue_thb: 40000,
-    actual_commission_thb: 11200,
-    total_impressions: 88400,
-    total_clicks: 5200,
-    total_conversions: 215,
-    roi_percent: 460,
-    created_at: "2026-10-18T08:00:00Z",
-    updated_at: "2026-10-31T23:59:00Z",
-  },
-];
+const INITIAL_CAMPAIGNS: CampaignRecord[] = [];
 
 export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
   onNavigateTo,
@@ -123,35 +46,8 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
   });
 
   const handleCreateCampaign = () => {
-    if (!newCampName.trim()) {
-      onNotify("กรุณากรอกชื่อแคมเปญ");
-      return;
-    }
-
-    const created: CampaignRecord = {
-      id: `camp_${Date.now()}`,
-      name: newCampName.trim(),
-      objective: newObjective,
-      status: "scheduled",
-      start_date: new Date().toISOString().split("T")[0],
-      end_date: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
-      target_platforms: newPlatforms,
-      linked_product_ids: [],
-      budget_thb: Number(newBudget) || 2000,
-      target_revenue_thb: Number(newTargetRevenue) || 40000,
-      actual_commission_thb: 0,
-      total_impressions: 0,
-      total_clicks: 0,
-      total_conversions: 0,
-      roi_percent: 0,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    setCampaigns([created, ...campaigns]);
+    onNotify("ยังไม่สามารถสร้างแคมเปญได้: ระบบจัดเก็บ Campaign แบบถาวรยังไม่พร้อม");
     setCreateModalOpen(false);
-    setNewCampName("");
-    onNotify(`สร้างแคมเปญ "${created.name}" เรียบร้อยแล้ว`);
   };
 
   const togglePlatform = (p: PlatformType) => {
@@ -178,11 +74,13 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
         </div>
 
         <button
-          onClick={() => setCreateModalOpen(true)}
-          className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-cyan-500/20 cursor-pointer"
+          type="button"
+          disabled
+          title="Campaign persistence is not configured"
+          className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-500 text-xs font-bold flex items-center gap-1.5 cursor-not-allowed"
         >
           <Plus className="w-4 h-4" />
-          <span>สร้างแคมเปญใหม่</span>
+          <span>สร้างแคมเปญ (ยังไม่พร้อม)</span>
         </button>
       </div>
 
@@ -210,7 +108,14 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
 
       {/* Campaign Cards List */}
       <div className="space-y-4">
-        {filteredCampaigns.map((camp) => (
+        {filteredCampaigns.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 p-10 text-center">
+            <h3 className="text-base font-semibold text-white">ยังไม่มีแคมเปญที่บันทึกจริง</h3>
+            <p className="mt-2 text-sm text-zinc-400">
+              ไม่แสดงแคมเปญหรือผลตอบแทนจำลอง การสร้างแคมเปญจะเปิดเมื่อมีระบบจัดเก็บแบบถาวร
+            </p>
+          </div>
+        ) : filteredCampaigns.map((camp) => (
           <div
             key={camp.id}
             className="p-5 rounded-2xl bg-[#11121A] border border-zinc-800 hover:border-zinc-700 transition-all shadow-md space-y-4"
