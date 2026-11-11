@@ -759,44 +759,15 @@ app.post("/api/functions/analyzeProduct", (_req, res) => {
 });
 
 // 2. POST /api/functions/renderProjectVideo
-app.post("/api/functions/renderProjectVideo", async (req, res) => {
-  const { project_id } = req.body;
-  const idx = videoProjects.findIndex((p) => p.id === project_id);
-  if (idx === -1) {
-    return res.status(404).json({ error: "VideoProject not found" });
-  }
-
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const chosenVideo = sampleVideos[idx % sampleVideos.length];
-  const now = new Date().toISOString();
-
-  videoProjects[idx] = {
-    ...videoProjects[idx],
-    status: "ready",
-    video_url: videoProjects[idx].video_url || chosenVideo,
-    updated_date: now,
-  };
-
-  // Rendering never triggers social publishing; the channel workflow remains queue-only.
-  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
-  const autoPublishedPosts: ScheduledPost[] = [];
-
-  res.json({
-    project: videoProjects[idx],
-    auto_published_posts: autoPublishedPosts,
-    pipeline_stages: {
-      composite_model: "nano-banana-pro",
-      video_engine: "veo-3.1",
-      voice_sync: "thai-native-lip-sync",
-      render_duration_ms: 1420,
-    },
+app.post("/api/functions/renderProjectVideo", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "VIDEO_RENDER_WORKER_UNAVAILABLE",
+    error: "Video rendering is disabled until a verified rendering worker returns an actual media artifact.",
   });
 });
 
+// 3. POST /api/functions/publishPost
 // 3. POST /api/functions/publishPost
 app.post("/api/functions/publishPost", rejectAllPublishPost);
 
@@ -1486,15 +1457,12 @@ async function executeContentIdeationBatch(options: {
   };
 }
 
-const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
-  try {
-    const result = await executeContentIdeationBatch(req.body || {});
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Failed to execute automated content ideation batch",
-    });
-  }
+const handleIdeateContentBatch = (_req: express.Request, res: express.Response) => {
+  return res.status(503).json({
+    ok: false,
+    code: "IDEATION_WORKER_UNAVAILABLE",
+    error: "Content ideation is disabled until verified product sources and durable persistence are configured.",
+  });
 };
 
 app.post("/api/functions/ideateContentBatch", handleIdeateContentBatch);
@@ -1507,55 +1475,12 @@ const handleGetIdeationScheduler = (_req: express.Request, res: express.Response
   res.json(ideationScheduleState);
 };
 
-const handleUpdateIdeationScheduler = async (req: express.Request, res: express.Response) => {
-  const {
-    enabled,
-    daily_run_times,
-    batch_size_per_run,
-    sources_enabled,
-    target_channels,
-    auto_publish_immediately,
-    custom_niche_keyword,
-    run_now,
-  } = req.body || {};
-
-  if (typeof enabled === "boolean") {
-    ideationScheduleState.enabled = false;
-  }
-  if (Array.isArray(daily_run_times) && daily_run_times.length > 0) {
-    ideationScheduleState.daily_run_times = daily_run_times;
-  }
-  if (typeof batch_size_per_run === "number" && batch_size_per_run >= 1 && batch_size_per_run <= 5) {
-    ideationScheduleState.batch_size_per_run = batch_size_per_run;
-  }
-  if (Array.isArray(sources_enabled) && sources_enabled.length > 0) {
-    ideationScheduleState.sources_enabled = sources_enabled;
-  }
-  if (Array.isArray(target_channels) && target_channels.length > 0) {
-    ideationScheduleState.target_channels = target_channels;
-  }
-  if (typeof auto_publish_immediately === "boolean") {
-    ideationScheduleState.auto_publish_immediately = false;
-  }
-  if (typeof custom_niche_keyword === "string") {
-    ideationScheduleState.custom_niche_keyword = custom_niche_keyword;
-  }
-
-  ideationScheduleState.next_run_at = computeNextDailyRunLabel(
-    ideationScheduleState.daily_run_times
-  );
-
-  if (run_now) {
-    await executeContentIdeationBatch({
-      batch_size: ideationScheduleState.batch_size_per_run,
-      sources: ideationScheduleState.sources_enabled,
-      custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
-      target_channels: ideationScheduleState.target_channels,
-      auto_publish_immediately: ideationScheduleState.auto_publish_immediately,
-    });
-  }
-
-  res.json(ideationScheduleState);
+const handleUpdateIdeationScheduler = (_req: express.Request, res: express.Response) => {
+  return res.status(503).json({
+    ok: false,
+    code: "IDEATION_SCHEDULER_UNAVAILABLE",
+    error: "Ideation scheduling is disabled until a durable scheduler and verified product sources are configured.",
+  });
 };
 
 app.get("/api/functions/ideationScheduler", handleGetIdeationScheduler);
@@ -1655,168 +1580,15 @@ function buildFreeStudioSvgDataUri(
 }
 
 // B. Create & Edit Images (Supports 100% Free Mode + gemini-nano-banana-1.5 + gemini-nano-banana-2.1)
-app.post("/api/ai/generate-image", async (req, res) => {
-  const {
-    prompt = "Studio product photography of a luxury golden brass cooking pot on travertine stone",
-    aspect_ratio = "1:1",
-    style_preset = "Photorealistic Commercial Studio",
-    engine = "free",
-    image_size = "1K",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const ai = getGenAI();
-  const seed = Math.floor(100000 + Math.random() * 900000);
-
-  // 1. Try Free Default Gemini Image Model (gemini-nano-banana-1.5) when API key is available
-  if (ai && (engine === "gemini-nano-banana-1.5" || engine === "free" || image_base64)) {
-    try {
-      const parts: any[] = [];
-      if (image_base64) {
-        parts.push({
-          inlineData: {
-            data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            mimeType: image_mime_type,
-          },
-        });
-      }
-      parts.push({
-        text: `${prompt}. Style: ${style_preset}. High-converting commercial product photography.`,
-      });
-
-      const response = await ai.models.generateContent({
-        model: "gemini-nano-banana-1.5",
-        contents: { parts },
-        config: {
-          imageConfig: {
-            aspectRatio: aspect_ratio as any,
-          },
-        },
-      });
-
-      for (const part of response.candidates?.[0]?.content?.parts || []) {
-        if (part.inlineData?.data) {
-          const mime = part.inlineData.mimeType || "image/png";
-          return res.json({
-            image_url: `data:${mime};base64,${part.inlineData.data}`,
-            model: "gemini-nano-banana-1.5 (สร้างรูปฟรี)",
-            aspect_ratio,
-            is_free: true,
-          });
-        }
-      }
-    } catch {
-      // Fall through to Free Flux / Studio Generator
-    }
-  }
-
-  // 2. If user explicitly selected gemini-nano-banana-2.1, attempt it first
-  if (ai && engine === "gemini-nano-banana-2.1") {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-              mime_type: image_mime_type,
-            },
-            {
-              type: "text" as const,
-              text: `${prompt} (${style_preset})`,
-            },
-          ]
-        : `${prompt} (${style_preset})`;
-
-      const interaction = await ai.interactions.create({
-        model: "gemini-nano-banana-2.1",
-        input: inputPayload as any,
-        response_modalities: ["image", "text"],
-        generation_config: {
-          image_config: {
-            aspect_ratio,
-            image_size,
-          },
-        } as any,
-      });
-
-      for (const step of (interaction as any).steps || []) {
-        if (step.type === "model_output") {
-          const imageContent = step.content?.find((c: any) => c.type === "image");
-          if (imageContent?.data) {
-            const mime = imageContent.mime_type || "image/png";
-            return res.json({
-              image_url: `data:${mime};base64,${imageContent.data}`,
-              model: "gemini-nano-banana-2.1",
-              aspect_ratio,
-              is_free: false,
-            });
-          }
-        }
-      }
-    } catch {
-      // Automatically fall back to Free AI Image Engine so the user still gets a generated image!
-    }
-  }
-
-  // 3. Free Unlimited AI Image Engine (Pollinations Flux Server-Side Fetch -> Base64)
-  try {
-    let englishPrompt = `${prompt}, ${style_preset}, commercial product photography, studio lighting, ultra detailed, 8k`;
-    if (ai) {
-      try {
-        const trans = await ai.models.generateContent({
-          model: "gemini-3.1-flash-lite",
-          contents: `Translate and expand this product image prompt into a concise English studio photography prompt (max 35 words, plain text only): "${prompt}" with style "${style_preset}"`,
-        });
-        if (trans.text) {
-          englishPrompt = trans.text.trim();
-        }
-      } catch {
-        // keep original prompt
-      }
-    }
-
-    const dims: Record<string, { w: number; h: number }> = {
-      "1:1": { w: 768, h: 768 },
-      "9:16": { w: 576, h: 1024 },
-      "16:9": { w: 1024, h: 576 },
-      "3:4": { w: 768, h: 1024 },
-    };
-    const { w, h } = dims[aspect_ratio] || dims["1:1"];
-    const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-      englishPrompt
-    )}?width=${w}&height=${h}&seed=${seed}&nologo=true&model=flux`;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const imgResp = await fetch(fluxUrl, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (imgResp.ok) {
-      const arrayBuf = await imgResp.arrayBuffer();
-      const base64 = Buffer.from(arrayBuf).toString("base64");
-      const contentType = imgResp.headers.get("content-type") || "image/jpeg";
-      return res.json({
-        image_url: `data:${contentType};base64,${base64}`,
-        model: "voom-free-flux-ai (สร้างรูปฟรีไม่จำกัด)",
-        aspect_ratio,
-        is_free: true,
-      });
-    }
-  } catch {
-    // Fall through to Instant Studio SVG synthesizer
-  }
-
-  // 4. Instant Hermetic Fallback: Dynamic Studio Poster Data-URI (Always succeeds 100% Free)
-  const svgDataUri = buildFreeStudioSvgDataUri(prompt, style_preset, aspect_ratio, seed);
-  return res.json({
-    image_url: svgDataUri,
-    model: "voom-free-studio-ai (สร้างรูปฟรี)",
-    aspect_ratio,
-    is_free: true,
+app.post("/api/ai/generate-image", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "AI_IMAGE_PROVIDER_UNAVAILABLE",
+    error: "Image generation is disabled until a verified zero-cost provider is approved and configured. No synthetic poster is returned as generated media.",
   });
 });
 
+// C. Audio Transcription
 // C. Audio Transcription (gemini-3.5-transcribe via Interactions API)
 app.post("/api/ai/transcribe", async (req, res) => {
   const { audio_base64, mime_type = "audio/webm" } = req.body || {};
