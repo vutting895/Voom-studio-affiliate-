@@ -133,3 +133,41 @@ test("AI, media, series, and runtime configuration endpoints do not report unver
   assert.equal(serverSource.includes("studio-fallback"), false);
   assert.equal(serverSource.includes("assets.mixkit.co"), false);
 });
+
+
+test("Frontend surfaces do not render synthetic products, campaigns, approvals, or verified infrastructure claims", () => {
+  const read = (relativePath: string) => fs.readFileSync(path.join(rootDir, relativePath), "utf8");
+  const app = read("src/App.tsx");
+  const products = read("src/components/ProductManagementView.tsx");
+  const dashboard = read("src/components/DashboardView.tsx");
+  const campaigns = read("src/components/CampaignManagementView.tsx");
+  const approvals = read("src/components/AutoPilotWorkflowView.tsx");
+  const master = read("src/components/MasterControlDashboard.tsx");
+  const publish = read("functions/publishDuePosts.ts");
+  const creative = read("src/components/AiCreativeSuite.tsx");
+
+  for (const source of [app, products, dashboard, campaigns, approvals, publish, creative]) {
+    for (const marker of [
+      "vp_8849201a",
+      "Siam Brass Craft",
+      "ErgoWork Thailand",
+      "prod_shopee_brass_pot",
+      "assets.mixkit.co",
+    ]) {
+      assert.equal(source.includes(marker), false, "Synthetic frontend/runtime marker: " + marker);
+    }
+  }
+  assert.match(app, /INITIAL_DEMO_PROJECTS: VideoProject\[\] = \[\]/);
+  assert.match(app, /INITIAL_DEMO_CHANNELS: ChannelConnection\[\] = \[\]/);
+  assert.match(products, /INITIAL_PRODUCTS: ProductItem\[\] = \[\]/);
+  assert.match(dashboard, /metricsAvailable = false/);
+  assert.match(dashboard, /CAMPAIGN_SUMMARY_LIST: CampaignRecord\[\] = \[\]/);
+  assert.match(campaigns, /INITIAL_CAMPAIGNS: CampaignRecord\[\] = \[\]/);
+  assert.match(campaigns, /Campaign persistence is not configured/);
+  assert.match(approvals, /INITIAL_APPROVAL_QUEUE: ApprovalQueueItem\[\] = \[\]/);
+  assert.match(approvals, /Audit Trail Not Verified/);
+  assert.match(master, /boundaryStatus\?\.status \|\| "NOT_VERIFIED"/);
+  assert.equal(master.includes("ISOLATED_AND_VERIFIED"), false);
+  assert.equal(publish.includes("assets.mixkit.co"), false);
+  assert.equal(creative.includes("assets.mixkit.co"), false);
+});
