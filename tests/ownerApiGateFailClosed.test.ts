@@ -14,15 +14,15 @@ const ownerGateBlock = serverSource.slice(start, end);
 
 test("owner API gate fails closed when the configured owner is missing in every environment", () => {
   assert.match(ownerGateBlock, /AUTH_OWNER_NOT_CONFIGURED/);
-  assert.match(ownerGateBlock, /status\\(503\\)/);
-  assert.doesNotMatch(ownerGateBlock, /NODE_ENV\\s*!==\\s*"production"/);
+  assert.match(ownerGateBlock, /status\(503\)/);
+  assert.doesNotMatch(ownerGateBlock, /NODE_ENV\s*!==\s*"production"/);
   assert.doesNotMatch(ownerGateBlock, /00000000-0000-4000-8000-000000000000/);
-  assert.doesNotMatch(ownerGateBlock, /developer@voomstudio\\.local/);
-  assert.doesNotMatch(ownerGateBlock, /req\\.path\\.startsWith\\("\\/git\\\/"\\)/);
+  assert.doesNotMatch(ownerGateBlock, /developer@voomstudio\.local/);
+  assert.doesNotMatch(ownerGateBlock, /req\.path\.startsWith\("\/git\/"\)/);
 });
 
 test("only the explicitly public persistence health route bypasses owner API authentication", () => {
-  assert.match(ownerGateBlock, /isPublicApiRoute\\(req\\.method, req\\.path\\)/);
+  assert.match(ownerGateBlock, /isPublicApiRoute\(req\.method, req\.path\)/);
   assert.match(ownerGateBlock, /verifySupabaseUser/);
   assert.match(ownerGateBlock, /isConfiguredWorkspaceOwner/);
 });
