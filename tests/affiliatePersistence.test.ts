@@ -280,13 +280,24 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
     "video_projects",
     {
       id: "vp_1",
+      owner_id: "attacker-controlled-owner",
+      created_by_id: "attacker-controlled-creator",
       product_name: "Serum",
       auto_post: true,
     },
     "owner_tenant_a"
   );
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedProject.created_by_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
+  assert.throws(
+    () => sanitizeEntityRowForPersistence("video_projects", { id: "vp_missing_owner" }, ""),
+    /Verified authenticated owner ID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /Verified authenticated owner ID is required/
+  );
 
   configurePersistence();
   assert.equal(
