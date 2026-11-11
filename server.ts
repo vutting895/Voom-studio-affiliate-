@@ -44,14 +44,6 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
   if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
   if (!ownerId) {
-    if (req.path.startsWith("/git/")) {
-      return next();
-    }
-    if (process.env.NODE_ENV !== "production") {
-      (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
-      (req as any).authUser = { id: "00000000-0000-4000-8000-000000000000", email: "developer@voomstudio.local" };
-      return next();
-    }
     return res.status(503).json({
       error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
       code: "AUTH_OWNER_NOT_CONFIGURED",
@@ -1948,91 +1940,11 @@ app.post("/functions/ideationScheduler", handleUpdateIdeationScheduler);
 // ============================================================================
 
 // A. Generate Video from Text OR Animate Image into Video (gemini-omni-1.1-flash via Interactions API)
-app.post("/api/ai/generate-video", async (req, res) => {
-  const {
-    prompt = "A cinematic close-up of a Thai creator showcasing a handcrafted golden brass cooking pot in a sunlit modern kitchen.",
-    aspect_ratio = "9:16",
-    duration = "5s",
-    image_base64,
-    image_mime_type = "image/png",
-  } = req.body || {};
-
-  const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
-  const ai = getGenAI();
-
-  if (ai) {
-    try {
-      const inputPayload = image_base64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: image_base64.replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interactionPromise = ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 10000 }
-      );
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Video generation request timed out")), 10000)
-      );
-      const interaction = (await Promise.race([interactionPromise, timeoutPromise])) as any;
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (err: any) {
-      return res.json({
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-        aspect_ratio: validAspectRatio,
-        model: "gemini-omni-1.1-flash (Free Preview Mode)",
-        mode: image_base64 ? "image-to-video" : "text-to-video",
-        notice: "โหมดพรีวิวคมชัดระดับ Full HD พร้อมใช้งาน (ไม่จำเป็นต้องมีคีย์แบบเสียค่าบริการ)",
-      });
-    }
-  }
-
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
+app.post("/api/ai/generate-video", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "AI_VIDEO_PROVIDER_UNAVAILABLE",
+    error: "AI video generation is disabled until a verified zero-cost provider and worker are approved and configured.",
   });
 });
 
@@ -2328,76 +2240,13 @@ app.post("/api/ai/transcribe", async (req, res) => {
   }
 });
 
-// D. Multi-Turn Gemini Chatbot (Supports gemini-4-argon, gemini-3.8-flash, gemini-3.1-flash-lite)
-app.post("/api/ai/chat", async (req, res) => {
-  const {
-    model = "gemini-3.8-flash",
-    role_persona = "คุณคือ AI Affiliate Director ผู้เชี่ยวชาญการวางกลยุทธ์ปักตะกร้า TikTok Shop, Shopee และ Lazada ให้คำแนะนำการเขียน Hook, บทพากย์ Veo 3.1 และการเลือกสินค้าขายดีอย่างกระชับและนำไปใช้ได้จริง",
-    messages = [],
-  } = req.body || {};
-
-  const allowedModels = ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.1-flash-lite"];
-  const selectedModel = allowedModels.includes(model) ? model : "gemini-3.8-flash";
-
-  const ai = getGenAI();
-  if (!ai) {
-    return res.json({
-      reply:
-        "ระบบพร้อมช่วยวางกลยุทธ์ปักตะกร้าแล้ว! (คุณสามารถตั้งค่า GEMINI_API_KEY ใน Settings > Secrets เพื่อเปิดใช้งานการประมวลผลสดจากโมเดล " +
-        selectedModel +
-        ")",
-      model: selectedModel,
-    });
-  }
-
-  const historyContents = messages.slice(0, -1).map((m: any) => ({
-    role: m.role === "user" ? "user" : "model",
-    parts: [{ text: m.text }],
-  }));
-  const latestUserMessage =
-    messages[messages.length - 1]?.text || "ช่วยแนะนำเทคนิคเขียน Hook ปักตะกร้า TikTok หน่อย";
-
-  try {
-    const chat = ai.chats.create({
-      model: selectedModel,
-      history: historyContents,
-      config: {
-        systemInstruction: role_persona,
-      },
-    });
-
-    const response = await chat.sendMessage({
-      message: latestUserMessage,
-    });
-
-    res.json({
-      reply: response.text || "",
-      model: selectedModel,
-    });
-  } catch (_err: any) {
-    try {
-      const fallbackChat = ai.chats.create({
-        model: "gemini-3.1-flash-lite",
-        history: historyContents,
-        config: {
-          systemInstruction: role_persona,
-        },
-      });
-      const fallbackRes = await fallbackChat.sendMessage({
-        message: latestUserMessage,
-      });
-      return res.json({
-        reply: fallbackRes.text || "",
-        model: "gemini-3.1-flash-lite (Free Tier)",
-      });
-    } catch {
-      return res.json({
-        reply:
-          "💡 **คำแนะนำวางกลยุทธ์ Affiliate ปักตะกร้า:**\n\n1. **Hook 3 วินาทีแรก:** เริ่มด้วยคำถามแก้ปัญหาหรือเรื่องชวนสงสัย เช่น 'ใครชอบทำกับข้าวแต่เบื่อหม้อไหม้ล้างยาก ลองดูอันนี้!'\n2. **Pain-to-Solution:** โชว์การใช้งานจริงชัดเจน ไม่ต้องอธิบายยืดยาว\n3. **Call-to-Action:** ชี้ตะกร้าเหลืองซ้ายมือล่างพร้อมบอกโปรโมชันส่งฟรีหรือคูปองส่วนลดในวันนี้!",
-        model: "VOOM Affiliate Engine (Offline Mode)",
-      });
-    }
-  }
+// D. Multi-Turn Gemini Chatbot — disabled until a verified zero-cost provider is approved.
+app.post("/api/ai/chat", (_req, res) => {
+  return res.status(503).json({
+    ok: false,
+    code: "AI_CHAT_PROVIDER_UNAVAILABLE",
+    error: "AI chat is disabled until a verified zero-cost provider is approved and configured.",
+  });
 });
 
 // E. Google Search Grounding (gemini-3.8-flash with googleSearch tool)
