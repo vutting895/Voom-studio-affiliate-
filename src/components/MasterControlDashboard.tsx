@@ -248,7 +248,7 @@ export const MasterControlDashboard: React.FC<MasterControlDashboardProps> = ({
             </div>
           </div>
           <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-3 border-t border-zinc-800/70">
-            <span>GPU Ephemeral Workers (P100/T4)</span>
+            <span>Worker runtime not verified</span>
             <button
               onClick={() => onNavigate("analytics")}
               className="text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer font-medium"
@@ -260,70 +260,64 @@ export const MasterControlDashboard: React.FC<MasterControlDashboardProps> = ({
         </div>
       </div>
 
-      {/* Database Boundary Isolation Panel (Requirement: ตรวจสอบขอบเขตฐานข้อมูลให้แยกจาก NOVA) */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-[#0E131C] p-6">
+      {/* Database Boundary Isolation Panel */}
+      <div className="rounded-2xl border border-amber-500/30 bg-[#0E131C] p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white">
-                  การตรวจสอบขอบเขตฐานข้อมูลแยกจากระบบ NOVA (Database Scope Isolation)
+                  การตรวจสอบขอบเขตฐานข้อมูล Affiliate
                 </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-500/40">
-                  {boundaryStatus?.status || "ISOLATED_AND_VERIFIED"}
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-900/60 text-amber-300 border border-amber-500/40">
+                  {boundaryStatus?.status || "NOT_VERIFIED"}
                 </span>
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
-                ยืนยันการแยก Namespace, ตาราง Entity ทั้ง 10 ตาราง และ Storage Bucket ของ VOOM ออกจาก NOVA อย่างเด็ดขาด
+                ยังไม่มีหลักฐานยืนยันการแยกฐานข้อมูล ตาราง Entity, RLS และ Storage Bucket ครบถ้วน
               </p>
             </div>
           </div>
-
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-            <Database className="w-4 h-4 text-emerald-400" />
-            <span>Scope: voom_affiliate_engine</span>
+            <Database className="w-4 h-4 text-amber-400" />
+            <span>Namespace: {boundaryStatus?.namespace || "affiliate_pending_isolation"}</span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs">
           <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-            <p className="font-semibold text-zinc-300 mb-1">1. Multi-Tenant Tenant Isolation</p>
+            <p className="font-semibold text-zinc-300 mb-1">1. Domain Tables & RLS</p>
             <p className="text-zinc-400 leading-relaxed">
-              ทุกตารางบังคับฟิลด์ <code className="text-cyan-300">owner_id</code> และเปิดใช้ Row-Level Security
-              (RLS) ป้องกันข้อมูลปะปนหรือรั่วไหลข้ามระบบ
+              ตารางที่คาดหวัง {boundaryStatus?.tables_expected?.length ?? 10} ตาราง · ตรวจสอบแล้ว {boundaryStatus?.tables_verified?.length ?? 0} ตาราง
             </p>
-            <div className="mt-3 flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>RLS Enforced on 10 Entity Tables</span>
+            <div className="mt-3 flex items-center gap-1.5 text-amber-400 text-[11px] font-semibold">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>NOT VERIFIED</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-            <p className="font-semibold text-zinc-300 mb-1">2. Media Storage Bucket Boundary</p>
+            <p className="font-semibold text-zinc-300 mb-1">2. Media Storage</p>
             <p className="text-zinc-400 leading-relaxed">
-              ไฟล์วิดีโอและภาพถูกจัดเก็บใน Bucket เฉพาะ <code className="text-cyan-300">voom-media</code>
-              แยกเส้นทางโฟลเดอร์ตาม <code className="text-zinc-300">owner_id/project_id/</code>
+              Bucket {boundaryStatus?.storage_bucket || "voom-media"} และ Owner Path Isolation ยังไม่ได้รับการตรวจสอบจาก Runtime
             </p>
-            <div className="mt-3 flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Isolated Bucket: voom-media</span>
+            <div className="mt-3 flex items-center gap-1.5 text-amber-400 text-[11px] font-semibold">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>{boundaryStatus?.storage_bucket_status || "NOT_VERIFIED"}</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800/80">
-            <p className="font-semibold text-zinc-300 mb-1">3. Firestore Database Separation</p>
+            <p className="font-semibold text-zinc-300 mb-1">3. Separation from NOVA</p>
             <p className="text-zinc-400 leading-relaxed">
-              เชื่อมต่อ Firestore Database ID ประจำแอปโดยตรง
-              <span className="block truncate text-zinc-300 mt-1 font-mono text-[10px]">
-                ai-studio-voomautomarketin-f85ba1f8...
-              </span>
+              {boundaryStatus?.nova_separation?.reason || "การแยกขอบเขตระดับฐานข้อมูลยังไม่ได้รับการยืนยัน"}
             </p>
-            <div className="mt-3 flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>No NOVA Shared Table Bleed</span>
+            <div className="mt-3 flex items-center gap-1.5 text-amber-400 text-[11px] font-semibold">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>{boundaryStatus?.nova_separation?.isolated ? "VERIFIED" : "NOT VERIFIED"}</span>
             </div>
           </div>
         </div>
@@ -340,7 +334,7 @@ export const MasterControlDashboard: React.FC<MasterControlDashboardProps> = ({
               แสดงสถานะการส่งต่องานจากสินค้าจนถึงคิวเผยแพร่ พร้อมกลไกความปลอดภัยแบบ Fail-Closed
             </p>
           </div>
-          <span className="text-xs font-mono text-cyan-400">STATUS: ACTIVE &amp; STABLE</span>
+          <span className="text-xs font-mono text-cyan-400">STATUS: NOT READY</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
