@@ -23,7 +23,7 @@ class ManifestTests(unittest.TestCase):
 
     def create(self, **overrides):
         values = {
-            "backup_dir": str(self.root), "project": "NOVA",
+            "backup_dir": str(self.root), "project": "Affiliate",
             "project_ref": "rovhmjeowracayicbqij", "roles": "roles.sql",
             "schema": "schema.sql", "data": "data.sql", "overwrite": False,
             "migration_history_schema": None, "migration_history_data": None,
