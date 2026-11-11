@@ -97,45 +97,34 @@ export function getCurrentThailandTimeHHMM(): {
 }
 
 /**
- * Evaluates whether a `ScheduledPost` record with `status === 'queued'` has reached its `scheduled_at` time.
- * Supports:
- * - Empty or immediate markers ("ทันที", "now")
- * - Full ISO-8601 timestamps (e.g. "2026-10-31T08:00:00Z")
- * - Thailand daily time slots in HH:mm format (e.g. "08:00", "12:00", "20:30", "23:00")
+ * Fail-closed due-time check. Missing, immediate, malformed, and timezone-less
+ * timestamps are never treated as due. The legacy force flag is ignored.
  */
 export function isScheduledPostDueNow(
   scheduledAt?: string,
-  forceAllQueued?: boolean
+  _forceAllQueued?: boolean
 ): boolean {
-  if (forceAllQueued) return true;
-  if (
-    !scheduledAt ||
-    scheduledAt.trim() === "" ||
-    scheduledAt.includes("ทันที") ||
-    scheduledAt.toLowerCase() === "now"
-  ) {
-    return true;
+  if (typeof scheduledAt !== "string" || scheduledAt.trim() === "") return false;
+  const value = scheduledAt.trim();
+
+  // Full ISO timestamp must include an explicit timezone.
+  const isoWithTimezone =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+  if (isoWithTimezone.test(value)) {
+    const parsedMs = Date.parse(value);
+    return Number.isFinite(parsedMs) && parsedMs <= Date.now();
   }
 
-  // 1. Check full ISO date/timestamp
-  if (scheduledAt.includes("-") || scheduledAt.includes("T") || scheduledAt.includes("/")) {
-    const parsedMs = Date.parse(scheduledAt);
-    if (!Number.isNaN(parsedMs)) {
-      return parsedMs <= Date.now();
-    }
-  }
-
-  // 2. Check Thailand HH:mm time slot (UTC+7)
-  const hhmmMatch = scheduledAt.trim().match(/^(\d{1,2}):(\d{2})/);
+  // Thailand daily schedule slot. Require exact HH:mm; do not accept trailing text.
+  const hhmmMatch = /^(?:[01]\d|2[0-3]):[0-5]\d$/.exec(value);
   if (hhmmMatch) {
-    const slotHour = Number(hhmmMatch[1]);
-    const slotMinute = Number(hhmmMatch[2]);
-    const slotTotalMinutes = slotHour * 60 + slotMinute;
+    const [hours, minutes] = value.split(":").map(Number);
+    const slotTotalMinutes = hours * 60 + minutes;
     const { totalMinutes } = getCurrentThailandTimeHHMM();
     return slotTotalMinutes <= totalMinutes;
   }
 
-  return true;
+  return false;
 }
 
 /**
