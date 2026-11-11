@@ -215,12 +215,8 @@ export async function publishDuePosts(params: {
     if (idx === -1) continue;
 
     const parentProject = videoProjects.find((vp) => vp.id === post.project_id);
-    const resolvedVideoUrl =
-      post.video_url ||
-      parentProject?.video_url ||
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4";
-    const resolvedProductName =
-      post.product_name || parentProject?.product_name || "สินค้าปักตะกร้า";
+    const resolvedVideoUrl = post.video_url || parentProject?.video_url || "";
+    const resolvedProductName = post.product_name || parentProject?.product_name || "";
     const resolvedCaption =
       post.caption ||
       (post.platform === "youtube"
@@ -230,7 +226,7 @@ export async function publishDuePosts(params: {
         : post.platform === "facebook"
         ? parentProject?.caption_facebook
         : parentProject?.caption_tiktok) ||
-      resolvedProductName;
+      "";
 
     const dispatchResult = await dispatchPlatformVideoPost({
       platform: post.platform,
