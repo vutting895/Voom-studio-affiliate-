@@ -28,11 +28,11 @@ export async function verifySupabaseAccessToken(
   accessToken: string,
   options: SupabaseAuthOptions = {}
 ): Promise<VerifiedSupabaseUser | null> {
-  if (!accessToken || accessToken.length > 16_384 || /\\s/.test(accessToken)) {
+  if (!accessToken || accessToken.length > 16_384 || /\s/.test(accessToken)) {
     return null;
   }
 
-  const supabaseUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").replace(/\\/+$/, "");
+  const supabaseUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
   const publicApiKey =
     options.publicApiKey ??
     process.env.SUPABASE_PUBLISHABLE_KEY ??
@@ -90,7 +90,7 @@ export async function verifySupabaseAccessToken(
 export function requireSupabaseAuth(options: SupabaseAuthOptions = {}) {
   return async (req: AuthenticatedAffiliateRequest, res: ExpressResponse, next: NextFunction) => {
     const authorization = req.header("authorization") || "";
-    const match = /^Bearer ([^\\s]+)$/i.exec(authorization);
+    const match = /^Bearer ([^\s]+)$/i.exec(authorization);
     if (!match) {
       return res.status(401).json({ error: "Authentication required", code: "AUTH_REQUIRED" });
     }
