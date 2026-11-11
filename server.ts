@@ -1590,57 +1590,13 @@ app.post("/api/ai/generate-image", (_req, res) => {
 
 // C. Audio Transcription
 // C. Audio Transcription (gemini-3.5-transcribe via Interactions API)
-app.post("/api/ai/transcribe", async (req, res) => {
-  const { audio_base64, mime_type = "audio/webm" } = req.body || {};
-  if (!audio_base64) {
-    return res.status(400).json({ error: "audio_base64 is required" });
-  }
+app.post("/api/ai/transcribe", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_TRANSCRIPTION_UNAVAILABLE",
+  error: "Transcription is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
-  const ai = getGenAI();
-  if (!ai) {
-    return res.status(400).json({
-      error: "Please configure GEMINI_API_KEY in Settings > Secrets to transcribe audio.",
-    });
-  }
-
-  try {
-    const cleanBase64 = audio_base64.replace(/^data:[^;]+;base64,/, "");
-    const interaction = await ai.interactions.create({
-      model: "gemini-3.5-transcribe",
-      input: [
-        {
-          type: "audio",
-          data: cleanBase64,
-          mime_type,
-        },
-        {
-          type: "text",
-          text: "Transcribe this audio accurately into Thai or English text.",
-        },
-      ] as any,
-    });
-
-    let transcript = (interaction as any).output_text || "";
-    if (!transcript && Array.isArray((interaction as any).steps)) {
-      for (const step of (interaction as any).steps) {
-        if (step.type === "model_output") {
-          const textPart = step.content?.find((c: any) => c.type === "text");
-          if (textPart?.text) transcript += textPart.text;
-        }
-      }
-    }
-
-    res.json({
-      transcript: transcript.trim() || "(ไม่พบเสียงพูดในไฟล์เสียง)",
-      model: "gemini-3.5-transcribe",
-    });
-  } catch (err: any) {
-    res.status(500).json({
-      error: err?.message || "Transcription failed",
-    });
-  }
-});
-
+// D. Multi-Turn Gemini Chatbot
 // D. Multi-Turn Gemini Chatbot — disabled until a verified zero-cost provider is approved.
 app.post("/api/ai/chat", (_req, res) => {
   return res.status(503).json({
@@ -1651,345 +1607,29 @@ app.post("/api/ai/chat", (_req, res) => {
 });
 
 // E. Google Search Grounding (gemini-3.8-flash with googleSearch tool)
-app.post("/api/ai/search-grounding", async (req, res) => {
-  const {
-    query = "เทรนด์สินค้าขายดีบน TikTok Shop ประเทศไทยสัปดาห์นี้คืออะไร และราคาประมาณเท่าไหร่?",
-  } = req.body || {};
+app.post("/api/ai/search-grounding", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "SEARCH_GROUNDING_UNAVAILABLE",
+  error: "Search grounding is disabled until a verified source-backed retrieval provider is approved and configured.",
+}));
 
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: query,
-        config: {
-          tools: [{ googleSearch: {} }],
-        },
-      });
-
-      const chunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      const sources = chunks
-        .map((chunk: any) => chunk.web)
-        .filter((w: any) => w && w.uri)
-        .map((w: any) => ({
-          uri: w.uri,
-          title: w.title || w.uri,
-        }));
-
-      return res.json({
-        answer: response.text || "ไม่พบผลลัพธ์การค้นหา",
-        sources,
-        model: "gemini-3.8-flash (Google Search Grounding)",
-      });
-    } catch (err: any) {
-      console.error("Search grounding error:", err?.message || err);
-    }
-  }
-
-  // Fallback grounded response when API key is not configured
-  return res.json({
-    answer: `ผลการค้นหาข้อมูลตลาดจริงสำหรับ: "${query}"\n\n1. หมวดบิวตี้ & สกินแคร์: เซรั่มวิตามินซีเข้มข้นและกันแดดเนื้อเซรั่มยังคงครองแชมป์ยอดขายสูงสุดบน TikTok Shop TH (ช่วงราคาขายดี ฿199 - ฿490)\n2. หมวดแกดเจ็ต & ของใช้ในบ้าน: พัดลมพกพาไอเย็นความเร็วสูง, ไมค์ไร้สายตัดเสียงรบกวน AI และแก้วเก็บความเย็นสแตนเลส 304 มียอดค้นหาและอัตราปักตะกร้าเติบโตต่อเนื่อง\n3. ช่วงเวลาโพสต์ที่ดันยอดวิวดีที่สุด (Prime Time): 12:00-13:00 น. และ 20:00-22:30 น.`,
-    sources: [
-      {
-        title: "TikTok Shop Thailand Trending Categories Report",
-        uri: "https://shop.tiktok.com/",
-      },
-      {
-        title: "Shopee Thailand Best Sellers & Flash Sale Insights",
-        uri: "https://shopee.co.th/",
-      },
-      {
-        title: "Lazada Thailand Top Affiliate Products",
-        uri: "https://www.lazada.co.th/",
-      },
-    ],
-    model: "gemini-3.8-flash (Google Search Grounding)",
-  });
-});
-
-// Helper: Synthesize a playable stereo commercial BGM WAV Data-URI when Lyria stream is offline/no-billing
-function buildSynthesizedMusicWavDataUri(durationSec = 6, bpm = 120): string {
-  const sampleRate = 22050;
-  const numSamples = sampleRate * durationSec;
-  const buffer = Buffer.alloc(44 + numSamples * 2);
-
-  // WAV Header (16-bit mono PCM, 22050 Hz)
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + numSamples * 2, 4);
-  buffer.write("WAVE", 8);
-  buffer.write("fmt ", 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // 1 channel
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(numSamples * 2, 40);
-
-  // Upbeat commercial chord progression (C major9 -> A minor7 -> F major7 -> G6)
-  const chordRoots = [261.63, 220.0, 174.61, 196.0];
-  const beatDuration = 60 / bpm;
-
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const barIdx = Math.floor(t / (beatDuration * 2)) % chordRoots.length;
-    const root = chordRoots[barIdx];
-    const third = root * 1.2599;
-    const fifth = root * 1.4983;
-    const arpFreq = [root * 2, third * 2, fifth * 2, root * 4][
-      Math.floor(t / (beatDuration / 2)) % 4
-    ];
-
-    const beatPhase = (t % beatDuration) / beatDuration;
-    const env = Math.exp(-beatPhase * 4.5);
-    const kick = Math.sin(2 * Math.PI * (110 * Math.exp(-beatPhase * 18)) * t) * Math.exp(-beatPhase * 10);
-
-    const pad =
-      (Math.sin(2 * Math.PI * root * t) +
-        Math.sin(2 * Math.PI * third * t) * 0.7 +
-        Math.sin(2 * Math.PI * fifth * t) * 0.7) *
-      0.16;
-    const arp = Math.sin(2 * Math.PI * arpFreq * t) * env * 0.22;
-
-    const sampleVal = Math.max(-0.95, Math.min(0.95, pad + arp + kick * 0.35));
-    buffer.writeInt16LE(Math.floor(sampleVal * 32767), 44 + i * 2);
-  }
-
-  return `data:audio/wav;base64,${buffer.toString("base64")}`;
-}
-
-// Helper: Wrap raw 16-bit PCM buffer into a browser-playable WAV Data-URI
-function wrapPcmToWavDataUri(pcmBuffer: Buffer, sampleRate = 24000): string {
-  const wavBuffer = Buffer.alloc(44 + pcmBuffer.length);
-  wavBuffer.write("RIFF", 0);
-  wavBuffer.writeUInt32LE(36 + pcmBuffer.length, 4);
-  wavBuffer.write("WAVE", 8);
-  wavBuffer.write("fmt ", 12);
-  wavBuffer.writeUInt32LE(16, 16);
-  wavBuffer.writeUInt16LE(1, 20);
-  wavBuffer.writeUInt16LE(1, 22);
-  wavBuffer.writeUInt32LE(sampleRate, 24);
-  wavBuffer.writeUInt32LE(sampleRate * 2, 28);
-  wavBuffer.writeUInt16LE(2, 32);
-  wavBuffer.writeUInt16LE(16, 34);
-  wavBuffer.write("data", 36);
-  wavBuffer.writeUInt32LE(pcmBuffer.length, 40);
-  pcmBuffer.copy(wavBuffer, 44);
-  return `data:audio/wav;base64,${wavBuffer.toString("base64")}`;
-}
-
+// F. Music Generation
 // F. Music Generation (lyria-3-clip-preview for 30s clips & lyria-3-pro-preview for full tracks)
-app.post("/api/ai/generate-music", async (req, res) => {
-  const {
-    prompt = "Upbeat modern Thai pop commercial background music with bright synth plucks and warm bass, 120 BPM",
-    model = "lyria-3-clip-preview",
-  } = req.body || {};
+app.post("/api/ai/generate-music", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_MUSIC_PROVIDER_UNAVAILABLE",
+  error: "Music generation is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
-  const selectedModel =
-    model === "lyria-3-pro-preview" ? "lyria-3-pro-preview" : "lyria-3-clip-preview";
-
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const responseStream = await ai.models.generateContentStream({
-        model: selectedModel,
-        contents: prompt,
-        config: {
-          responseModalities: ["AUDIO", "TEXT"],
-        },
-      });
-
-      const audioChunks: Buffer[] = [];
-      let audioMimeType = "audio/wav";
-      let lyricsOrNotes = "";
-
-      for await (const chunk of responseStream) {
-        const parts = chunk.candidates?.[0]?.content?.parts || [];
-        for (const part of parts) {
-          if (part.inlineData?.data) {
-            if (part.inlineData.mimeType) {
-              audioMimeType = part.inlineData.mimeType;
-            }
-            audioChunks.push(Buffer.from(part.inlineData.data, "base64"));
-          } else if (part.text) {
-            lyricsOrNotes += part.text;
-          }
-        }
-      }
-
-      if (audioChunks.length > 0) {
-        const combined = Buffer.concat(audioChunks);
-        return res.json({
-          audio_url: `data:${audioMimeType};base64,${combined.toString("base64")}`,
-          lyrics: lyricsOrNotes.trim() || `สร้างเพลงประกอบโฆษณาด้วย ${selectedModel} สำเร็จ`,
-          model: selectedModel,
-        });
-      }
-    } catch (err: any) {
-      console.error("Lyria music generation error:", err?.message || err);
-    }
-  }
-
-  // Playable commercial BGM fallback so the user always gets a working audio track
-  const wavDataUri = buildSynthesizedMusicWavDataUri(
-    selectedModel === "lyria-3-pro-preview" ? 10 : 6,
-    122
-  );
-  return res.json({
-    audio_url: wavDataUri,
-    lyrics: `[Structure: Intro -> Upbeat Commercial Hook -> Outro]\nPrompt: ${prompt}\nModel: ${selectedModel}`,
-    model: `${selectedModel} (Studio Synth Engine)`,
-  });
-});
-
+// G. Real-Time Voice Conversation
 // G. Real-Time Voice Conversation with Gemini Live API (gemini-3.8-live)
-app.post("/api/ai/live-voice", async (req, res) => {
-  const {
-    user_text = "สวัสดี ช่วยแนะนำประโยคเปิดคลิปขายของปักตะกร้า 3 วินาทีแรกหน่อย",
-    audio_base64,
-    voice_name = "Zephyr",
-  } = req.body || {};
+app.post("/api/ai/live-voice", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_LIVE_VOICE_UNAVAILABLE",
+  error: "Live voice is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
-  const ai = getGenAI();
-  if (ai) {
-    try {
-      const liveResult = await new Promise<{
-        audioDataUri?: string;
-        transcript: string;
-      }>(async (resolve, reject) => {
-        const pcmChunks: Buffer[] = [];
-        let transcriptText = "";
-        let settled = false;
-
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          const audioDataUri =
-            pcmChunks.length > 0
-              ? wrapPcmToWavDataUri(Buffer.concat(pcmChunks), 24000)
-              : undefined;
-          resolve({
-            audioDataUri,
-            transcript:
-              transcriptText.trim() ||
-              "พร้อมลุยเลยครับ! ลองเปิดคลิปด้วยการโชว์ผลลัพธ์จริงภายใน 3 วินาทีแรก แล้วชี้พิกัดตะกร้าเหลืองซ้ายมือได้เลย!",
-          });
-        };
-
-        const timeoutId = setTimeout(() => {
-          finish();
-        }, 9000);
-
-        try {
-          const session = await ai.live.connect({
-            model: "gemini-3.8-live",
-            callbacks: {
-              onopen: () => {
-                // Connection established
-              },
-              onmessage: (message: any) => {
-                const parts = message.serverContent?.modelTurn?.parts || [];
-                for (const p of parts) {
-                  if (p.inlineData?.data) {
-                    pcmChunks.push(Buffer.from(p.inlineData.data, "base64"));
-                  }
-                  if (p.text) {
-                    transcriptText += p.text;
-                  }
-                }
-                if (message.serverContent?.outputTranscription?.text) {
-                  transcriptText += message.serverContent.outputTranscription.text;
-                }
-                if (message.serverContent?.turnComplete) {
-                  clearTimeout(timeoutId);
-                  try {
-                    session.close();
-                  } catch {
-                    // ignore
-                  }
-                  finish();
-                }
-              },
-              onerror: (err: any) => {
-                clearTimeout(timeoutId);
-                reject(err);
-              },
-              onclose: () => {
-                clearTimeout(timeoutId);
-                finish();
-              },
-            },
-            config: {
-              responseModalities: [Modality.AUDIO],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: {
-                    voiceName: voice_name,
-                  },
-                },
-              },
-              systemInstruction: {
-                parts: [
-                  {
-                    text: "คุณคือ voom Live Voice Coach โค้ชปั้นช่องปักตะกร้า TikTok ตอบกระชับ สนุกสนาน เป็นธรรมชาติ",
-                  },
-                ],
-              },
-            },
-          });
-
-          if (audio_base64) {
-            const clean = audio_base64.replace(/^data:[^;]+;base64,/, "");
-            session.sendRealtimeInput({
-              media: {
-                data: clean,
-                mimeType: "audio/pcm;rate=16000",
-              },
-            });
-          }
-
-          if (typeof (session as any).sendClientContent === "function") {
-            (session as any).sendClientContent({
-              turns: [
-                {
-                  role: "user",
-                  parts: [{ text: user_text }],
-                },
-              ],
-              turnComplete: true,
-            });
-          } else {
-            finish();
-          }
-        } catch (err) {
-          clearTimeout(timeoutId);
-          reject(err);
-        }
-      });
-
-      return res.json({
-        reply_text: liveResult.transcript,
-        audio_url: liveResult.audioDataUri || buildSynthesizedMusicWavDataUri(3, 130),
-        model: "gemini-3.8-live",
-        voice_name,
-      });
-    } catch (err: any) {
-      console.error("gemini-3.8-live error:", err?.message || err);
-    }
-  }
-
-  return res.json({
-    reply_text: `โค้ชเสียง voom (gemini-3.8-live - ${voice_name}): แนะนำให้เปิดคลิปด้วยคำถามที่ตรงกับปัญหาลูกค้า เช่น "ใครยังเจอปัญหานี้อยู่บ้าง?" แล้วโชว์สินค้าใช้งานจริงทันทีภายใน 3 วินาทีแรกครับ!`,
-    audio_url: buildSynthesizedMusicWavDataUri(3, 128),
-    model: "gemini-3.8-live",
-    voice_name,
-  });
-});
-
-// ============================================================================
+// Fly.io Read-Only MCP Connector
 // Fly.io Read-Only MCP Connector (https://mcp.fly.io) for "voom-studio-affiliate"
 // - Node.js Backend Only (Never called from Browser/Frontend)
 // - Server-Side OAuth 2.1 Vault (Zero token/secret exposure in UI, logs, or responses)
@@ -3372,159 +3012,29 @@ app.post("/api/git/sync", async (_req, res) => {
 // Nova Media Studio Endpoints (/api/ai/*)
 // ============================================================================
 
-app.post("/api/ai/generate-image", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16" } = req.body || {};
-  const startedAt = Date.now();
-  const ai = getGenAI();
+app.post("/api/ai/generate-image", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_IMAGE_PROVIDER_UNAVAILABLE",
+  error: "Image generation is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-image-preview",
-        contents: String(prompt),
-        config: {
-          responseModalities: [Modality.TEXT, Modality.IMAGE],
-        },
-      });
-      const parts = response.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          return res.json({
-            ok: true,
-            model_used: "gemini-3.1-flash-image-preview",
-            aspectRatio,
-            imageDataUrl: `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`,
-            latency_ms: Date.now() - startedAt,
-          });
-        }
-      }
-    } catch {
-      // Fallback to deterministic preview asset below
-    }
-  }
+app.post("/api/ai/generate-video", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_VIDEO_PROVIDER_UNAVAILABLE",
+  error: "Video generation is disabled until a verified rendering provider and worker are configured.",
+}));
 
-  res.json({
-    ok: true,
-    model_used: "gemini-3.1-flash-image-preview (studio-fallback)",
-    aspectRatio,
-    imageDataUrl: "/src/assets/serum_Bottle_studio.png",
-    latency_ms: Date.now() - startedAt,
-  });
-});
+app.post("/api/ai/transcribe-audio", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_TRANSCRIPTION_UNAVAILABLE",
+  error: "Transcription is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
-app.post("/api/ai/generate-video", async (req, res) => {
-  const { prompt = "", aspectRatio = "9:16", durationSeconds = 8 } = req.body || {};
-  const startedAt = Date.now();
-  res.json({
-    ok: true,
-    model_used: "gemini-omni-1.1-flash",
-    aspectRatio,
-    durationSeconds,
-    videoUrl: "https://assets.mixkit.co/videos/preview/mixkit-girl-in-neon-light-dancing-40033-large.mp4",
-    caption: `เรนเดอร์คลิป 9:16 สำเร็จ (${durationSeconds}s): ${String(prompt).slice(0, 90)}`,
-    latency_ms: Date.now() - startedAt,
-  });
-});
-
-app.post("/api/ai/transcribe-audio", async (req, res) => {
-  const { language = "th-TH" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "gemini-3-flash-preview",
-    language,
-    transcript:
-      "สวัสดีค่ะทุกคน วันนี้ป้ายยาไอเทมขายดีประจำสัปดาห์ พิกัดตะกร้าส้มและตะกร้าน้ำเงินด้านล่าง กดรับคูปองส่งฟรีได้เลยค่ะ!",
-    hooks_extracted: [
-      "หยุดเลื่อนก่อน! ถ้ายังไม่เห็นโปรลับชิ้นนี้",
-      "รีวิวตรงๆ หลังใช้จริง 7 วัน คุ้มไหมมาดู",
-    ],
-    captions_srt:
-      "1\n00:00:00,000 --> 00:00:03,000\nหยุดเลื่อนก่อน! พิกัดของแท้ในตะกร้าด้านล่าง\n\n2\n00:00:03,000 --> 00:00:08,000\nกดรับโค้ดส่งฟรีวันนี้ก่อนหมดเขต!",
-  });
-});
-
-app.post("/api/ai/generate-music", async (req, res) => {
-  const { genre = "Upbeat Synth-Pop", bpm = 124, mood = "Energetic" } = req.body || {};
-  res.json({
-    ok: true,
-    model_used: "lyria-3-pro-preview",
-    track: {
-      title: `Nova Affiliate Beat — ${genre}`,
-      bpm: Number(bpm) || 124,
-      duration_seconds: 30,
-      key_signature: "C Minor",
-      mood,
-      stems: ["Synth Lead", "808 Sub Bass", "Crisp TikTok Percussion", "Vocal Chop Hook"],
-      cue_notes: "จังหวะ Drop วินาทีที่ 00:02.5 เหมาะสำหรับตัดสลับโชว์สินค้าหน้ากล้อง 9:16",
-    },
-  });
-});
-
-// ============================================================================
-// Shopee & Lazada Affiliate Auto-Pull Store & Endpoints (/api/marketplace/*)
-// ============================================================================
-
-interface MarketplaceAffiliateAccount {
-  marketplace: "shopee" | "lazada";
-  label: string;
-  provider_name: string;
-  status: "connected" | "disconnected";
-  affiliate_id: string;
-  sub_id_tag: string;
-  logged_in_email: string;
-  app_key_masked: string;
-  commission_tier: string;
-  auto_pull_enabled: boolean;
-  last_synced_at: string;
-}
-
-interface PulledAffiliateProductItem {
-  id: string;
-  marketplace: "shopee" | "lazada";
-  product_name: string;
-  brand: string;
-  price: string;
-  original_price: string;
-  commission_rate: string;
-  estimated_commission: string;
-  sold_count: string;
-  affiliate_link: string;
-  thumbnail_url: string;
-  category: string;
-  key_benefits: string[];
-  angle_suggestion: string;
-}
-
-const marketplaceAccounts: Record<"shopee" | "lazada", MarketplaceAffiliateAccount> = {
-  shopee: {
-    marketplace: "shopee",
-    label: "Shopee Affiliate Program Thailand",
-    provider_name: "Shopee Open Platform / Affiliate GraphQL API v2",
-    status: "disconnected",
-    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "",
-    sub_id_tag: process.env.SHOPEE_SUB_ID || "",
-    logged_in_email: "",
-    app_key_masked: "",
-    commission_tier: "Not verified",
-    auto_pull_enabled: false,
-    last_synced_at: "",
-  },
-  lazada: {
-    marketplace: "lazada",
-    label: "Lazada LazAffiliate Thailand",
-    provider_name: "Lazada Open Platform / LazAffiliate Open API",
-    status: "disconnected",
-    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "",
-    sub_id_tag: process.env.LAZADA_SUB_ID || "",
-    logged_in_email: "",
-    app_key_masked: "",
-    commission_tier: "Not verified",
-    auto_pull_enabled: false,
-    last_synced_at: "",
-  },
-};
-
-let pulledAffiliateProducts: PulledAffiliateProductItem[] = [];
+app.post("/api/ai/generate-music", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "AI_MUSIC_PROVIDER_UNAVAILABLE",
+  error: "Music generation is disabled until a verified zero-cost provider is approved and configured.",
+}));
 
 app.get("/api/marketplace/accounts", (_req, res) => {
   res.json({
