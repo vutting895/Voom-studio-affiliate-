@@ -91,11 +91,19 @@ export function getEntityTableEndpoint(
   return `${config.restBaseUrl}/${table}`;
 }
 
+function requireAuthenticatedOwnerId(ownerId: string): string {
+  const cleanOwner = typeof ownerId === "string" ? ownerId.trim() : "";
+  if (!cleanOwner) {
+    throw new Error("Verified authenticated owner ID is required for Affiliate persistence");
+  }
+  return cleanOwner;
+}
+
 export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanOwner = requireAuthenticatedOwnerId(ownerId).replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -110,19 +118,19 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  authenticatedOwnerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
+  const ownerId = requireAuthenticatedOwnerId(authenticatedOwnerId);
 
+  // The authenticated request context is authoritative. Never accept owner_id
+  // or created_by_id from an untrusted payload as the persistence tenant.
   const base: Record<string, unknown> = {
     ...row,
     owner_id: ownerId,
   };
+  if ("created_by_id" in base) {
+    base.created_by_id = ownerId;
+  }
 
   // Never persist raw tokens or secrets in any database table
   delete base.access_token;
@@ -245,14 +253,15 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
+  const trustedOwnerId = requireAuthenticatedOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
   }
 
-  const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
+  const normalizedRow = sanitizeEntityRowForPersistence(table, row, trustedOwnerId);
 
   const response = await fetch(`${config.restBaseUrl}/${table}?on_conflict=id`, {
     method: "POST",
@@ -277,15 +286,16 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  const trustedOwnerId = requireAuthenticatedOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
   }
 
-  const query = `select=*&owner_id=eq.${encodeURIComponent(ownerId)}&${extraQuery}`;
+  const query = `select=*&owner_id=eq.${encodeURIComponent(trustedOwnerId)}&${extraQuery}`;
   const response = await fetch(`${config.restBaseUrl}/${table}?${query}`, {
     method: "GET",
     headers: headers(config.serviceRoleKey),
