@@ -28,11 +28,11 @@ export async function verifySupabaseAccessToken(
   accessToken: string,
   options: SupabaseAuthOptions = {}
 ): Promise<VerifiedSupabaseUser | null> {
-  if (!accessToken || accessToken.length > 16_384 || /\s/.test(accessToken)) {
+  if (!accessToken || accessToken.length > 16_384 || /\\s/.test(accessToken)) {
     return null;
   }
 
-  const supabaseUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
+  const supabaseUrl = (options.supabaseUrl ?? process.env.SUPABASE_URL ?? "").replace(/\\/+$/, "");
   const publicApiKey =
     options.publicApiKey ??
     process.env.SUPABASE_PUBLISHABLE_KEY ??
@@ -45,7 +45,6 @@ export async function verifySupabaseAccessToken(
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 5_000);
-  let user: VerifiedSupabaseUser;
   try {
     const response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
       method: "GET",
@@ -63,25 +62,25 @@ export async function verifySupabaseAccessToken(
       throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
     }
 
-    user = (await response.json()) as VerifiedSupabaseUser;
+    // Keep the deadline active until the response body has been fully consumed.
+    const user = (await response.json()) as VerifiedSupabaseUser;
+    if (
+      !user ||
+      typeof user.id !== "string" ||
+      !UUID_PATTERN.test(user.id) ||
+      user.is_anonymous === true
+    ) {
+      return null;
+    }
+
+    return {
+      id: user.id,
+      ...(typeof user.email === "string" ? { email: user.email } : {}),
+      is_anonymous: false,
+    };
   } finally {
-    // Keep the deadline active while the response body is consumed, not just until headers arrive.
     clearTimeout(timeout);
   }
-  if (
-    !user ||
-    typeof user.id !== "string" ||
-    !UUID_PATTERN.test(user.id) ||
-    user.is_anonymous === true
-  ) {
-    return null;
-  }
-
-  return {
-    id: user.id,
-    ...(typeof user.email === "string" ? { email: user.email } : {}),
-    is_anonymous: false,
-  };
 }
 
 /**
@@ -91,7 +90,7 @@ export async function verifySupabaseAccessToken(
 export function requireSupabaseAuth(options: SupabaseAuthOptions = {}) {
   return async (req: AuthenticatedAffiliateRequest, res: ExpressResponse, next: NextFunction) => {
     const authorization = req.header("authorization") || "";
-    const match = /^Bearer ([^\s]+)$/i.exec(authorization);
+    const match = /^Bearer ([^\\s]+)$/i.exec(authorization);
     if (!match) {
       return res.status(401).json({ error: "Authentication required", code: "AUTH_REQUIRED" });
     }
