@@ -112,11 +112,29 @@ The restore URL must be supplied through a protected environment/secret mechanis
 
 After restore, compare table/row counts, constraints, indexes, RLS enabled state and policies, grants, extensions, representative data checksums, and application-level read paths. Run cross-owner denial tests where applicable. Record the exact isolated target, timestamp, tool versions, command result, and validation evidence.
 
-## 7. Project-specific inventory and current known gaps
+## 7. Project-specific inventory and confirmed migration-lineage incident
 
-This runbook is scoped to project ref `rovhmjeowracayicbqij`. The last read-only inventory found one public table, `affiliate_state_snapshots`, with RLS enabled but no policy and no rows in the snapshot table at that time; no Storage buckets were returned. Re-run the inventory before backup and record its timestamp. Do not assume the state is unchanged.
+This runbook is scoped to project ref `rovhmjeowracayicbqij`. The read-only inventory found one public application table, `affiliate_state_snapshots`, with RLS enabled but no policy and no rows at the time of inspection. No Storage buckets were returned. Re-run the inventory before backup and record its timestamp.
 
-The database's small size does not reduce the need for backup verification. Empty application tables can still contain schema, constraints, grants, and migration history needed for recovery.
+**Confirmed historical cross-project migration reuse:** the live Affiliate migration ledger contains two NOVA migrations whose stored SQL SHA-256 values exactly match the NOVA Production ledger:
+
+| Migration | NOVA ledger | Affiliate ledger | SQL SHA-256 |
+|---|---:|---:|---|
+| `nova_durable_approval_lifecycle` | `20261031070311` | `20261030052224` | `7eb494acd6f498cd50e4d52ec06f7c21fe7f8d91ec28afcfb3c8396b804deb3e` |
+| `mt5_customer_connections` | `20261027160402` | `20261030125402` | `30fde3da05f90de888d2cf6bb252551ec52102dcc16b0cb8f0bbe5e271addd14` |
+
+The Affiliate ledger then records `affiliate_cleanup_legacy_tables` (`20261101123853`). Its stored SQL drops `nova_approval_requests`, `nova_agent_threads`, and `broker_connections` among other legacy tables. This proves the NOVA SQL was applied to the Affiliate project at some point and that a later cleanup removed those tables. It does **not** prove that all residual objects or historical data were removed.
+
+**Residual NOVA objects still present at the latest read-only inspection:**
+- Schema `private` remains and grants USAGE to `authenticated`.
+- Four `private.nova_*` routines remain, including `SECURITY DEFINER` implementations.
+- Public wrappers `public.nova_create_approval` and `public.nova_resolve_approval` remain; EXECUTE is granted to `authenticated` and `service_role`, but not `anon`.
+- `public.set_broker_connections_updated_at()` remains with default EXECUTE grants to `anon` and `authenticated`; the trigger inventory showed no current trigger attached to it.
+- The referenced NOVA tables are absent from the current public table inventory. The orphaned routines therefore require dependency and runtime review before removal.
+
+**Disposition:** treat this as a confirmed historical migration-boundary violation and a current schema-cleanup blocker, not as proof of active cross-tenant data exposure. Do not apply another cleanup migration yet. First complete and verify the logical backup, inspect all dependencies and application references, then prepare a separately reviewed additive cleanup migration that removes only proven orphan objects without `CASCADE`. No production cleanup was performed during this audit.
+
+The database's small size does not reduce the need for backup verification. Empty application tables can still contain schema, constraints, grants, functions, and migration history needed for recovery.
 
 ## 8. Release gates
 
@@ -128,7 +146,7 @@ The database's small size does not reduce the need for backup verification. Empt
 | Archive | separate encrypted copy + read-back | Not performed |
 | Restore | isolated restore and post-restore validation | Not tested |
 | Security | RLS, grants, tenant isolation, secrets/storage review | Blocked |
-| Migration lineage | repo migrations reconciled to live ledger/schema | Blocked |
+| Migration lineage | reconcile the two NOVA SQL fingerprints, Affiliate cleanup migration, and residual orphan routines | BLOCKED — confirmed cross-project migration reuse |
 | Release | exact-head CI + independent review | Locked |
 
 **No Production migration, Merge, Deploy, Storage bucket creation, schema write, or data mutation is authorized by this runbook.**
