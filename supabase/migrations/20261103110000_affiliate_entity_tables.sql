@@ -21,7 +21,7 @@ $$;
 -- 1. video_projects
 create table if not exists public.video_projects (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   idempotency_key text unique,
   product_link text not null,
   marketplace text check (marketplace in ('shopee', 'lazada')),
@@ -57,7 +57,7 @@ create index if not exists idx_video_projects_owner_created
 -- 2. scheduled_posts (Queue with Retry & Idempotency)
 create table if not exists public.scheduled_posts (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   idempotency_key text unique,
   project_id text not null,
   product_name text,
@@ -83,7 +83,7 @@ create index if not exists idx_scheduled_posts_owner_created
 -- 3. affiliate_users
 create table if not exists public.affiliate_users (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   email text not null unique,
   full_name text not null,
   role text not null default 'user' check (role in ('admin', 'user')),
@@ -95,7 +95,7 @@ create table if not exists public.affiliate_users (
 -- 4. marketplace_accounts (Affiliate account metadata — no raw secret values)
 create table if not exists public.marketplace_accounts (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   marketplace text not null check (marketplace in ('shopee', 'lazada')),
   account_name text not null,
   affiliate_id text not null,
@@ -113,7 +113,7 @@ create table if not exists public.marketplace_accounts (
 -- 5. social_accounts (Social OAuth metadata only — tokens stored strictly server-side)
 create table if not exists public.social_accounts (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   platform text not null check (platform in ('tiktok', 'youtube', 'instagram', 'facebook')),
   account_handle text not null,
   proxy_region text not null default 'TH-BKK',
@@ -130,7 +130,7 @@ create table if not exists public.social_accounts (
 -- 6. media_assets (Supabase Storage backed files)
 create table if not exists public.media_assets (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   idempotency_key text unique,
   project_id text,
   asset_type text not null check (asset_type in ('video', 'image', 'audio', 'workflow_json')),
@@ -152,7 +152,7 @@ create index if not exists idx_media_assets_owner_created
 -- 7. ai_jobs (Long-running AI Queue with Retry & Idempotency)
 create table if not exists public.ai_jobs (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   idempotency_key text not null unique,
   job_type text not null check (job_type in ('analyze_product', 'render_video', 'generate_series', 'generate_image', 'generate_audio', 'ideate_batch')),
   status text not null default 'queued' check (status in ('queued', 'running', 'succeeded', 'failed', 'retrying')),
@@ -173,7 +173,7 @@ create index if not exists idx_ai_jobs_owner_status
 -- 8. automation_rules (Auto-Pilot & Scheduler rules — default disabled for safety)
 create table if not exists public.automation_rules (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   rule_name text not null,
   enabled boolean not null default false check (enabled = false),
   interval_seconds integer not null default 180,
@@ -191,8 +191,8 @@ create table if not exists public.automation_rules (
 -- 9. audit_logs (Immutable security & operation audit trail)
 create table if not exists public.audit_logs (
   id text primary key,
-  owner_id text not null default 'usr_01',
-  actor_id text not null default 'usr_01',
+  owner_id text not null,
+  actor_id text not null,
   action text not null,
   resource_type text not null,
   resource_id text,
@@ -208,7 +208,7 @@ create index if not exists idx_audit_logs_owner_created
 -- 10. secret_connections (Secret connection metadata ONLY — never stores raw secret values)
 create table if not exists public.secret_connections (
   id text primary key,
-  owner_id text not null default 'usr_01',
+  owner_id text not null,
   provider text not null,
   secret_key_name text not null,
   configured boolean not null default false,
