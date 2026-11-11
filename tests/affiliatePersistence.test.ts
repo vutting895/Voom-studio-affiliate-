@@ -160,13 +160,11 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
-test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
+test("local and database boots never seed synthetic affiliate records", () => {
   const demo = createDemoSeedState();
-  assert.ok(demo.videoProjects.length >= 3);
-  for (const project of demo.videoProjects) {
-    assert.equal(project.auto_post, false, `Demo project ${project.id} must have auto_post=false`);
-  }
+  assert.deepEqual(demo.videoProjects, []);
   assert.deepEqual(demo.scheduledPosts, []);
+  assert.deepEqual(demo.users, []);
 
   // Database-backed first boot starts clean without demo seed leakage
   const cleanDbBoot = resolveInitialAffiliateState({
@@ -178,6 +176,15 @@ test("demo seed state enforces auto_post=false and isolates demo records from da
   assert.deepEqual(cleanDbBoot.videoProjects, []);
   assert.deepEqual(cleanDbBoot.scheduledPosts, []);
   assert.deepEqual(cleanDbBoot.users, []);
+
+  const cleanLocalBoot = resolveInitialAffiliateState({
+    nodeEnv: "development",
+    persistenceConfigured: false,
+    persistedState: null,
+  });
+  assert.equal(cleanLocalBoot.source, "clean_local_init");
+  assert.deepEqual(cleanLocalBoot.videoProjects, []);
+  assert.deepEqual(cleanLocalBoot.users, []);
 
   // Persisted snapshot normalizes unverified posted statuses to needs_connection
   const persistedBoot = resolveInitialAffiliateState({
