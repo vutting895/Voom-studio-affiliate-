@@ -39,10 +39,6 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
 
-// Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
-// so we fail closed / downgrade without spamming unauthorized requests.
-let unauthorizedConfigSignature: string | null = null;
-
 function getPersistenceConfig() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -57,10 +53,7 @@ function getPersistenceConfig() {
     : "";
   const signature = `${endpoint}|${serviceRoleKey}`;
 
-  if (
-    isPlaceholder ||
-    (unauthorizedConfigSignature && unauthorizedConfigSignature === signature)
-  ) {
+  if (isPlaceholder) {
     return {
       supabaseUrl: "",
       restBaseUrl: "",
@@ -160,7 +153,6 @@ export function sanitizeEntityRowForPersistence(
 }
 
 export function resetAffiliatePersistenceStateForTests(): void {
-  unauthorizedConfigSignature = null;
   writeQueue = Promise.resolve();
 }
 
@@ -181,44 +173,26 @@ function headers(
   };
 }
 
-async function readSnapshotRows(options?: {
-  throwOnRemoteFailure?: boolean;
-}): Promise<Array<{ payload?: AffiliateCoreState }>> {
+async function readSnapshotRows(): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
   if (!config.endpoint || !config.serviceRoleKey) {
     return [];
   }
 
-  try {
-    const response = await fetch(
-      config.endpoint + "?state_key=eq.core_entities&select=payload",
-      {
-        method: "GET",
-        headers: headers(config.serviceRoleKey),
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return [];
-      }
-      if (options?.throwOnRemoteFailure) {
-        throw new Error(
-          "Supabase state read failed (HTTP " + response.status + ")"
-        );
-      }
-      return [];
+  const response = await fetch(
+    config.endpoint + "?state_key=eq.core_entities&select=payload",
+    {
+      method: "GET",
+      headers: headers(config.serviceRoleKey),
+      cache: "no-store",
     }
+  );
 
-    return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
-  } catch (error) {
-    if (options?.throwOnRemoteFailure) {
-      throw error;
-    }
-    return [];
+  if (!response.ok) {
+    throw new Error("Supabase state read failed (HTTP " + response.status + ")");
   }
+
+  return (await response.json()) as Array<{ payload?: AffiliateCoreState }>;
 }
 
 export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceHealth> {
@@ -227,7 +201,7 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
   }
 
   try {
-    const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    const rows = await readSnapshotRows();
     if (!isAffiliatePersistenceConfigured()) {
       return { configured: false, reachable: false, hasSnapshot: false };
     }
@@ -242,12 +216,8 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
 }
 
 export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
-  try {
-    const rows = await readSnapshotRows();
-    return rows[0]?.payload ?? null;
-  } catch {
-    return null;
-  }
+  const rows = await readSnapshotRows();
+  return rows[0]?.payload ?? null;
 }
 
 export async function upsertAffiliateEntityRow(
@@ -272,10 +242,6 @@ export async function upsertAffiliateEntityRow(
   });
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return false;
-    }
     throw new Error(
       `Supabase entity table (${table}) write failed (HTTP ${response.status})`
     );
@@ -303,10 +269,6 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   });
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
-      unauthorizedConfigSignature = config.signature;
-      return [];
-    }
     throw new Error(
       `Supabase entity table (${table}) read failed (HTTP ${response.status})`
     );
@@ -343,10 +305,6 @@ export async function saveAffiliateCoreState(
     });
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        unauthorizedConfigSignature = config.signature;
-        return;
-      }
       throw new Error(
         "Supabase state write failed (HTTP " + response.status + ")"
       );
