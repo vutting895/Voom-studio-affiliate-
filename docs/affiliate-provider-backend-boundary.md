@@ -60,3 +60,56 @@ Lazada Affiliate Portal reporting and campaign links are separate from Seller Ce
 5. Run exact-head Linux CI, provider contract tests using sandbox/test credentials, owner-vs-foreign-owner integration tests, and a manual end-to-end test before deployment.
 
 No migration, secret, OAuth activation, external API call, scheduled job, Direct Post or production deployment is performed by this PR.
+
+
+## Commission CSV preview contract
+
+The backend includes a **read-only preview parser** for canonicalized Shopee and Lazada affiliate commission exports. It does not call either provider, write to Supabase, or infer a connection state.
+
+### Canonical CSV columns
+
+Required headers (exact names after trimming and lowercasing):
+
+- `order_id`
+- `order_status`
+- `ordered_at`
+- `currency`
+- `commission_amount`
+
+Optional headers:
+
+- `product_id`
+- `product_name`
+- `tracking_id`
+- `sub_id`
+- `updated_at`
+- `refund_amount`
+
+Example:
+
+```csv
+order_id,order_status,ordered_at,currency,commission_amount,product_id,tracking_id,refund_amount
+ORD-1001,settled,2026-11-11T12:30:00+07:00,THB,25.50,SKU-9,sub-a,0
+```
+
+This is a **canonical mapping template**, not a claim that either provider exports these exact header names. Provider-specific source files must be mapped to the canonical headers after the source report format has been inspected. Preserve the original export as evidence.
+
+### Validation and safety
+
+- Shopee and Lazada are the only accepted marketplace identifiers; TikTok Shop Affiliate is rejected.
+- Maximum input size: 5 MB; maximum data rows: 10,000; maximum columns: 32; maximum field length: 2,048 characters.
+- Strict quoted-field parsing; duplicate/unknown headers and inconsistent row widths are rejected.
+- Timestamps require ISO 8601 with an explicit timezone.
+- Currency must be a three-letter code; amounts allow at most two decimal places.
+- Duplicate order/product/tracking keys are rejected from the preview to avoid double counting.
+- Invalid rows are reported with row numbers and error codes.
+- Partial previews are not marked `ok`; all rejected rows require reconciliation.
+
+### Deliberate non-features
+
+- No provider API calls, OAuth, token handling, scraping or automatic report downloads.
+- No database writes, commission settlement, payout calculation or attribution inference.
+- No automatic mapping from an uninspected provider export format.
+- No TikTok views/clicks-to-marketplace-order attribution is inferred.
+
+The preview function is ready for unit validation, but it is not yet exposed as an HTTP route. Route exposure requires the owner-authentication and durable owner-scoped persistence security gates to be merged and verified.
