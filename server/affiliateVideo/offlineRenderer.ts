@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { lstat, realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 export type VideoProfile = "vertical_9_16" | "landscape_16_9" | "square_1_1";
@@ -90,7 +93,7 @@ export function buildOfflineRenderPlan(
 
   const filters = request.scenes.map((scene, index) => {
     const seconds = (scene.durationMs / 1000).toFixed(3);
-    return `[${index}:v]trim=duration=${seconds},setpts=PTS-STARTPTS,scale=${dimensions.width}:${dimensions.height}:force_original_aspect_ratio=increase,crop=${dimensions.width}:${dimensions.height},fps=30,setsar=1,format=yuv420p[v${index}]`;
+    return `[${index}:v]setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${seconds},trim=duration=${seconds},setpts=PTS-STARTPTS,scale=${dimensions.width}:${dimensions.height}:force_original_aspect_ratio=increase,crop=${dimensions.width}:${dimensions.height},fps=30,setsar=1,format=yuv420p[v${index}]`;
   });
   const concatInputs = request.scenes.map((_, index) => `[v${index}]`).join("");
   filters.push(`${concatInputs}concat=n=${request.scenes.length}:v=1:a=0[vout]`);
@@ -175,4 +178,101 @@ export async function executeFfmpegPlan(
     child.on("error", (error) => finish(error));
     child.on("close", (code) => finish(undefined, code));
   });
+}
+
+
+export interface VerifiedArtifact {
+  path: string;
+  sha256: string;
+  byteSize: number;
+  durationSeconds: number;
+  width: number;
+  height: number;
+  videoCodec: string;
+}
+
+/**
+ * Verify an artifact after FFmpeg exits successfully. This function fails
+ * closed: it does not create or persist a "completed" job state.
+ */
+export async function verifyRenderedArtifact(
+  artifactPath: string,
+  outputRoot: string,
+  expected: Pick<RenderPlan, "width" | "height" | "durationMs">,
+  ffprobePath = "ffprobe"
+): Promise<VerifiedArtifact> {
+  const root = await realpath(outputRoot);
+  const resolvedArtifact = await realpath(artifactPath);
+  const relative = path.relative(root, resolvedArtifact);
+  if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error("Rendered artifact must resolve inside the managed output directory");
+  }
+
+  const fileInfo = await lstat(resolvedArtifact);
+  if (!fileInfo.isFile() || fileInfo.isSymbolicLink() || fileInfo.size <= 0) {
+    throw new Error("Rendered artifact must be a non-empty regular file");
+  }
+
+  const probe = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn(ffprobePath, [
+      "-v", "error",
+      "-show_entries", "format=duration:stream=codec_type,codec_name,width,height",
+      "-of", "json",
+      resolvedArtifact,
+    ], { shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      if (stdout.length < 65_536) stdout += chunk.toString("utf8").slice(0, 65_536 - stdout.length);
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      if (stderr.length < 8_192) stderr += chunk.toString("utf8").slice(0, 8_192 - stderr.length);
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code !== 0) reject(new Error(`ffprobe exited with code ${String(code)}: ${stderr}`));
+      else resolve({ stdout, stderr });
+    });
+  });
+
+  let metadata: {
+    format?: { duration?: string };
+    streams?: Array<{ codec_type?: string; codec_name?: string; width?: number; height?: number }>;
+  };
+  try {
+    metadata = JSON.parse(probe.stdout);
+  } catch {
+    throw new Error("ffprobe returned invalid JSON");
+  }
+
+  const video = metadata.streams?.find((stream) => stream.codec_type === "video");
+  const durationSeconds = Number(metadata.format?.duration);
+  if (!video || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    throw new Error("Artifact has no valid video stream or duration");
+  }
+  if (video.width !== expected.width || video.height !== expected.height) {
+    throw new Error("Rendered artifact dimensions do not match the requested profile");
+  }
+  const expectedSeconds = expected.durationMs / 1000;
+  if (Math.abs(durationSeconds - expectedSeconds) > 0.75) {
+    throw new Error("Rendered artifact duration does not match the requested timeline");
+  }
+
+  const hash = createHash("sha256");
+  await new Promise<void>((resolve, reject) => {
+    const stream = createReadStream(resolvedArtifact);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", resolve);
+  });
+
+  return {
+    path: resolvedArtifact,
+    sha256: hash.digest("hex"),
+    byteSize: fileInfo.size,
+    durationSeconds,
+    width: video.width!,
+    height: video.height!,
+    videoCodec: video.codec_name ?? "unknown",
+  };
 }
