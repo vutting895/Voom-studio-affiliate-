@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -370,6 +370,15 @@ export async function processClaimedRenderJob(
       totalBytes += Number(asset.size_bytes);
       if (totalBytes > MAX_TOTAL_INPUT_BYTES) throw new Error("Total render input exceeds the job size limit");
       const bytes = await store.downloadAsset(asset, job.owner_id, MAX_ASSET_BYTES);
+      if (asset.checksum_sha256) {
+        const actualChecksum = createHash("sha256").update(bytes).digest("hex");
+        if (actualChecksum.toLowerCase() !== asset.checksum_sha256.toLowerCase()) {
+          throw new Error(`Scene ${index + 1} asset checksum does not match its media_assets record`);
+        }
+      }
+      if (input.project_id && asset.project_id && asset.project_id !== input.project_id) {
+        throw new Error(`Scene ${index + 1} asset belongs to a different project`);
+      }
       const target = path.join(inputRoot, `scene-${index + 1}${mime.ext}`);
       await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
       const assetPath = await resolveManagedInputAsset(inputRoot, target);
