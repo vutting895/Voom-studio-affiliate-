@@ -241,3 +241,26 @@ Required constraints:
 ## 11. Current status
 
 This PR contains the architecture contract, an offline FFmpeg render core, an ffprobe/SHA-256 verification function, and a real MP4 integration test intended for Linux CI. Exact-head CI is currently failing without retrievable job logs/steps, so actual rendering and test execution remain unverified. A durable worker queue, API integration, database schema, UI integration, AI provider, and production deployment do not exist in this PR.
+
+## Render job queue contract (PR implementation)
+
+The `render_video` path is intentionally different from the legacy demo job behavior:
+
+- The API accepts only a whitelisted payload: profile, optional project ID, scene asset IDs and durations, optional voiceover asset ID, and `auto_post: false`.
+- Client filesystem paths and public URLs are rejected. The future worker must resolve each asset ID against `media_assets` using the authenticated `owner_id`, then verify storage bucket/path, file metadata, and checksum before staging.
+- Scene limits are 1–12 scenes, 1–15 seconds per scene, and 60 seconds total.
+- The API writes an `ai_jobs` row with `job_type=render_video`, `status=queued`, and `attempts=0` before returning HTTP 202. If persistence is not configured or the write cannot be confirmed, it returns HTTP 503.
+- Render idempotency keys are namespaced by owner and job type because the existing `ai_jobs.idempotency_key` column is globally unique.
+- Job list/detail reads refresh from the persisted table; retry returns to `queued` and never claims rendering completed.
+- The API currently returns `worker_started: false`. No worker is deployed or started by this PR.
+
+### Worker lease migration
+
+`20261112070000_affiliate_video_render_worker_lease.sql` adds `locked_by`, `lease_expires_at`, and `worker_heartbeat_at`, plus service-role-only RPCs:
+
+- `claim_affiliate_video_render_jobs` uses `FOR UPDATE SKIP LOCKED` to atomically claim queued/retryable jobs and reclaim expired leases.
+- `renew_affiliate_video_render_lease` extends a lease only for the current worker holding a running job.
+- The claim RPC is restricted to the Supabase `service_role`; browser/authenticated clients cannot claim jobs.
+
+The migration is committed to this PR only. It has **not** been applied to Supabase. A worker implementation must still stage immutable owner-scoped assets, heartbeat its lease, run FFmpeg/FFprobe, upload verified output, and conditionally finalize or retry the row using both job ID and worker lease ownership.
+
