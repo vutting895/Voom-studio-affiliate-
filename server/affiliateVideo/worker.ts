@@ -86,14 +86,17 @@ function requiredEnv(name: string): string {
 }
 
 function safeStoragePath(ownerId: string, storagePath: string): string {
-  if (!ownerId || ownerId.includes("/") || ownerId === "." || ownerId === "..") {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(ownerId)) {
     throw new Error("Invalid owner identifier for Storage path");
   }
-  const normalized = storagePath.replace(/^\\/+/, "");
+  let normalized = storagePath;
+  while (normalized.startsWith("/")) normalized = normalized.slice(1);
   const segments = normalized.split("/");
   if (
     !normalized.startsWith(`${ownerId}/`) ||
-    segments.some((part) => !part || part === "." || part === ".." || part.includes("\\0"))
+    segments.some((part) =>
+      !part || part === "." || part === ".." || part.includes(String.fromCharCode(0))
+    )
   ) {
     throw new Error("Media asset Storage path is not scoped to its owner");
   }
