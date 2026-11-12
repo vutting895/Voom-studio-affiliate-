@@ -59,6 +59,7 @@ export interface RenderAssetRecord {
 }
 
 export interface RenderWorkerStore {
+  preflight(): Promise<void>;
   claim(workerId: string, batchSize: number, leaseSeconds: number): Promise<ClaimedRenderJob[]>;
   renew(jobId: string, workerId: string, leaseSeconds: number): Promise<boolean>;
   getAsset(assetId: string, ownerId: string): Promise<RenderAssetRecord | null>;
@@ -171,6 +172,50 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
     const responseBody = await response.text();
     if (!responseBody.trim()) return undefined as T;
     return JSON.parse(responseBody) as T;
+  }
+
+  async preflight(): Promise<void> {
+    const tableChecks = [
+      ["ai_jobs", "id,owner_id,job_type,status,attempts,max_attempts,input_payload,locked_by,lease_expires_at"],
+      ["media_assets", "id,owner_id,project_id,asset_type,mime_type,size_bytes,storage_bucket,storage_path,checksum_sha256,status"],
+      ["video_projects", "id,owner_id"],
+    ] as const;
+    for (const [table, columns] of tableChecks) {
+      const url = `${this.baseUrl}/rest/v1/${table}?select=${columns}&limit=0`;
+      const response = await fetch(url, {
+        headers: this.headers(),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `Affiliate Video preflight failed for public.${table} (HTTP ${response.status}). Verify the Affiliate schema migration and Data API exposure; no job was claimed.`
+        );
+      }
+    }
+
+    const bucketResponse = await fetch(`${this.baseUrl}/storage/v1/bucket/${MEDIA_BUCKET}`, {
+      headers: this.headers(),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!bucketResponse.ok) {
+      throw new Error(`Affiliate Video preflight could not read private Storage bucket ${MEDIA_BUCKET} (HTTP ${bucketResponse.status}); no job was claimed.`);
+    }
+    const bucket = await bucketResponse.json() as {
+      id?: string; public?: boolean; file_size_limit?: number | null; allowed_mime_types?: string[] | null;
+    };
+    if (bucket.id !== MEDIA_BUCKET || bucket.public !== false) {
+      throw new Error(`Affiliate Video requires ${MEDIA_BUCKET} to exist and be private; no job was claimed.`);
+    }
+    if (bucket.file_size_limit != null && Number(bucket.file_size_limit) < MAX_ASSET_BYTES) {
+      throw new Error(`Affiliate Storage bucket limit is below the worker's 100 MiB input cap; no job was claimed.`);
+    }
+    if (Array.isArray(bucket.allowed_mime_types)) {
+      const required = Object.keys(ALLOWED_MIME).concat("video/mp4");
+      const missing = required.filter((mime) => !bucket.allowed_mime_types?.includes(mime));
+      if (missing.length) {
+        throw new Error(`Affiliate Storage bucket MIME allowlist is missing: ${missing.join(", ")}; no job was claimed.`);
+      }
+    }
   }
 
   async claim(workerId: string, batchSize: number, leaseSeconds: number): Promise<ClaimedRenderJob[]> {
@@ -305,7 +350,7 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
   }
 
   async deleteOutputAsset(assetId: string): Promise<void> {
-    const query = new URLSearchParams({ id: `eq.${assetId}`, select: "id" });
+    const query = new URLSearchParams({ id: `eq.${assetId}`, select: "id", owner_id: "eq." + requiredEnv("AFFILIATE_WORKER_OWNER_SCOPE") });
     await this.requestJson<unknown>(`${this.baseUrl}/rest/v1/media_assets?${query}`, {
       method: "DELETE",
       headers: { Prefer: "return=minimal" },
@@ -486,8 +531,9 @@ export async function runAffiliateVideoWorker(options: WorkerOptions = {}): Prom
   const store = options.store ?? new SupabaseRenderWorkerStore();
   const batchSize = options.batchSize ?? 1;
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
-  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 5) throw new Error("batchSize must be between 1 and 5");
+  if (batchSize !== 1) throw new Error("This worker processes one job at a time; batchSize must be 1");
   if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 1800) throw new Error("leaseSeconds must be between 30 and 1800");
+  await store.preflight();
   const jobs = await store.claim(workerId, batchSize, leaseSeconds);
   const results: string[] = [];
   for (const job of jobs) {
