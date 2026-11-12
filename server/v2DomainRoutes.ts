@@ -806,7 +806,7 @@ export function registerV2DomainRoutes(
         });
       }
       const now = new Date().toISOString();
-      job.attempts += 1;
+      // The worker increments attempts atomically when it claims the queued row.
       job.status = "queued";
       job.next_retry_at = undefined;
       job.locked_at = undefined;
