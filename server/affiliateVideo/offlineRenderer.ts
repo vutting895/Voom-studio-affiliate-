@@ -181,6 +181,12 @@ export async function executeFfmpegPlan(
 }
 
 
+export interface FfprobeVerificationOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  maxOutputBytes?: number;
+}
+
 export interface VerifiedArtifact {
   path: string;
   sha256: string;
@@ -199,8 +205,19 @@ export async function verifyRenderedArtifact(
   artifactPath: string,
   outputRoot: string,
   expected: Pick<RenderPlan, "width" | "height" | "durationMs">,
-  ffprobePath = "ffprobe"
+  ffprobePath = "ffprobe",
+  options: FfprobeVerificationOptions = {}
 ): Promise<VerifiedArtifact> {
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  const maxOutputBytes = options.maxOutputBytes ?? 65_536;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+    throw new Error("ffprobe timeoutMs must be an integer between 1 and 120000");
+  }
+  if (!Number.isInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 1_048_576) {
+    throw new Error("ffprobe maxOutputBytes must be an integer between 1 and 1048576");
+  }
+  if (options.signal?.aborted) throw new Error("ffprobe verification aborted");
+
   const root = await realpath(outputRoot);
   const resolvedArtifact = await realpath(artifactPath);
   const relative = path.relative(root, resolvedArtifact);
@@ -208,6 +225,10 @@ export async function verifyRenderedArtifact(
     throw new Error("Rendered artifact must resolve inside the managed output directory");
   }
 
+  const originalInfo = await lstat(artifactPath);
+  if (originalInfo.isSymbolicLink()) {
+    throw new Error("Rendered artifact must not be a symbolic link");
+  }
   const fileInfo = await lstat(resolvedArtifact);
   if (!fileInfo.isFile() || fileInfo.isSymbolicLink() || fileInfo.size <= 0) {
     throw new Error("Rendered artifact must be a non-empty regular file");
@@ -222,17 +243,34 @@ export async function verifyRenderedArtifact(
     ], { shell: false, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
+    let settled = false;
+    const finish = (error?: Error, code?: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", abort);
+      if (error) reject(error);
+      else if (code !== 0) reject(new Error(`ffprobe exited with code ${String(code)}: ${stderr}`));
+      else resolve({ stdout, stderr });
+    };
+    const abort = () => {
+      child.kill("SIGTERM");
+      finish(new Error("ffprobe verification aborted"));
+    };
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      finish(new Error("ffprobe verification timed out"));
+    }, timeoutMs);
+
+    options.signal?.addEventListener("abort", abort, { once: true });
     child.stdout?.on("data", (chunk: Buffer) => {
-      if (stdout.length < 65_536) stdout += chunk.toString("utf8").slice(0, 65_536 - stdout.length);
+      if (stdout.length < maxOutputBytes) stdout += chunk.toString("utf8").slice(0, maxOutputBytes - stdout.length);
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       if (stderr.length < 8_192) stderr += chunk.toString("utf8").slice(0, 8_192 - stderr.length);
     });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code !== 0) reject(new Error(`ffprobe exited with code ${String(code)}: ${stderr}`));
-      else resolve({ stdout, stderr });
-    });
+    child.on("error", (error) => finish(error));
+    child.on("close", (code) => finish(undefined, code));
   });
 
   let metadata: {
