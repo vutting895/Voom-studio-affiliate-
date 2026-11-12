@@ -302,9 +302,7 @@ by this change.
 
 - The migration adds a database-clock finalization RPC so worker machine clock
   drift cannot authorize stale completion.
-- The `voom-media` bucket is created as private only when it does not already
-  exist. Existing bucket settings are intentionally not overwritten; inspect
-  them before rollout.
+- The `voom-media` bucket must be provisioned through the Supabase Storage API or Dashboard as private. The worker checks its live configuration before claiming work.
 - Worker RPCs and Storage access use `SUPABASE_SERVICE_ROLE_KEY` only in the
   worker environment. Never expose it to the browser or frontend build.
 - Auto-Publishing remains disabled. The worker only produces a media artifact;
