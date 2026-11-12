@@ -189,7 +189,7 @@ test("artifact verification rejects symlinks even when their target stays inside
   try {
     await assert.rejects(
       verifyRenderedArtifact(link, outputs, { width: 1080, height: 1920, durationMs: 1_000 }),
-      /must not be a symbolic link/
+      /must not contain symbolic links/
     );
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
@@ -213,7 +213,7 @@ test("artifact verification rejects symlinks resolving outside the output root",
   try {
     await assert.rejects(
       verifyRenderedArtifact(link, outputs, { width: 1080, height: 1920, durationMs: 1_000 }),
-      /inside the managed output directory/
+      /must not contain symbolic links/
     );
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
