@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeRenderVideoJobInput } from "../server/v2DomainRoutes.ts";
+import { normalizeRenderVideoJobInput } from "../server/affiliateVideo/renderJobContract.ts";
 
 test("accepts a bounded render request using storage asset IDs only", () => {
   const input = normalizeRenderVideoJobInput({
