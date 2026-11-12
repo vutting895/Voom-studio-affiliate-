@@ -47,6 +47,56 @@ function isWithinDirectory(root: string, candidate: string): boolean {
 }
 
 /**
+ * Resolve a managed media file while rejecting symlinks in every path
+ * component. Call this in the trusted asset/worker layer before FFmpeg.
+ */
+async function resolveManagedRegularFile(rootPath: string, candidatePath: string): Promise<string> {
+  const absoluteRoot = path.resolve(rootPath);
+  const absoluteCandidate = path.resolve(candidatePath);
+  if (!isWithinDirectory(absoluteRoot, absoluteCandidate)) {
+    throw new Error("Managed media path must be inside its configured directory");
+  }
+
+  const rootInfo = await lstat(absoluteRoot);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
+    throw new Error("Managed media root must be a real directory");
+  }
+
+  const relative = path.relative(absoluteRoot, absoluteCandidate);
+  const segments = relative.split(path.sep);
+  let current = absoluteRoot;
+  for (let index = 0; index < segments.length; index += 1) {
+    current = path.join(current, segments[index]);
+    const info = await lstat(current);
+    if (info.isSymbolicLink()) {
+      throw new Error("Managed media paths must not contain symbolic links");
+    }
+    if (index < segments.length - 1 && !info.isDirectory()) {
+      throw new Error("Managed media path components must be directories");
+    }
+    if (index === segments.length - 1 && !info.isFile()) {
+      throw new Error("Managed media asset must be a regular file");
+    }
+  }
+
+  const resolvedRoot = await realpath(absoluteRoot);
+  const resolvedCandidate = await realpath(absoluteCandidate);
+  if (!isWithinDirectory(resolvedRoot, resolvedCandidate)) {
+    throw new Error("Managed media path resolves outside its configured directory");
+  }
+  return resolvedCandidate;
+}
+
+/**
+ * Resolve an uploaded asset from a server-controlled storage root. Never pass
+ * a request-body path directly to FFmpeg; resolve it through this boundary.
+ */
+export async function resolveManagedInputAsset(inputRoot: string, assetPath: string): Promise<string> {
+  return resolveManagedRegularFile(inputRoot, assetPath);
+}
+
+
+/**
  * Build a deterministic, offline FFmpeg plan. The caller must resolve assets
  * through the authenticated Affiliate asset service and probe media before
  * constructing this request. No user-controlled shell string is executed.
@@ -219,16 +269,12 @@ export async function verifyRenderedArtifact(
   if (options.signal?.aborted) throw new Error("ffprobe verification aborted");
 
   const root = await realpath(outputRoot);
-  const resolvedArtifact = await realpath(artifactPath);
+  const resolvedArtifact = await resolveManagedRegularFile(outputRoot, artifactPath);
   const relative = path.relative(root, resolvedArtifact);
   if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error("Rendered artifact must resolve inside the managed output directory");
   }
 
-  const originalInfo = await lstat(artifactPath);
-  if (originalInfo.isSymbolicLink()) {
-    throw new Error("Rendered artifact must not be a symbolic link");
-  }
   const fileInfo = await lstat(resolvedArtifact);
   if (!fileInfo.isFile() || fileInfo.isSymbolicLink() || fileInfo.size <= 0) {
     throw new Error("Rendered artifact must be a non-empty regular file");
