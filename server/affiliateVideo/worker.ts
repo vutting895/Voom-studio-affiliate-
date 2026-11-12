@@ -12,6 +12,13 @@ import {
 import { normalizeRenderVideoJobInput, type RenderVideoJobInput } from "./renderJobContract.ts";
 
 const MEDIA_BUCKET = "voom-media";
+
+class FinalizationOutcomeUnknownError extends Error {
+  constructor() {
+    super("Render completion outcome is unknown; artifact retained for reconciliation");
+    this.name = "FinalizationOutcomeUnknownError";
+  }
+}
 const MAX_ASSET_BYTES = 100 * 1024 * 1024;
 const MAX_TOTAL_INPUT_BYTES = 400 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
@@ -154,14 +161,16 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
     const response = await fetch(url, {
       ...init,
       headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) },
-      signal: init.signal,
+      signal: init.signal ?? AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 1_000);
       throw new Error(`Supabase request failed (HTTP ${response.status}): ${detail}`);
     }
     if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
+    const responseBody = await response.text();
+    if (!responseBody.trim()) return undefined as T;
+    return JSON.parse(responseBody) as T;
   }
 
   async claim(workerId: string, batchSize: number, leaseSeconds: number): Promise<ClaimedRenderJob[]> {
@@ -204,7 +213,7 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
     }
     const storagePath = safeStoragePath(ownerId, asset.storage_path);
     const url = `${this.baseUrl}/storage/v1/object/authenticated/${MEDIA_BUCKET}/${encodeStoragePath(storagePath)}`;
-    const response = await fetch(url, { headers: this.headers(), redirect: "error" });
+    const response = await fetch(url, { headers: this.headers(), redirect: "error", signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new Error(`Storage download failed (HTTP ${response.status})`);
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > maxBytes) throw new Error("Media asset exceeds the per-file size limit");
@@ -224,6 +233,7 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
       method: "POST",
       headers: this.headers({ "Content-Type": "video/mp4", "x-upsert": "false" }),
       body: file,
+      signal: AbortSignal.timeout(180_000),
     });
     if (!response.ok) throw new Error(`Storage artifact upload failed (HTTP ${response.status})`);
     return storagePath;
@@ -249,19 +259,24 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
   }
 
   async complete(job: ClaimedRenderJob, workerId: string, output: Record<string, unknown>): Promise<boolean> {
-    return this.requestJson<boolean>(`${this.baseUrl}/rest/v1/rpc/finalize_affiliate_video_render_job`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_job_id: job.id,
-        p_owner_id: job.owner_id,
-        p_worker_id: workerId,
-        p_status: "succeeded",
-        p_output_payload: output,
-        p_error: null,
-        p_next_retry_at: null,
-      }),
-    });
+    try {
+      return await this.requestJson<boolean>(this.baseUrl + "/rest/v1/rpc/finalize_affiliate_video_render_job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          p_job_id: job.id,
+          p_owner_id: job.owner_id,
+          p_worker_id: workerId,
+          p_status: "succeeded",
+          p_output_payload: output,
+          p_error: null,
+          p_next_retry_at: null,
+        }),
+      });
+    } catch {
+      // A lost HTTP response can happen after Postgres committed. Keep the artifact.
+      throw new FinalizationOutcomeUnknownError();
+    }
   }
 
   async retryOrFail(job: ClaimedRenderJob, workerId: string, error: string, retryAt: string | null): Promise<boolean> {
@@ -440,6 +455,10 @@ export async function processClaimedRenderJob(
     return "succeeded";
   } catch (error) {
     if (leaseLost || abortController.signal.aborted) return "lease_lost";
+    if (error instanceof FinalizationOutcomeUnknownError) {
+      log("finalization_outcome_unknown", { job_id: job.id, output_asset_id: outputAssetId });
+      return "lease_lost";
+    }
     if (uploadedPath) {
       try { if (outputAssetId) await store.deleteOutputAsset(outputAssetId); } catch {}
       try { await store.deleteArtifact(job.owner_id, uploadedPath); } catch {}
