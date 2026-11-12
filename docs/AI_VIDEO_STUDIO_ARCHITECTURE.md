@@ -265,3 +265,60 @@ The `render_video` path is intentionally different from the legacy demo job beha
 
 The migration is committed to this PR only. It has **not** been applied to Supabase. A worker implementation must still stage immutable owner-scoped assets, heartbeat its lease, run FFmpeg/FFprobe, upload verified output, and conditionally finalize or retry the row using both job ID and worker lease ownership.
 
+
+
+---
+
+## Render Worker implementation update (2026-11-12)
+
+The PR now includes an executable, one-batch render worker at
+`server/affiliateVideo/worker.ts`, invoked with `npm run worker:affiliate-video`.
+It is deliberately not started by the API server and is not deployed or scheduled
+by this change.
+
+### Worker processing path
+
+1. Claim only `render_video` rows through the service-role-only atomic claim RPC.
+2. Validate the persisted job payload again at the worker boundary.
+3. Resolve each `media_assets` row using both `asset_id` and the claimed job's
+   `owner_id`; require `status=ready`, the fixed `voom-media` bucket, an
+   allowed MIME/type pair, bounded declared size, and a matching file signature.
+4. Download only owner-prefixed Storage paths. Client-provided filesystem paths,
+   URLs, bucket names, and Storage paths are never accepted.
+5. Stage files in a unique job-scoped temporary directory with restrictive
+   directory/file permissions, then resolve regular files through the existing
+   managed-path boundary before FFmpeg.
+6. Render with FFmpeg, verify the resulting MP4 with FFprobe, and calculate
+   SHA-256. Input files are capped at 100 MiB each / 400 MiB total; output is
+   capped at 100 MiB.
+7. Upload the output to an owner-scoped path and create a ready
+   `media_assets` record. The job is marked succeeded only after the database
+   confirms the current worker still owns a live lease.
+8. Retry with bounded exponential backoff; exhausted jobs become failed.
+   Temporary files are removed after processing. If lease ownership is lost,
+   the worker aborts and does not claim success.
+
+### Lease and Storage controls
+
+- The migration adds a database-clock finalization RPC so worker machine clock
+  drift cannot authorize stale completion.
+- The `voom-media` bucket is created as private only when it does not already
+  exist. Existing bucket settings are intentionally not overwritten; inspect
+  them before rollout.
+- Worker RPCs and Storage access use `SUPABASE_SERVICE_ROLE_KEY` only in the
+  worker environment. Never expose it to the browser or frontend build.
+- Auto-Publishing remains disabled. The worker only produces a media artifact;
+  it does not create scheduled posts, connect social accounts, or publish.
+
+### Not yet proven / rollout blockers
+
+- The proposed SQL migration has not been applied or executed against the
+  Affiliate Supabase project.
+- The Storage bucket's live configuration and existing object layout have not
+  been inspected against production data.
+- No real owner session, Supabase Storage download/upload, cross-owner denial,
+  worker restart, or lease-expiry integration test has been run.
+- GitHub Actions runner availability and full repository CI remain blocked.
+- Do not start the worker, apply the migration, or deploy this process until
+  database backup/restore, migration review, Storage policy review, and a
+  Linux worker runtime are available and verified.
