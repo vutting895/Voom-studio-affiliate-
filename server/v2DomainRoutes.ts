@@ -558,26 +558,57 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 4. /api/ai/jobs — สร้างและติดตามงาน AI (Queue + Retry + Idempotency)
   // --------------------------------------------------------------------------
-  app.get("/api/ai/jobs", (req, res) => {
+  app.get("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const jobs = Array.from(aiJobsById.values())
-      .filter((j) => j.owner_id === ownerId)
+    const jobsById = new Map<string, AiJobRecord>();
+    for (const job of aiJobsById.values()) {
+      if (job.owner_id === ownerId) jobsById.set(job.id, job);
+    }
+    if (isAffiliatePersistenceConfigured()) {
+      try {
+        const persisted = await queryAffiliateEntityTable<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          "order=created_date.desc&limit=100"
+        );
+        for (const job of persisted) jobsById.set(job.id, job);
+      } catch {
+        return res.status(503).json({
+          ok: false,
+          code: "AI_JOB_STORE_UNAVAILABLE",
+          error: "AI job persistence is temporarily unavailable.",
+        });
+      }
+    }
+    const jobs = Array.from(jobsById.values())
       .sort((a, b) => b.created_date.localeCompare(a.created_date));
-    res.json({
-      ok: true,
-      owner_id: ownerId,
-      table: "ai_jobs",
-      jobs,
-    });
+    return res.json({ ok: true, owner_id: ownerId, table: "ai_jobs", jobs });
   });
 
-  app.get("/api/ai/jobs/:jobId", (req, res) => {
+  app.get("/api/ai/jobs/:jobId", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
+    let job = aiJobsById.get(req.params.jobId);
+    if (!job && isAffiliatePersistenceConfigured()) {
+      try {
+        const rows = await queryAffiliateEntityTable<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          `id=eq.${encodeURIComponent(req.params.jobId)}&limit=1`
+        );
+        job = rows[0];
+        if (job) aiJobsById.set(job.id, job);
+      } catch {
+        return res.status(503).json({
+          ok: false,
+          code: "AI_JOB_STORE_UNAVAILABLE",
+          error: "AI job persistence is temporarily unavailable.",
+        });
+      }
+    }
     if (!job || job.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "AI job not found" });
     }
-    res.json({ ok: true, job });
+    return res.json({ ok: true, job });
   });
 
   app.post("/api/ai/jobs", async (req, res) => {
@@ -599,6 +630,118 @@ export function registerV2DomainRoutes(
     const now = new Date().toISOString();
     const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
     const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
+
+    if (jobType === "render_video") {
+      let inputPayload: RenderVideoJobInput;
+      try {
+        inputPayload = normalizeRenderVideoJobInput(req.body?.input_payload);
+      } catch (error) {
+        return res.status(400).json({
+          ok: false,
+          code: "INVALID_RENDER_VIDEO_INPUT",
+          error: error instanceof Error ? error.message : "Invalid render input",
+        });
+      }
+      if (!isAffiliatePersistenceConfigured()) {
+        return res.status(503).json({
+          ok: false,
+          code: "VIDEO_RENDER_QUEUE_UNAVAILABLE",
+          error: "Persistent Affiliate job storage is required before video rendering can be queued.",
+        });
+      }
+
+      const persistedIdempotencyKey = `${ownerId}:${idempotencyKey}`;
+      try {
+        const existingRows = await queryAffiliateEntityTable<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          `idempotency_key=eq.${encodeURIComponent(persistedIdempotencyKey)}&limit=1`
+        );
+        const existingPersisted = existingRows[0];
+        if (existingPersisted) {
+          aiJobsById.set(existingPersisted.id, existingPersisted);
+          aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, existingPersisted);
+          return res.status(200).json({
+            ok: true,
+            idempotent_replay: true,
+            job: existingPersisted,
+          });
+        }
+      } catch {
+        return res.status(503).json({
+          ok: false,
+          code: "VIDEO_RENDER_QUEUE_UNAVAILABLE",
+          error: "Persistent Affiliate job storage is temporarily unavailable.",
+        });
+      }
+
+      const renderJob: AiJobRecord = {
+        id: `job_${crypto.randomUUID()}`,
+        owner_id: ownerId,
+        idempotency_key: persistedIdempotencyKey,
+        job_type: "render_video",
+        status: "queued",
+        attempts: 0,
+        max_attempts: maxAttempts,
+        input_payload: inputPayload as unknown as Record<string, unknown>,
+        created_date: now,
+        updated_date: now,
+      };
+      try {
+        const saved = await upsertAffiliateEntityRow(
+          "ai_jobs",
+          renderJob as unknown as Record<string, unknown>,
+          ownerId
+        );
+        if (!saved) throw new Error("Persistent queue write was not confirmed");
+      } catch {
+        // A concurrent request may have won the unique idempotency constraint.
+        try {
+          const replayRows = await queryAffiliateEntityTable<AiJobRecord>(
+            "ai_jobs",
+            ownerId,
+            `idempotency_key=eq.${encodeURIComponent(persistedIdempotencyKey)}&limit=1`
+          );
+          if (replayRows[0]) {
+            aiJobsById.set(replayRows[0].id, replayRows[0]);
+            aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, replayRows[0]);
+            return res.status(200).json({
+              ok: true,
+              idempotent_replay: true,
+              job: replayRows[0],
+            });
+          }
+        } catch {
+          // Fail closed below; never claim a queue write succeeded.
+        }
+        return res.status(503).json({
+          ok: false,
+          code: "VIDEO_RENDER_QUEUE_UNAVAILABLE",
+          error: "Video render job could not be persisted.",
+        });
+      }
+
+      aiJobsById.set(renderJob.id, renderJob);
+      aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, renderJob);
+      appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "ai_job.render_video.enqueued",
+        resource_type: "ai_jobs",
+        resource_id: renderJob.id,
+        status: "allowed",
+        idempotency_key: persistedIdempotencyKey,
+        metadata: { status: "queued", attempts: 0, worker_started: false },
+      });
+      return res.status(202).json({
+        ok: true,
+        queued: true,
+        worker_started: false,
+        idempotent_replay: false,
+        job: renderJob,
+      });
+    }
+
     const simulateFailureOnce = Boolean(req.body?.simulate_transient_error);
 
     const job: AiJobRecord = {
