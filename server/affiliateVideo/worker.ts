@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -390,8 +390,11 @@ export async function processClaimedRenderJob(
     const plan = buildOfflineRenderPlan({
       inputRoot, outputRoot, outputPath, profile: input.profile, scenes,
     }, options.ffmpegPath ?? "ffmpeg");
+    plan.args.splice(plan.args.length - 1, 0, "-fs", String(MAX_OUTPUT_BYTES));
     await executeFfmpegPlan(plan, { timeoutMs: 180_000, signal: abortController.signal });
     if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
+    const outputInfo = await stat(outputPath);
+    if (outputInfo.size > MAX_OUTPUT_BYTES) throw new Error("Rendered artifact exceeds the maximum output size");
     const verified = await verifyRenderedArtifact(outputPath, outputRoot, plan, "ffprobe", { timeoutMs: 30_000, signal: abortController.signal });
     if (verified.byteSize > MAX_OUTPUT_BYTES) throw new Error("Rendered artifact exceeds the maximum output size");
     const artifact = await (await import("node:fs/promises")).readFile(verified.path);
