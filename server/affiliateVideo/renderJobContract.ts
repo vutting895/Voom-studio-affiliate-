@@ -3,7 +3,7 @@ export interface RenderVideoJobInput {
   profile: "vertical_9_16" | "landscape_16_9" | "square_1_1";
   project_id?: string;
   scenes: Array<{ asset_id: string; duration_ms: number }>;
-  voiceover_asset_id?: string;
+  // Voiceover is rejected until the renderer supports audio mixing.
   auto_post: false;
 }
 
@@ -50,9 +50,8 @@ export function normalizeRenderVideoJobInput(value: unknown): RenderVideoJobInpu
   if (projectId !== undefined && (typeof projectId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(projectId))) {
     throw new Error("project_id must be a valid identifier");
   }
-  const voiceoverAssetId = input.voiceover_asset_id;
-  if (voiceoverAssetId !== undefined && (typeof voiceoverAssetId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(voiceoverAssetId))) {
-    throw new Error("voiceover_asset_id must be a valid asset identifier");
+  if (input.voiceover_asset_id !== undefined) {
+    throw new Error("Voiceover/audio mixing is not yet supported by the current renderer");
   }
 
   return {
@@ -60,7 +59,6 @@ export function normalizeRenderVideoJobInput(value: unknown): RenderVideoJobInpu
     profile: input.profile as RenderVideoJobInput["profile"],
     ...(typeof projectId === "string" ? { project_id: projectId } : {}),
     scenes,
-    ...(typeof voiceoverAssetId === "string" ? { voiceover_asset_id: voiceoverAssetId } : {}),
     auto_post: false,
   };
 }
