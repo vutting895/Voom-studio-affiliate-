@@ -134,6 +134,24 @@ test("renders and verifies a real MP4 when FFmpeg and ffprobe are installed", as
   }
 });
 
+test("artifact verification rejects symlinks even when their target stays inside the output root", async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "affiliate-video-internal-symlink-"));
+  const outputs = path.join(tempRoot, "outputs");
+  await mkdir(outputs);
+  const target = path.join(outputs, "real.mp4");
+  const link = path.join(outputs, "linked.mp4");
+  await writeFile(target, "not a video");
+  await symlink(target, link);
+  try {
+    await assert.rejects(
+      verifyRenderedArtifact(link, outputs, { width: 1080, height: 1920, durationMs: 1_000 }),
+      /must not be a symbolic link/
+    );
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
 test("artifact verification rejects symlinks resolving outside the output root", async (t) => {
   try {
     execFileSync("ffprobe", ["-version"], { stdio: "ignore" });
