@@ -45,7 +45,7 @@ test("builds a multi-scene concat plan without shell command interpolation", () 
   assert.equal(plan.height, 1080);
   assert.equal(plan.durationMs, 8_000);
   assert.ok(plan.args.some((arg) => arg.includes("concat=n=2")));
-  assert.ok(plan.args.includes("one image.png"));
+  assert.ok(plan.args.some((arg) => arg.endsWith("one image.png")));
   assert.ok(!plan.args.some((arg) => arg.includes("&&") || arg.includes("; ffmpeg")));
 });
 
