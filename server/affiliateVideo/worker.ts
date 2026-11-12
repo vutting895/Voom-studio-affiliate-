@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   buildOfflineRenderPlan,
   executeFfmpegPlan,
@@ -13,6 +14,7 @@ import { normalizeRenderVideoJobInput, type RenderVideoJobInput } from "./render
 const MEDIA_BUCKET = "voom-media";
 const MAX_ASSET_BYTES = 100 * 1024 * 1024;
 const MAX_TOTAL_INPUT_BYTES = 400 * 1024 * 1024;
+const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 const DEFAULT_LEASE_SECONDS = 300;
 const HEARTBEAT_SECONDS = 60;
 const ALLOWED_MIME: Record<string, { kind: "image" | "video"; ext: string }> = {
@@ -340,6 +342,7 @@ export async function processClaimedRenderJob(
   let outputAssetId: string | null = null;
   try {
     if (job.owner_id !== job.owner_id.trim() || !job.owner_id) throw new Error("Claimed job has invalid owner_id");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(job.id)) throw new Error("Claimed job has invalid id");
     const input = normalizeRenderVideoJobInput(job.input_payload);
     if (input.project_id && !(await store.getProject(input.project_id, job.owner_id))) {
       throw new Error("Project does not exist for the claimed job owner");
@@ -358,7 +361,7 @@ export async function processClaimedRenderJob(
       if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
       const scene = input.scenes[index];
       const asset = await store.getAsset(scene.asset_id, job.owner_id);
-      if (!asset) throw new Error(`Scene ${index + 1} asset is missing or not owned by this user`);
+      if (!asset || asset.owner_id !== job.owner_id) throw new Error(`Scene ${index + 1} asset is missing or not owned by this user`);
       const mime = ALLOWED_MIME[asset.mime_type];
       if (!mime || asset.asset_type !== mime.kind) throw new Error(`Scene ${index + 1} media type is not supported`);
       if (!Number.isInteger(Number(asset.size_bytes)) || Number(asset.size_bytes) <= 0 || Number(asset.size_bytes) > MAX_ASSET_BYTES) {
@@ -381,6 +384,7 @@ export async function processClaimedRenderJob(
     await executeFfmpegPlan(plan, { timeoutMs: 180_000, signal: abortController.signal });
     if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
     const verified = await verifyRenderedArtifact(outputPath, outputRoot, plan, "ffprobe", { timeoutMs: 30_000, signal: abortController.signal });
+    if (verified.byteSize > MAX_OUTPUT_BYTES) throw new Error("Rendered artifact exceeds the maximum output size");
     const artifact = await (await import("node:fs/promises")).readFile(verified.path);
     if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
 
@@ -462,7 +466,7 @@ export async function runAffiliateVideoWorker(options: WorkerOptions = {}): Prom
   return { workerId, claimed: jobs.length, results };
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   runAffiliateVideoWorker()
     .then((result) => {
       process.stdout.write(JSON.stringify(result) + "\\n");
