@@ -808,18 +808,78 @@ export function registerV2DomainRoutes(
 
   app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
+    let job = aiJobsById.get(req.params.jobId);
+    if (!job && isAffiliatePersistenceConfigured()) {
+      try {
+        const rows = await queryAffiliateEntityTable<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          `id=eq.${encodeURIComponent(req.params.jobId)}&limit=1`
+        );
+        job = rows[0];
+      } catch {
+        return res.status(503).json({
+          ok: false,
+          code: "AI_JOB_STORE_UNAVAILABLE",
+          error: "AI job persistence is temporarily unavailable.",
+        });
+      }
+    }
     if (!job || job.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "AI job not found" });
     }
     if (job.attempts >= job.max_attempts) {
       job.status = "failed";
       job.error = `Max retry attempts (${job.max_attempts}) reached.`;
-      return res.status(409).json({
-        ok: false,
-        error: job.error,
-        job,
+      if (job.job_type === "render_video" && isAffiliatePersistenceConfigured()) {
+        try {
+          await upsertAffiliateEntityRow("ai_jobs", job as unknown as Record<string, unknown>, ownerId);
+        } catch {
+          return res.status(503).json({ ok: false, code: "AI_JOB_STORE_UNAVAILABLE", error: "Could not persist retry limit state." });
+        }
+      }
+      return res.status(409).json({ ok: false, error: job.error, job });
+    }
+
+    if (job.job_type === "render_video") {
+      if (job.status !== "failed" && job.status !== "retrying") {
+        return res.status(409).json({
+          ok: false,
+          code: "VIDEO_JOB_NOT_RETRYABLE",
+          error: "Only failed or retrying video jobs can be re-queued.",
+          job,
+        });
+      }
+      const now = new Date().toISOString();
+      job.attempts += 1;
+      job.status = "queued";
+      job.next_retry_at = undefined;
+      job.locked_at = undefined;
+      job.error = undefined;
+      job.output_payload = undefined;
+      job.updated_date = now;
+      try {
+        const saved = await upsertAffiliateEntityRow("ai_jobs", job as unknown as Record<string, unknown>, ownerId);
+        if (!saved) throw new Error("Queue persistence not confirmed");
+      } catch {
+        return res.status(503).json({
+          ok: false,
+          code: "VIDEO_RENDER_QUEUE_UNAVAILABLE",
+          error: "Video render retry could not be persisted.",
+        });
+      }
+      aiJobsById.set(job.id, job);
+      appendAuditLog({
+        owner_id: ownerId,
+        actor_id: ownerId,
+        action: "ai_job.render_video.retry_enqueued",
+        resource_type: "ai_jobs",
+        resource_id: job.id,
+        status: "allowed",
+        idempotency_key: job.idempotency_key,
+        metadata: { status: "queued", attempts: job.attempts, worker_started: false },
       });
+      return res.status(202).json({ ok: true, queued: true, worker_started: false, job });
     }
 
     const now = new Date().toISOString();
