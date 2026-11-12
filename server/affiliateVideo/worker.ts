@@ -227,57 +227,35 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
   }
 
   async complete(job: ClaimedRenderJob, workerId: string, output: Record<string, unknown>): Promise<boolean> {
-    const query = new URLSearchParams({
-      id: `eq.${job.id}`,
-      owner_id: `eq.${job.owner_id}`,
-      job_type: "eq.render_video",
-      status: "eq.running",
-      locked_by: `eq.${workerId}`,
-      lease_expires_at: `gt.${new Date().toISOString()}`,
-      select: "id",
-    });
-    const rows = await this.requestJson<Array<{ id: string }>>(`${this.baseUrl}/rest/v1/ai_jobs?${query}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    return this.requestJson<boolean>(`${this.baseUrl}/rest/v1/rpc/finalize_affiliate_video_render_job`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        status: "succeeded",
-        output_payload: output,
-        error: null,
-        locked_at: null,
-        locked_by: null,
-        lease_expires_at: null,
-        worker_heartbeat_at: null,
-        updated_date: new Date().toISOString(),
+        p_job_id: job.id,
+        p_owner_id: job.owner_id,
+        p_worker_id: workerId,
+        p_status: "succeeded",
+        p_output_payload: output,
+        p_error: null,
+        p_next_retry_at: null,
       }),
     });
-    return rows.length === 1;
   }
 
   async retryOrFail(job: ClaimedRenderJob, workerId: string, error: string, retryAt: string | null): Promise<boolean> {
-    const query = new URLSearchParams({
-      id: `eq.${job.id}`,
-      owner_id: `eq.${job.owner_id}`,
-      job_type: "eq.render_video",
-      status: "eq.running",
-      locked_by: `eq.${workerId}`,
-      lease_expires_at: `gt.${new Date().toISOString()}`,
-      select: "id",
-    });
-    const rows = await this.requestJson<Array<{ id: string }>>(`${this.baseUrl}/rest/v1/ai_jobs?${query}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    return this.requestJson<boolean>(`${this.baseUrl}/rest/v1/rpc/finalize_affiliate_video_render_job`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        status: retryAt ? "retrying" : "failed",
-        next_retry_at: retryAt,
-        error: error.slice(0, 1_000),
-        locked_at: null,
-        locked_by: null,
-        lease_expires_at: null,
-        worker_heartbeat_at: null,
-        updated_date: new Date().toISOString(),
+        p_job_id: job.id,
+        p_owner_id: job.owner_id,
+        p_worker_id: workerId,
+        p_status: retryAt ? "retrying" : "failed",
+        p_output_payload: null,
+        p_error: error.slice(0, 1_000),
+        p_next_retry_at: retryAt,
       }),
     });
-    return rows.length === 1;
   }
 
   async deleteArtifact(ownerId: string, storagePath: string): Promise<void> {
