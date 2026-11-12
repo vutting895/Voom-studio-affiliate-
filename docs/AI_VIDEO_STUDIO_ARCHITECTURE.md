@@ -253,6 +253,7 @@ The `render_video` path is intentionally different from the legacy demo job beha
 - Render idempotency keys are namespaced by owner and job type because the existing `ai_jobs.idempotency_key` column is globally unique.
 - Job list/detail reads refresh from the persisted table; retry returns to `queued` and never claims rendering completed.
 - The API currently returns `worker_started: false`. No worker is deployed or started by this PR.
+- Voiceover/audio asset references are rejected by the current job contract until audio mixing is implemented; the renderer currently emits silent video (`-an`) and must not silently discard requested audio.
 
 ### Worker lease migration
 
