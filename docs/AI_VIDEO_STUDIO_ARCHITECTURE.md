@@ -322,3 +322,26 @@ by this change.
 - Do not start the worker, apply the migration, or deploy this process until
   database backup/restore, migration review, Storage policy review, and a
   Linux worker runtime are available and verified.
+
+
+### Supabase connection preflight (2026-11-12)
+
+Before claiming any queue item, the worker now performs read-only checks against
+its configured Supabase endpoint:
+
+- Confirms the Data API exposes `ai_jobs`, `media_assets`, and `video_projects`
+  with the exact columns required by the worker.
+- Confirms `voom-media` exists and is private.
+- Rejects a bucket whose file-size limit is below the worker's 100 MiB cap or
+  whose explicit MIME allowlist excludes a supported input/output type.
+- A failed preflight stops the process before the queue claim RPC is called.
+- Artifact cleanup filters by both asset ID and owner ID.
+- Worker processes one job per invocation so a later job cannot lose its lease
+  while waiting behind an earlier job in a sequential batch.
+
+Storage bucket creation and object management must use Supabase Storage APIs;
+the migration deliberately does not write directly to `storage.buckets` or
+`storage.objects`.
+
+The repository's configured Supabase project must be a dedicated Affiliate
+project. A project with NOVA/MT5 migration history is not an acceptable target.
