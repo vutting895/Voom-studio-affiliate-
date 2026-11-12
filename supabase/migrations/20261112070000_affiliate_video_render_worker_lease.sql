@@ -121,18 +121,9 @@ grant execute on function public.claim_affiliate_video_render_jobs(text, integer
 grant execute on function public.renew_affiliate_video_render_lease(text, text, integer) to service_role;
 
 
--- Ensure the private Affiliate media bucket exists. Existing bucket settings are
--- intentionally not overwritten; operators must inspect an existing bucket
--- before rollout rather than silently changing its visibility or limits.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values (
-  'voom-media',
-  'voom-media',
-  false,
-  104857600,
-  array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime']
-)
-on conflict (id) do nothing;
+-- Storage buckets and objects must be managed through the Supabase Storage API,
+-- not by direct writes to the storage schema. The worker performs a read-only
+-- preflight and refuses to claim jobs unless voom-media already exists privately.
 
 -- Finalize/retry using the database clock and the current worker lease. This
 -- avoids trusting a worker machine's clock when deciding whether it still owns
