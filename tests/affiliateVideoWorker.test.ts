@@ -34,6 +34,7 @@ function fakeStore(claimed: ClaimedRenderJob[] = [job()]): RenderWorkerStore & {
     ...state,
     retryCalls: state.retryCalls,
     get completeCalls() { return state.completeCalls; },
+    preflight: async () => undefined,
     claim: async () => claimed,
     renew: async () => true,
     getAsset: async () => null,
@@ -134,6 +135,30 @@ test("rejects source assets with a checksum mismatch before rendering", async ()
   );
   assert.equal(result, "retrying");
   assert.match(store.retryCalls[0].error, /checksum does not match/);
+});
+
+test("Supabase preflight runs before any queue claim", async () => {
+  const store = fakeStore();
+  let preflightCalls = 0;
+  let claimCalls = 0;
+  store.preflight = async () => { preflightCalls += 1; };
+  store.claim = async () => { claimCalls += 1; return []; };
+  const result = await runAffiliateVideoWorker({ workerId: "worker-test", store });
+  assert.equal(preflightCalls, 1);
+  assert.equal(claimCalls, 1);
+  assert.equal(result.claimed, 0);
+});
+
+test("failed Supabase preflight prevents queue claims", async () => {
+  const store = fakeStore();
+  let claimCalls = 0;
+  store.preflight = async () => { throw new Error("missing Affiliate schema"); };
+  store.claim = async () => { claimCalls += 1; return []; };
+  await assert.rejects(
+    () => runAffiliateVideoWorker({ workerId: "worker-test", store }),
+    /missing Affiliate schema/
+  );
+  assert.equal(claimCalls, 0);
 });
 
 test("a job with a different worker lock is not processed", async () => {
