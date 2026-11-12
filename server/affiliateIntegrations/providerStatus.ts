@@ -78,10 +78,10 @@ export function getMarketplaceStatus(
   return {
     provider,
     role: "PRODUCT_AND_COMMISSION_SOURCE",
-    status: "PENDING_PLATFORM_APPROVAL",
+    status: "NOT_CONFIGURED",
     enabledCapabilities: ["manual_product_link_entry", "manual_report_import"],
     blockedCapabilities: ["official_api_product_search", "official_api_tracking_link", "live_commission_sync"],
-    reasons: ["Credential reference is configured, but provider authentication and a live read-only API contract test are still required."],
+    reasons: ["A secret reference is present, but the provider-specific adapter is not implemented or authenticated; no connection is claimed."],
   };
 }
 
@@ -99,16 +99,16 @@ export function getTikTokPublishingStatus(
   if (!vaultConfigured) missing.push("An encrypted, owner-scoped server-side token vault has not been verified.");
   if (!auditPassed) missing.push("TikTok Content Posting API audit status is not verified; public Direct Post must remain disabled.");
 
-  const ready = hasApp && scopeApproved && auditPassed && vaultConfigured;
+  const appReadyForUserAuth = hasApp && scopeApproved && auditPassed && vaultConfigured;
   return {
     provider: "tiktok",
     role: "MARKETING_AND_PUBLISHING_CHANNEL",
-    status: ready ? "CONNECTED_UNVERIFIED" : hasApp ? "PENDING_PLATFORM_APPROVAL" : "NOT_CONFIGURED",
+    status: appReadyForUserAuth ? "AWAITING_USER_AUTH" : hasApp ? "PENDING_PLATFORM_APPROVAL" : "NOT_CONFIGURED",
     enabledCapabilities: ["manual_export_to_tiktok"],
-    blockedCapabilities: ready
-      ? ["automated_direct_post_until_live_oauth_and_creator_consent"]
-      : ["oauth_connect", "direct_post", "scheduled_direct_post"],
-    reasons: missing.length ? missing : ["App configuration exists, but creator OAuth and end-to-end publishing verification are still required."],
+    blockedCapabilities: ["direct_post", "scheduled_direct_post"],
+    reasons: appReadyForUserAuth
+      ? ["App gates are configured, but creator OAuth, account identity verification and end-to-end consent flow are not implemented."]
+      : missing,
   };
 }
 
