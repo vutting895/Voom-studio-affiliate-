@@ -73,6 +73,40 @@ test("exhausted jobs are persisted as failed without another retry", async () =>
   assert.equal(store.retryCalls[0].retryAt, null);
 });
 
+test("rejects an asset record whose owner differs from the claimed job owner", async () => {
+  const store = fakeStore();
+  let downloadCalls = 0;
+  store.getAsset = async () => ({
+    id: "asset_1",
+    owner_id: "different_owner",
+    project_id: null,
+    asset_type: "image",
+    mime_type: "image/png",
+    size_bytes: 100,
+    storage_bucket: "voom-media",
+    storage_path: "different_owner/image.png",
+    checksum_sha256: null,
+    status: "ready",
+  });
+  store.downloadAsset = async () => {
+    downloadCalls += 1;
+    return Buffer.from("should not download");
+  };
+  const result = await processClaimedRenderJob(
+    job({
+      input_payload: {
+        profile: "vertical_9_16",
+        scenes: [{ asset_id: "asset_1", duration_ms: 4_000 }],
+      },
+    }),
+    "worker-test",
+    store
+  );
+  assert.equal(result, "retrying");
+  assert.equal(downloadCalls, 0);
+  assert.match(store.retryCalls[0].error, /not owned by this user/);
+});
+
 test("a job with a different worker lock is not processed", async () => {
   const store = fakeStore([job({ locked_by: "another-worker" })]);
   const result = await runAffiliateVideoWorker({
