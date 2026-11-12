@@ -43,7 +43,7 @@ test("rejects impossible calendar dates, clock times and timezone offsets", () =
 
   for (const timestamp of invalidDates) {
     const row = goodRow.replace("2026-11-11T12:30:00+07:00", timestamp);
-    const result = previewCommissionCsv(header + "\\n" + row, "shopee");
+    const result = previewCommissionCsv(header + "\n" + row, "shopee");
     assert.equal(result.ok, false, timestamp);
     assert.ok(
       result.errors.some((issue) => issue.code === "INVALID_ORDERED_AT"),
