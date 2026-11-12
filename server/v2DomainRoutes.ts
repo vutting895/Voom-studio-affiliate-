@@ -558,12 +558,21 @@ export function registerV2DomainRoutes(
   app.post("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "aijob");
+    const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
 
-    // Idempotency check: prevent duplicate execution of the same job
+    // Reusing one idempotency key for a different job type is a conflict.
     const existing = aiJobsByIdempotencyKey.get(
       `${ownerId}:${idempotencyKey}`
     );
-    if (existing) {
+    if (existing && existing.job_type !== jobType) {
+      return res.status(409).json({
+        ok: false,
+        code: "IDEMPOTENCY_KEY_REUSED",
+        error: "This idempotency key is already associated with a different job type.",
+      });
+    }
+    // Render jobs refresh the durable row below instead of replaying a stale in-memory copy.
+    if (existing && jobType !== "render_video") {
       return res.status(200).json({
         ok: true,
         idempotent_replay: true,
@@ -572,7 +581,6 @@ export function registerV2DomainRoutes(
     }
 
     const now = new Date().toISOString();
-    const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
     const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
 
     if (jobType === "render_video") {
@@ -594,7 +602,7 @@ export function registerV2DomainRoutes(
         });
       }
 
-      const persistedIdempotencyKey = `${ownerId}:${idempotencyKey}`;
+      const persistedIdempotencyKey = `${ownerId}:render_video:${idempotencyKey}`;
       try {
         const existingRows = await queryAffiliateEntityTable<AiJobRecord>(
           "ai_jobs",
