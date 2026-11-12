@@ -58,8 +58,8 @@ begin
         or (status = 'running' and lease_expires_at is not null and lease_expires_at <= now())
       )
     order by created_date asc
-    for update skip locked
     limit p_batch_size
+    for update skip locked
   )
   update public.ai_jobs as jobs
   set status = 'running',
