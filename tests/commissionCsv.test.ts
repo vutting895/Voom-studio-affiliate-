@@ -32,6 +32,26 @@ test("rejects rows without an explicit timezone", () => {
   assert.ok(result.errors.some((issue) => issue.code === "INVALID_ORDERED_AT"));
 });
 
+test("rejects impossible calendar dates, clock times and timezone offsets", () => {
+  const invalidDates = [
+    "2026-02-30T12:30:00Z",
+    "2026-13-11T12:30:00Z",
+    "2026-11-11T25:30:00Z",
+    "2026-11-11T12:30:00+14:30",
+    "2026-11-11T12:30:00+25:00",
+  ];
+
+  for (const timestamp of invalidDates) {
+    const row = goodRow.replace("2026-11-11T12:30:00+07:00", timestamp);
+    const result = previewCommissionCsv(header + "\\n" + row, "shopee");
+    assert.equal(result.ok, false, timestamp);
+    assert.ok(
+      result.errors.some((issue) => issue.code === "INVALID_ORDERED_AT"),
+      timestamp,
+    );
+  }
+});
+
 test("rejects duplicate order/product/tracking rows to prevent double counting", () => {
   const result = previewCommissionCsv(header + "\n" + goodRow + "\n" + goodRow, "shopee");
   assert.equal(result.rows.length, 1);
