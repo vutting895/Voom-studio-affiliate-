@@ -85,7 +85,7 @@ test("health reports configured but unreachable when Supabase returns 503", asyn
   });
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("unauthorized Supabase credentials (HTTP 401) remain configured but every data operation fails closed", async () => {
   configurePersistence();
   let calls = 0;
   globalThis.fetch = (async () => {
@@ -93,23 +93,29 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     return new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 });
   }) as typeof fetch;
 
-  const loaded = await loadAffiliateCoreState();
-  assert.equal(loaded, null);
+  await assert.rejects(loadAffiliateCoreState(), /Supabase state read failed \(HTTP 401\)/);
   assert.equal(calls, 1);
-  assert.equal(isAffiliatePersistenceConfigured(), false);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
 
-  // Subsequent health checks or writes do not hit the unauthorized endpoint again
+  // Health may report unreachable, but must not reclassify rejected credentials as unconfigured.
   assert.deepEqual(await checkAffiliatePersistence(), {
-    configured: false,
+    configured: true,
     reachable: false,
     hasSnapshot: false,
   });
-  await saveAffiliateCoreState({
-    videoProjects: [{ id: "local-only" }],
-    scheduledPosts: [],
-    users: [],
-  });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
+
+  await assert.rejects(
+    saveAffiliateCoreState({
+      videoProjects: [{ id: "must-not-fallback" }],
+      scheduledPosts: [],
+      users: [],
+    }),
+    /Supabase state write failed \(HTTP 401\)/
+  );
+  assert.equal(calls, 3);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
 });
 
 test("load reads the persisted core snapshot", async () => {
