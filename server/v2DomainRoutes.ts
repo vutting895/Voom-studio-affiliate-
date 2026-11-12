@@ -529,8 +529,8 @@ export function registerV2DomainRoutes(
 
   app.get("/api/ai/jobs/:jobId", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    let job = aiJobsById.get(req.params.jobId);
-    if (!job && isAffiliatePersistenceConfigured()) {
+    let job: AiJobRecord | undefined;
+    if (isAffiliatePersistenceConfigured()) {
       try {
         const rows = await queryAffiliateEntityTable<AiJobRecord>(
           "ai_jobs",
@@ -539,6 +539,7 @@ export function registerV2DomainRoutes(
         );
         job = rows[0];
         if (job) aiJobsById.set(job.id, job);
+        else aiJobsById.delete(req.params.jobId);
       } catch {
         return res.status(503).json({
           ok: false,
@@ -547,6 +548,7 @@ export function registerV2DomainRoutes(
         });
       }
     }
+    job ??= aiJobsById.get(req.params.jobId);
     if (!job || job.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "AI job not found" });
     }
@@ -750,8 +752,8 @@ export function registerV2DomainRoutes(
 
   app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    let job = aiJobsById.get(req.params.jobId);
-    if (!job && isAffiliatePersistenceConfigured()) {
+    let job: AiJobRecord | undefined;
+    if (isAffiliatePersistenceConfigured()) {
       try {
         const rows = await queryAffiliateEntityTable<AiJobRecord>(
           "ai_jobs",
@@ -759,6 +761,8 @@ export function registerV2DomainRoutes(
           `id=eq.${encodeURIComponent(req.params.jobId)}&limit=1`
         );
         job = rows[0];
+        if (job) aiJobsById.set(job.id, job);
+        else aiJobsById.delete(req.params.jobId);
       } catch {
         return res.status(503).json({
           ok: false,
@@ -767,6 +771,7 @@ export function registerV2DomainRoutes(
         });
       }
     }
+    job ??= aiJobsById.get(req.params.jobId);
     if (!job || job.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "AI job not found" });
     }
