@@ -191,12 +191,12 @@ Required constraints:
 - Document ownership boundary, API/job contracts, cost policy, security controls, and acceptance gates.
 - No runtime route changes, database changes, secrets, provider calls, or deployment.
 
-### Phase 1 — Offline render core
-- Implement pure timeline validation and FFmpeg command planning.
-- Add fixtures and unit tests without external provider access.
-- Run a Linux worker integration test with generated test assets.
-- Verify MP4 metadata and checksum.
-- No database or cloud storage dependency in the initial test harness.
+### Phase 1 — Offline render core (initial slice added to this PR)
+- Added pure timeline validation and FFmpeg command planning for uploaded image/video scenes.
+- Added shell-free FFmpeg process execution with timeout, abort, and bounded stderr capture.
+- Added source-level tests for profiles, scene limits, managed-path boundaries, and multi-scene composition.
+- Still required: execute the test suite on Linux, render a real fixture with FFmpeg, verify MP4 metadata with ffprobe, and calculate/record the artifact checksum.
+- No database, cloud storage, or external AI provider dependency is introduced in this slice.
 
 ### Phase 2 — Durable job queue and private assets
 - Add reviewed Affiliate-only migrations and owner-scoped RLS.
@@ -237,4 +237,4 @@ Required constraints:
 
 ## 11. Current status
 
-This document establishes the architecture and gates only. It does **not** mean the worker, API, database schema, UI integration, AI provider, or production deployment exists. The next implementation PR should be the offline FFmpeg render core and its Linux tests, after this architecture is reviewed.
+This PR now contains the architecture contract plus an initial offline FFmpeg render core and source-level tests. It does **not** mean a durable worker queue, API integration, database schema, UI integration, AI provider, verified Linux render, or production deployment exists. The next implementation slice must add real Linux FFmpeg fixture execution, ffprobe verification, artifact hashing, and then the durable owner-scoped job queue.
