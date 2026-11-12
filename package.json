@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "migrate:base44-export": "tsx scripts/importBase44Export.ts",
     "test": "tsx --test tests/*.test.ts && node --test scripts/diagnose-actions-runner.test.mjs",
-    "diagnose:actions": "node scripts/diagnose-actions-runner.mjs"
+    "diagnose:actions": "node scripts/diagnose-actions-runner.mjs",
+    "worker:affiliate-video": "tsx server/affiliateVideo/worker.ts"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
