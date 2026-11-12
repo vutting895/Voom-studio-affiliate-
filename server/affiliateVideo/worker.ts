@@ -106,6 +106,28 @@ function assertAssetSignature(buffer: Buffer, mimeType: string): void {
   if (!valid) throw new Error("Uploaded asset content does not match its declared MIME type");
 }
 
+async function readResponseBufferBounded(response: Response, maxBytes: number): Promise<Buffer> {
+  if (!response.body) throw new Error("Storage response did not contain a readable body");
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Downloaded media asset exceeds its size limit");
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
+}
+
 function backoffMs(attempt: number): number {
   return Math.min(15 * 60_000, 30_000 * Math.pow(2, Math.max(0, attempt - 1)));
 }
@@ -186,7 +208,7 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
     if (!response.ok) throw new Error(`Storage download failed (HTTP ${response.status})`);
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > maxBytes) throw new Error("Media asset exceeds the per-file size limit");
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = await readResponseBufferBounded(response, maxBytes);
     if (bytes.length === 0 || bytes.length > maxBytes) throw new Error("Downloaded media asset is empty or exceeds its size limit");
     if (Number.isFinite(asset.size_bytes) && asset.size_bytes > 0 && bytes.length !== Number(asset.size_bytes)) {
       throw new Error("Downloaded media size does not match the media_assets record");
