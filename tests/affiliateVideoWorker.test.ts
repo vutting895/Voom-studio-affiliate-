@@ -107,6 +107,35 @@ test("rejects an asset record whose owner differs from the claimed job owner", a
   assert.match(store.retryCalls[0].error, /not owned by this user/);
 });
 
+test("rejects source assets with a checksum mismatch before rendering", async () => {
+  const store = fakeStore();
+  store.getAsset = async () => ({
+    id: "asset_1",
+    owner_id: "owner_123",
+    project_id: null,
+    asset_type: "image",
+    mime_type: "image/png",
+    size_bytes: 8,
+    storage_bucket: "voom-media",
+    storage_path: "owner_123/image.png",
+    checksum_sha256: "0".repeat(64),
+    status: "ready",
+  });
+  store.downloadAsset = async () => Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const result = await processClaimedRenderJob(
+    job({
+      input_payload: {
+        profile: "vertical_9_16",
+        scenes: [{ asset_id: "asset_1", duration_ms: 4_000 }],
+      },
+    }),
+    "worker-test",
+    store
+  );
+  assert.equal(result, "retrying");
+  assert.match(store.retryCalls[0].error, /checksum does not match/);
+});
+
 test("a job with a different worker lock is not processed", async () => {
   const store = fakeStore([job({ locked_by: "another-worker" })]);
   const result = await runAffiliateVideoWorker({
