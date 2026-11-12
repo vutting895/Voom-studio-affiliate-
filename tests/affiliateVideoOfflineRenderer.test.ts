@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { buildOfflineRenderPlan, executeFfmpegPlan, verifyRenderedArtifact } from "../server/affiliateVideo/offlineRenderer.ts";
+import { buildOfflineRenderPlan, executeFfmpegPlan, resolveManagedInputAsset, verifyRenderedArtifact } from "../server/affiliateVideo/offlineRenderer.ts";
 
 const root = path.resolve("/tmp/affiliate-video");
 const inputRoot = path.join(root, "inputs");
@@ -129,6 +129,50 @@ test("renders and verifies a real MP4 when FFmpeg and ffprobe are installed", as
     assert.equal(verified.byteSize > 0, true);
     assert.match(verified.sha256, /^[a-f0-9]{64}$/);
     assert.ok(Math.abs(verified.durationSeconds - 1) <= 0.75);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("managed input resolution accepts regular files and rejects symlinked path components", async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "affiliate-video-input-path-"));
+  const inputs = path.join(tempRoot, "inputs");
+  const realDir = path.join(inputs, "real");
+  const aliasDir = path.join(inputs, "alias");
+  await mkdir(realDir, { recursive: true });
+  await writeFile(path.join(realDir, "asset.png"), "fixture");
+  await symlink(realDir, aliasDir, "dir");
+  try {
+    assert.equal(
+      await resolveManagedInputAsset(inputs, path.join(realDir, "asset.png")),
+      path.join(realDir, "asset.png")
+    );
+    await assert.rejects(
+      resolveManagedInputAsset(inputs, path.join(aliasDir, "asset.png")),
+      /must not contain symbolic links/
+    );
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("artifact verification rejects symlinked parent directories inside the output root", async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "affiliate-video-output-parent-link-"));
+  const outputs = path.join(tempRoot, "outputs");
+  const realDir = path.join(outputs, "real");
+  const aliasDir = path.join(outputs, "alias");
+  await mkdir(realDir, { recursive: true });
+  await writeFile(path.join(realDir, "artifact.mp4"), "fixture");
+  await symlink(realDir, aliasDir, "dir");
+  try {
+    await assert.rejects(
+      verifyRenderedArtifact(
+        path.join(aliasDir, "artifact.mp4"),
+        outputs,
+        { width: 1080, height: 1920, durationMs: 1_000 }
+      ),
+      /must not contain symbolic links/
+    );
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
