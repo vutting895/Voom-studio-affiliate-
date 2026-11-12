@@ -1,0 +1,475 @@
+import { randomUUID } from "node:crypto";
+import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  buildOfflineRenderPlan,
+  executeFfmpegPlan,
+  resolveManagedInputAsset,
+  verifyRenderedArtifact,
+} from "./offlineRenderer.ts";
+import { normalizeRenderVideoJobInput, type RenderVideoJobInput } from "./renderJobContract.ts";
+
+const MEDIA_BUCKET = "voom-media";
+const MAX_ASSET_BYTES = 100 * 1024 * 1024;
+const MAX_TOTAL_INPUT_BYTES = 400 * 1024 * 1024;
+const DEFAULT_LEASE_SECONDS = 300;
+const HEARTBEAT_SECONDS = 60;
+const ALLOWED_MIME: Record<string, { kind: "image" | "video"; ext: string }> = {
+  "image/jpeg": { kind: "image", ext: ".jpg" },
+  "image/png": { kind: "image", ext: ".png" },
+  "image/webp": { kind: "image", ext: ".webp" },
+  "video/mp4": { kind: "video", ext: ".mp4" },
+  "video/webm": { kind: "video", ext: ".webm" },
+  "video/quicktime": { kind: "video", ext: ".mov" },
+};
+
+export interface ClaimedRenderJob {
+  id: string;
+  owner_id: string;
+  job_type: "render_video";
+  status: "running";
+  attempts: number;
+  max_attempts: number;
+  input_payload: unknown;
+  locked_by: string;
+  lease_expires_at: string;
+}
+
+export interface RenderAssetRecord {
+  id: string;
+  owner_id: string;
+  project_id: string | null;
+  asset_type: "image" | "video" | "audio" | "workflow_json";
+  mime_type: string;
+  size_bytes: number;
+  storage_bucket: string;
+  storage_path: string;
+  checksum_sha256: string | null;
+  status: "ready" | "uploading" | "failed" | "archived";
+}
+
+export interface RenderWorkerStore {
+  claim(workerId: string, batchSize: number, leaseSeconds: number): Promise<ClaimedRenderJob[]>;
+  renew(jobId: string, workerId: string, leaseSeconds: number): Promise<boolean>;
+  getAsset(assetId: string, ownerId: string): Promise<RenderAssetRecord | null>;
+  getProject(projectId: string, ownerId: string): Promise<boolean>;
+  downloadAsset(asset: RenderAssetRecord, ownerId: string, maxBytes: number): Promise<Buffer>;
+  uploadArtifact(ownerId: string, jobId: string, file: Buffer): Promise<string>;
+  insertOutputAsset(input: {
+    id: string; owner_id: string; project_id: string | null; file_name: string;
+    mime_type: string; size_bytes: number; storage_bucket: string;
+    storage_path: string; checksum_sha256: string;
+  }): Promise<void>;
+  complete(job: ClaimedRenderJob, workerId: string, output: Record<string, unknown>): Promise<boolean>;
+  retryOrFail(job: ClaimedRenderJob, workerId: string, error: string, retryAt: string | null): Promise<boolean>;
+  deleteArtifact(ownerId: string, storagePath: string): Promise<void>;
+  deleteOutputAsset(assetId: string): Promise<void>;
+}
+
+function requiredEnv(name: string): string {
+  const value = (process.env[name] || "").trim();
+  if (!value || value.startsWith("YOUR_") || value.startsWith("MY_")) {
+    throw new Error(`Missing required worker environment variable: ${name}`);
+  }
+  return value;
+}
+
+function safeStoragePath(ownerId: string, storagePath: string): string {
+  if (!ownerId || ownerId.includes("/") || ownerId === "." || ownerId === "..") {
+    throw new Error("Invalid owner identifier for Storage path");
+  }
+  const normalized = storagePath.replace(/^\\/+/, "");
+  const segments = normalized.split("/");
+  if (
+    !normalized.startsWith(`${ownerId}/`) ||
+    segments.some((part) => !part || part === "." || part === ".." || part.includes("\\0"))
+  ) {
+    throw new Error("Media asset Storage path is not scoped to its owner");
+  }
+  return normalized;
+}
+
+function encodeStoragePath(storagePath: string): string {
+  return storagePath.split("/").map(encodeURIComponent).join("/");
+}
+
+function assertAssetSignature(buffer: Buffer, mimeType: string): void {
+  const valid =
+    (mimeType === "image/png" && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+    (mimeType === "image/jpeg" && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+    (mimeType === "image/webp" && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") ||
+    ((mimeType === "video/mp4" || mimeType === "video/quicktime") && buffer.toString("ascii", 4, 8) === "ftyp") ||
+    (mimeType === "video/webm" && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])));
+  if (!valid) throw new Error("Uploaded asset content does not match its declared MIME type");
+}
+
+function backoffMs(attempt: number): number {
+  return Math.min(15 * 60_000, 30_000 * Math.pow(2, Math.max(0, attempt - 1)));
+}
+
+export class SupabaseRenderWorkerStore implements RenderWorkerStore {
+  private readonly baseUrl: string;
+  private readonly serviceKey: string;
+
+  constructor(url = requiredEnv("SUPABASE_URL"), serviceKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY")) {
+    this.baseUrl = url.replace(/\\/+$/, "");
+    this.serviceKey = serviceKey;
+    if (!/^https:\/\//i.test(this.baseUrl)) throw new Error("SUPABASE_URL must use HTTPS");
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      apikey: this.serviceKey,
+      Authorization: `Bearer ${this.serviceKey}`,
+      ...extra,
+    };
+  }
+
+  private async requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(url, {
+      ...init,
+      headers: { ...this.headers(), ...(init.headers as Record<string, string> | undefined) },
+      signal: init.signal,
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 1_000);
+      throw new Error(`Supabase request failed (HTTP ${response.status}): ${detail}`);
+    }
+    if (response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  }
+
+  async claim(workerId: string, batchSize: number, leaseSeconds: number): Promise<ClaimedRenderJob[]> {
+    return this.requestJson<ClaimedRenderJob[]>(`${this.baseUrl}/rest/v1/rpc/claim_affiliate_video_render_jobs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_worker_id: workerId, p_batch_size: batchSize, p_lease_seconds: leaseSeconds }),
+    });
+  }
+
+  async renew(jobId: string, workerId: string, leaseSeconds: number): Promise<boolean> {
+    return this.requestJson<boolean>(`${this.baseUrl}/rest/v1/rpc/renew_affiliate_video_render_lease`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_job_id: jobId, p_worker_id: workerId, p_lease_seconds: leaseSeconds }),
+    });
+  }
+
+  async getAsset(assetId: string, ownerId: string): Promise<RenderAssetRecord | null> {
+    const query = new URLSearchParams({
+      select: "id,owner_id,project_id,asset_type,mime_type,size_bytes,storage_bucket,storage_path,checksum_sha256,status",
+      id: `eq.${assetId}`,
+      owner_id: `eq.${ownerId}`,
+      status: "eq.ready",
+      limit: "1",
+    });
+    const rows = await this.requestJson<RenderAssetRecord[]>(`${this.baseUrl}/rest/v1/media_assets?${query}`);
+    return rows[0] ?? null;
+  }
+
+  async getProject(projectId: string, ownerId: string): Promise<boolean> {
+    const query = new URLSearchParams({ select: "id", id: `eq.${projectId}`, owner_id: `eq.${ownerId}`, limit: "1" });
+    const rows = await this.requestJson<Array<{ id: string }>>(`${this.baseUrl}/rest/v1/video_projects?${query}`);
+    return rows.length === 1;
+  }
+
+  async downloadAsset(asset: RenderAssetRecord, ownerId: string, maxBytes: number): Promise<Buffer> {
+    if (asset.owner_id !== ownerId || asset.storage_bucket !== MEDIA_BUCKET || asset.status !== "ready") {
+      throw new Error("Media asset ownership, bucket, or readiness check failed");
+    }
+    const storagePath = safeStoragePath(ownerId, asset.storage_path);
+    const url = `${this.baseUrl}/storage/v1/object/authenticated/${MEDIA_BUCKET}/${encodeStoragePath(storagePath)}`;
+    const response = await fetch(url, { headers: this.headers(), redirect: "error" });
+    if (!response.ok) throw new Error(`Storage download failed (HTTP ${response.status})`);
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > maxBytes) throw new Error("Media asset exceeds the per-file size limit");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > maxBytes) throw new Error("Downloaded media asset is empty or exceeds its size limit");
+    if (Number.isFinite(asset.size_bytes) && asset.size_bytes > 0 && bytes.length !== Number(asset.size_bytes)) {
+      throw new Error("Downloaded media size does not match the media_assets record");
+    }
+    assertAssetSignature(bytes, asset.mime_type);
+    return bytes;
+  }
+
+  async uploadArtifact(ownerId: string, jobId: string, file: Buffer): Promise<string> {
+    const storagePath = `${ownerId}/affiliate-renders/${jobId}-${randomUUID()}.mp4`;
+    const url = `${this.baseUrl}/storage/v1/object/${MEDIA_BUCKET}/${encodeStoragePath(storagePath)}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: this.headers({ "Content-Type": "video/mp4", "x-upsert": "false" }),
+      body: file,
+    });
+    if (!response.ok) throw new Error(`Storage artifact upload failed (HTTP ${response.status})`);
+    return storagePath;
+  }
+
+  async insertOutputAsset(input: {
+    id: string; owner_id: string; project_id: string | null; file_name: string;
+    mime_type: string; size_bytes: number; storage_bucket: string;
+    storage_path: string; checksum_sha256: string;
+  }): Promise<void> {
+    await this.requestJson<unknown>(`${this.baseUrl}/rest/v1/media_assets`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify([{
+        ...input,
+        asset_type: "video",
+        status: "ready",
+        public_url: null,
+        created_date: new Date().toISOString(),
+        updated_date: new Date().toISOString(),
+      }]),
+    });
+  }
+
+  async complete(job: ClaimedRenderJob, workerId: string, output: Record<string, unknown>): Promise<boolean> {
+    const query = new URLSearchParams({
+      id: `eq.${job.id}`,
+      owner_id: `eq.${job.owner_id}`,
+      job_type: "eq.render_video",
+      status: "eq.running",
+      locked_by: `eq.${workerId}`,
+      lease_expires_at: `gt.${new Date().toISOString()}`,
+      select: "id",
+    });
+    const rows = await this.requestJson<Array<{ id: string }>>(`${this.baseUrl}/rest/v1/ai_jobs?${query}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: "succeeded",
+        output_payload: output,
+        error: null,
+        locked_at: null,
+        locked_by: null,
+        lease_expires_at: null,
+        worker_heartbeat_at: null,
+        updated_date: new Date().toISOString(),
+      }),
+    });
+    return rows.length === 1;
+  }
+
+  async retryOrFail(job: ClaimedRenderJob, workerId: string, error: string, retryAt: string | null): Promise<boolean> {
+    const query = new URLSearchParams({
+      id: `eq.${job.id}`,
+      owner_id: `eq.${job.owner_id}`,
+      job_type: "eq.render_video",
+      status: "eq.running",
+      locked_by: `eq.${workerId}`,
+      lease_expires_at: `gt.${new Date().toISOString()}`,
+      select: "id",
+    });
+    const rows = await this.requestJson<Array<{ id: string }>>(`${this.baseUrl}/rest/v1/ai_jobs?${query}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({
+        status: retryAt ? "retrying" : "failed",
+        next_retry_at: retryAt,
+        error: error.slice(0, 1_000),
+        locked_at: null,
+        locked_by: null,
+        lease_expires_at: null,
+        worker_heartbeat_at: null,
+        updated_date: new Date().toISOString(),
+      }),
+    });
+    return rows.length === 1;
+  }
+
+  async deleteArtifact(ownerId: string, storagePath: string): Promise<void> {
+    const safePath = safeStoragePath(ownerId, storagePath);
+    await this.requestJson<unknown>(`${this.baseUrl}/storage/v1/object/${MEDIA_BUCKET}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes: [safePath] }),
+    });
+  }
+
+  async deleteOutputAsset(assetId: string): Promise<void> {
+    const query = new URLSearchParams({ id: `eq.${assetId}`, select: "id" });
+    await this.requestJson<unknown>(`${this.baseUrl}/rest/v1/media_assets?${query}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  }
+}
+
+export interface WorkerOptions {
+  workerId?: string;
+  batchSize?: number;
+  leaseSeconds?: number;
+  workRoot?: string;
+  ffmpegPath?: string;
+  store?: RenderWorkerStore;
+  log?: (event: string, detail: Record<string, unknown>) => void;
+}
+
+export async function processClaimedRenderJob(
+  job: ClaimedRenderJob,
+  workerId: string,
+  store: RenderWorkerStore,
+  options: Pick<WorkerOptions, "workRoot" | "ffmpegPath" | "leaseSeconds" | "log"> = {}
+): Promise<"succeeded" | "retrying" | "failed" | "lease_lost"> {
+  const log = options.log ?? (() => undefined);
+  const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
+  const abortController = new AbortController();
+  let leaseLost = false;
+  let heartbeatBusy = false;
+  const heartbeat = setInterval(async () => {
+    if (heartbeatBusy || leaseLost) return;
+    heartbeatBusy = true;
+    try {
+      const renewed = await store.renew(job.id, workerId, leaseSeconds);
+      if (!renewed) {
+        leaseLost = true;
+        abortController.abort();
+      }
+    } catch {
+      leaseLost = true;
+      abortController.abort();
+    } finally {
+      heartbeatBusy = false;
+    }
+  }, HEARTBEAT_SECONDS * 1_000);
+  heartbeat.unref?.();
+
+  let tempRoot = "";
+  let uploadedPath: string | null = null;
+  let outputAssetId: string | null = null;
+  try {
+    if (job.owner_id !== job.owner_id.trim() || !job.owner_id) throw new Error("Claimed job has invalid owner_id");
+    const input = normalizeRenderVideoJobInput(job.input_payload);
+    if (input.project_id && !(await store.getProject(input.project_id, job.owner_id))) {
+      throw new Error("Project does not exist for the claimed job owner");
+    }
+
+    tempRoot = await mkdtemp(path.join(options.workRoot ?? os.tmpdir(), "affiliate-render-"));
+    await chmod(tempRoot, 0o700);
+    const inputRoot = path.join(tempRoot, "inputs");
+    const outputRoot = path.join(tempRoot, "outputs");
+    await mkdir(inputRoot, { mode: 0o700 });
+    await mkdir(outputRoot, { mode: 0o700 });
+
+    let totalBytes = 0;
+    const scenes: Array<{ assetPath: string; mediaKind: "image" | "video"; durationMs: number }> = [];
+    for (let index = 0; index < input.scenes.length; index += 1) {
+      if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
+      const scene = input.scenes[index];
+      const asset = await store.getAsset(scene.asset_id, job.owner_id);
+      if (!asset) throw new Error(`Scene ${index + 1} asset is missing or not owned by this user`);
+      const mime = ALLOWED_MIME[asset.mime_type];
+      if (!mime || asset.asset_type !== mime.kind) throw new Error(`Scene ${index + 1} media type is not supported`);
+      if (!Number.isInteger(Number(asset.size_bytes)) || Number(asset.size_bytes) <= 0 || Number(asset.size_bytes) > MAX_ASSET_BYTES) {
+        throw new Error(`Scene ${index + 1} asset size is outside the allowed range`);
+      }
+      totalBytes += Number(asset.size_bytes);
+      if (totalBytes > MAX_TOTAL_INPUT_BYTES) throw new Error("Total render input exceeds the job size limit");
+      const bytes = await store.downloadAsset(asset, job.owner_id, MAX_ASSET_BYTES);
+      const target = path.join(inputRoot, `scene-${index + 1}${mime.ext}`);
+      await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
+      const assetPath = await resolveManagedInputAsset(inputRoot, target);
+      scenes.push({ assetPath, mediaKind: mime.kind, durationMs: scene.duration_ms });
+    }
+
+    if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
+    const outputPath = path.join(outputRoot, `render-${job.id}.mp4`);
+    const plan = buildOfflineRenderPlan({
+      inputRoot, outputRoot, outputPath, profile: input.profile, scenes,
+    }, options.ffmpegPath ?? "ffmpeg");
+    await executeFfmpegPlan(plan, { timeoutMs: 180_000, signal: abortController.signal });
+    if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
+    const verified = await verifyRenderedArtifact(outputPath, outputRoot, plan, "ffprobe", { timeoutMs: 30_000, signal: abortController.signal });
+    const artifact = await (await import("node:fs/promises")).readFile(verified.path);
+    if (leaseLost || abortController.signal.aborted) throw new Error("Worker lease lost");
+
+    uploadedPath = await store.uploadArtifact(job.owner_id, job.id, artifact);
+    outputAssetId = `med_${randomUUID().replace(/-/g, "")}`;
+    await store.insertOutputAsset({
+      id: outputAssetId,
+      owner_id: job.owner_id,
+      project_id: input.project_id ?? null,
+      file_name: `affiliate-render-${job.id}.mp4`,
+      mime_type: "video/mp4",
+      size_bytes: verified.byteSize,
+      storage_bucket: MEDIA_BUCKET,
+      storage_path: uploadedPath,
+      checksum_sha256: verified.sha256,
+    });
+
+    const completed = await store.complete(job, workerId, {
+      schema_version: 1,
+      asset_id: outputAssetId,
+      storage_bucket: MEDIA_BUCKET,
+      storage_path: uploadedPath,
+      mime_type: "video/mp4",
+      size_bytes: verified.byteSize,
+      checksum_sha256: verified.sha256,
+      duration_seconds: verified.durationSeconds,
+      width: verified.width,
+      height: verified.height,
+      video_codec: verified.videoCodec,
+      auto_post: false,
+    });
+    if (!completed) {
+      await store.deleteOutputAsset(outputAssetId);
+      await store.deleteArtifact(job.owner_id, uploadedPath);
+      uploadedPath = null;
+      outputAssetId = null;
+      log("lease_lost_before_finalize", { job_id: job.id });
+      return "lease_lost";
+    }
+    log("render_succeeded", { job_id: job.id, asset_id: outputAssetId, sha256: verified.sha256 });
+    return "succeeded";
+  } catch (error) {
+    if (leaseLost || abortController.signal.aborted) return "lease_lost";
+    if (uploadedPath) {
+      try { if (outputAssetId) await store.deleteOutputAsset(outputAssetId); } catch {}
+      try { await store.deleteArtifact(job.owner_id, uploadedPath); } catch {}
+    }
+    const message = error instanceof Error ? error.message : "Unknown render worker error";
+    const retryAt = job.attempts < job.max_attempts
+      ? new Date(Date.now() + backoffMs(job.attempts)).toISOString()
+      : null;
+    const persisted = await store.retryOrFail(job, workerId, message, retryAt);
+    if (!persisted) return "lease_lost";
+    log(retryAt ? "render_retry_scheduled" : "render_failed", { job_id: job.id, attempt: job.attempts, error: message });
+    return retryAt ? "retrying" : "failed";
+  } finally {
+    clearInterval(heartbeat);
+    if (tempRoot) await rm(tempRoot, { recursive: true, force: true });
+  }
+}
+
+export async function runAffiliateVideoWorker(options: WorkerOptions = {}): Promise<{
+  workerId: string; claimed: number; results: string[];
+}> {
+  const workerId = options.workerId ?? `affiliate-video-${randomUUID()}`;
+  if (workerId.length > 128) throw new Error("Worker ID must be 128 characters or fewer");
+  const store = options.store ?? new SupabaseRenderWorkerStore();
+  const batchSize = options.batchSize ?? 1;
+  const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
+  const jobs = await store.claim(workerId, batchSize, leaseSeconds);
+  const results: string[] = [];
+  for (const job of jobs) {
+    if (job.job_type !== "render_video" || job.status !== "running" || job.locked_by !== workerId) {
+      results.push("invalid_claim");
+      continue;
+    }
+    results.push(await processClaimedRenderJob(job, workerId, store, { ...options, leaseSeconds }));
+  }
+  return { workerId, claimed: jobs.length, results };
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  runAffiliateVideoWorker()
+    .then((result) => {
+      process.stdout.write(JSON.stringify(result) + "\\n");
+      if (result.results.some((item) => item === "invalid_claim")) process.exitCode = 1;
+    })
+    .catch((error) => {
+      process.stderr.write((error instanceof Error ? error.message : "Worker failed") + "\\n");
+      process.exitCode = 1;
+    });
+}
