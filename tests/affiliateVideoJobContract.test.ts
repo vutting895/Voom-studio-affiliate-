@@ -10,7 +10,6 @@ test("accepts a bounded render request using storage asset IDs only", () => {
       { asset_id: "med_image_1", duration_ms: 4_000 },
       { asset_id: "med_video_2", duration_ms: 5_000, media_kind: "video" },
     ],
-    voiceover_asset_id: "med_voice_1",
     auto_post: false,
     ignored_client_field: "must not be persisted",
   });
@@ -22,7 +21,6 @@ test("accepts a bounded render request using storage asset IDs only", () => {
       { asset_id: "med_image_1", duration_ms: 4_000 },
       { asset_id: "med_video_2", duration_ms: 5_000 },
     ],
-    voiceover_asset_id: "med_voice_1",
     auto_post: false,
   });
 });
@@ -55,6 +53,14 @@ test("rejects invalid profiles, scene durations, scene counts, and total duratio
     profile: "vertical_9_16",
     scenes: Array.from({ length: 5 }, (_, index) => ({ asset_id: `med_${index}`, duration_ms: 15_000 })),
   }), /Total render duration/);
+});
+
+test("rejects voiceover assets until audio mixing is implemented", () => {
+  assert.throws(() => normalizeRenderVideoJobInput({
+    profile: "vertical_9_16",
+    scenes: [{ asset_id: "med_1", duration_ms: 4_000 }],
+    voiceover_asset_id: "med_voice_1",
+  }), /Voiceover\/audio mixing is not yet supported/);
 });
 
 test("rejects any attempt to enable automatic publishing", () => {
