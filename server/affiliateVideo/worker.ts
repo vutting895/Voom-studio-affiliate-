@@ -74,7 +74,7 @@ export interface RenderWorkerStore {
   complete(job: ClaimedRenderJob, workerId: string, output: Record<string, unknown>): Promise<boolean>;
   retryOrFail(job: ClaimedRenderJob, workerId: string, error: string, retryAt: string | null): Promise<boolean>;
   deleteArtifact(ownerId: string, storagePath: string): Promise<void>;
-  deleteOutputAsset(assetId: string): Promise<void>;
+  deleteOutputAsset(assetId: string, ownerId: string): Promise<void>;
 }
 
 function requiredEnv(name: string): string {
@@ -349,8 +349,8 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
     });
   }
 
-  async deleteOutputAsset(assetId: string): Promise<void> {
-    const query = new URLSearchParams({ id: `eq.${assetId}`, select: "id", owner_id: "eq." + requiredEnv("AFFILIATE_WORKER_OWNER_SCOPE") });
+  async deleteOutputAsset(assetId: string, ownerId: string): Promise<void> {
+    const query = new URLSearchParams({ id: `eq.${assetId}`, owner_id: `eq.${ownerId}`, select: "id" });
     await this.requestJson<unknown>(`${this.baseUrl}/rest/v1/media_assets?${query}`, {
       method: "DELETE",
       headers: { Prefer: "return=minimal" },
@@ -490,7 +490,7 @@ export async function processClaimedRenderJob(
       auto_post: false,
     });
     if (!completed) {
-      await store.deleteOutputAsset(outputAssetId);
+      await store.deleteOutputAsset(outputAssetId, job.owner_id);
       await store.deleteArtifact(job.owner_id, uploadedPath);
       uploadedPath = null;
       outputAssetId = null;
@@ -506,7 +506,7 @@ export async function processClaimedRenderJob(
       return "lease_lost";
     }
     if (uploadedPath) {
-      try { if (outputAssetId) await store.deleteOutputAsset(outputAssetId); } catch {}
+      try { if (outputAssetId) await store.deleteOutputAsset(outputAssetId, job.owner_id); } catch {}
       try { await store.deleteArtifact(job.owner_id, uploadedPath); } catch {}
     }
     const message = error instanceof Error ? error.message : "Unknown render worker error";
