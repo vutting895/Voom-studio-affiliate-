@@ -331,6 +331,7 @@ export async function processClaimedRenderJob(
 ): Promise<"succeeded" | "retrying" | "failed" | "lease_lost"> {
   const log = options.log ?? (() => undefined);
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
+  if (job.job_type !== "render_video" || job.status !== "running" || job.locked_by !== workerId) return "lease_lost";
   const abortController = new AbortController();
   let leaseLost = false;
   let heartbeatBusy = false;
@@ -356,7 +357,7 @@ export async function processClaimedRenderJob(
   let uploadedPath: string | null = null;
   let outputAssetId: string | null = null;
   try {
-    if (job.owner_id !== job.owner_id.trim() || !job.owner_id) throw new Error("Claimed job has invalid owner_id");
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(job.owner_id)) throw new Error("Claimed job has invalid owner_id");
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(job.id)) throw new Error("Claimed job has invalid id");
     const input = normalizeRenderVideoJobInput(job.input_payload);
     if (input.project_id && !(await store.getProject(input.project_id, job.owner_id))) {
@@ -481,10 +482,12 @@ export async function runAffiliateVideoWorker(options: WorkerOptions = {}): Prom
   workerId: string; claimed: number; results: string[];
 }> {
   const workerId = options.workerId ?? `affiliate-video-${randomUUID()}`;
-  if (workerId.length > 128) throw new Error("Worker ID must be 128 characters or fewer");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(workerId)) throw new Error("Worker ID must be 1 to 128 safe characters");
   const store = options.store ?? new SupabaseRenderWorkerStore();
   const batchSize = options.batchSize ?? 1;
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 5) throw new Error("batchSize must be between 1 and 5");
+  if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 1800) throw new Error("leaseSeconds must be between 30 and 1800");
   const jobs = await store.claim(workerId, batchSize, leaseSeconds);
   const results: string[] = [];
   for (const job of jobs) {
