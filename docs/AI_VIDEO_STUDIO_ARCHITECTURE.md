@@ -194,8 +194,10 @@ Required constraints:
 ### Phase 1 — Offline render core (initial slice added to this PR)
 - Added pure timeline validation and FFmpeg command planning for uploaded image/video scenes.
 - Added shell-free FFmpeg process execution with timeout, abort, and bounded stderr capture.
-- Added source-level tests for profiles, scene limits, managed-path boundaries, and multi-scene composition.
-- Still required: execute the test suite on Linux, render a real fixture with FFmpeg, verify MP4 metadata with ffprobe, and calculate/record the artifact checksum.
+- Added duration normalization for short video inputs using clone-frame padding before trim.
+- Added post-render artifact verification using ffprobe, managed output-root resolution, dimensions/duration checks, and SHA-256.
+- Added a real MP4 fixture integration test (conditionally skipped when FFmpeg/ffprobe are unavailable) and configured GitHub Actions to install FFmpeg.
+- Still required: a successful exact-head Linux CI run and inspectable logs; no successful execution is claimed yet.
 - No database, cloud storage, or external AI provider dependency is introduced in this slice.
 
 ### Phase 2 — Durable job queue and private assets
@@ -226,8 +228,9 @@ Required constraints:
 - [ ] Job state survives API/worker restart.
 - [ ] Idempotent job creation and safe retry behavior.
 - [ ] Cross-owner job, asset, and artifact access is denied.
-- [ ] FFmpeg invocation is shell-injection resistant.
-- [ ] Output is verified by ffprobe and SHA-256 before completion.
+- [x] FFmpeg invocation uses argument arrays with shell disabled.
+- [x] Artifact verification function checks ffprobe metadata and calculates SHA-256.
+- [ ] A successful Linux integration run proves the verifier against a real MP4 before completion is enabled.
 - [ ] Preview/download is private and owner-authorized.
 - [ ] UI shows truthful queued/processing/failed/completed states.
 - [ ] No placeholder/stock URL can be mistaken for generated output.
@@ -237,4 +240,4 @@ Required constraints:
 
 ## 11. Current status
 
-This PR now contains the architecture contract plus an initial offline FFmpeg render core and source-level tests. It does **not** mean a durable worker queue, API integration, database schema, UI integration, AI provider, verified Linux render, or production deployment exists. The next implementation slice must add real Linux FFmpeg fixture execution, ffprobe verification, artifact hashing, and then the durable owner-scoped job queue.
+This PR contains the architecture contract, an offline FFmpeg render core, an ffprobe/SHA-256 verification function, and a real MP4 integration test intended for Linux CI. Exact-head CI is currently failing without retrievable job logs/steps, so actual rendering and test execution remain unverified. A durable worker queue, API integration, database schema, UI integration, AI provider, and production deployment do not exist in this PR.
