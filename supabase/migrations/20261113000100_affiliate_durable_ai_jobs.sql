@@ -48,21 +48,24 @@ create policy "ai_jobs_select_own"
 drop policy if exists "ai_jobs_insert_own" on public.ai_jobs;
 create policy "ai_jobs_insert_own"
   on public.ai_jobs for insert to authenticated
-  with check (owner_id = (select auth.uid()));
+  with check (
+    owner_id = (select auth.uid())
+    and status = 'queued'
+    and attempts = 0
+    and locked_at is null
+    and locked_by is null
+    and output_payload is null
+    and error is null
+  );
 
+-- No client-side UPDATE or DELETE policy: only trusted server workers may
+-- transition job state, write results, or release/reclaim worker leases.
 drop policy if exists "ai_jobs_update_own" on public.ai_jobs;
-create policy "ai_jobs_update_own"
-  on public.ai_jobs for update to authenticated
-  using (owner_id = (select auth.uid()))
-  with check (owner_id = (select auth.uid()));
-
 drop policy if exists "ai_jobs_delete_own" on public.ai_jobs;
-create policy "ai_jobs_delete_own"
-  on public.ai_jobs for delete to authenticated
-  using (owner_id = (select auth.uid()));
 
 revoke all on table public.ai_jobs from public, anon;
-grant select, insert, update, delete on table public.ai_jobs to authenticated;
+revoke update, delete on table public.ai_jobs from authenticated;
+grant select, insert on table public.ai_jobs to authenticated;
 grant all on table public.ai_jobs to service_role;
 
 -- Atomic worker claim: concurrent workers cannot claim the same row.
