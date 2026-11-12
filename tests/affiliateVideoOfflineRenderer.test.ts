@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import path from "node:path";
-import { buildOfflineRenderPlan } from "../server/affiliateVideo/offlineRenderer.ts";
+import os from "node:os";
+import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { buildOfflineRenderPlan, executeFfmpegPlan, verifyRenderedArtifact } from "../server/affiliateVideo/offlineRenderer.ts";
 
 const root = path.resolve("/tmp/affiliate-video");
 const inputRoot = path.join(root, "inputs");
@@ -86,4 +89,71 @@ test("rejects invalid scene counts, durations, profiles, and total duration", ()
     ...base, profile: "cinema" as any,
     scenes: [{ assetPath: path.join(inputRoot, "a.png"), mediaKind: "image", durationMs: 4_000 }],
   }), /Unsupported video profile/);
+});
+
+
+test("renders and verifies a real MP4 when FFmpeg and ffprobe are installed", async (t) => {
+  try {
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
+    execFileSync("ffprobe", ["-version"], { stdio: "ignore" });
+  } catch {
+    t.skip("FFmpeg/ffprobe are not installed in this environment");
+    return;
+  }
+
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "affiliate-video-render-"));
+  const inputs = path.join(tempRoot, "inputs");
+  const outputs = path.join(tempRoot, "outputs");
+  await mkdir(inputs);
+  await mkdir(outputs);
+  const input = path.join(inputs, "fixture.ppm");
+  const output = path.join(outputs, "fixture.mp4");
+  const header = Buffer.from("P6\n16 16\n255\n");
+  const pixels = Buffer.alloc(16 * 16 * 3, 180);
+  await writeFile(input, Buffer.concat([header, pixels]));
+
+  try {
+    const plan = buildOfflineRenderPlan({
+      inputRoot: inputs,
+      outputRoot: outputs,
+      outputPath: output,
+      profile: "vertical_9_16",
+      scenes: [{ assetPath: input, mediaKind: "image", durationMs: 1_000 }],
+    });
+    await executeFfmpegPlan(plan, { timeoutMs: 120_000 });
+    const verified = await verifyRenderedArtifact(output, outputs, plan);
+
+    assert.equal(verified.width, 1080);
+    assert.equal(verified.height, 1920);
+    assert.equal(verified.videoCodec, "h264");
+    assert.equal(verified.byteSize > 0, true);
+    assert.match(verified.sha256, /^[a-f0-9]{64}$/);
+    assert.ok(Math.abs(verified.durationSeconds - 1) <= 0.75);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("artifact verification rejects symlinks resolving outside the output root", async (t) => {
+  try {
+    execFileSync("ffprobe", ["-version"], { stdio: "ignore" });
+  } catch {
+    t.skip("ffprobe is not installed in this environment");
+    return;
+  }
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "affiliate-video-symlink-"));
+  const outputs = path.join(tempRoot, "outputs");
+  await mkdir(outputs);
+  const outside = path.join(tempRoot, "outside.mp4");
+  const link = path.join(outputs, "linked.mp4");
+  await writeFile(outside, "not a video");
+  await symlink(outside, link);
+  try {
+    await assert.rejects(
+      verifyRenderedArtifact(link, outputs, { width: 1080, height: 1920, durationMs: 1_000 }),
+      /inside the managed output directory/
+    );
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });
