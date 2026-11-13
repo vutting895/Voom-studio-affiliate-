@@ -529,41 +529,13 @@ export function registerV2DomainRoutes(
     });
   });
 
-  app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
-    const ownerId = resolveRequestOwnerId(req);
-    if (!isAffiliatePersistenceConfigured()) return aiJobStoreUnavailable(res);
-    let job: AiJobRecord | undefined;
-    try {
-      const rows = await queryAffiliateEntityTable<AiJobRecord>(
-        "ai_jobs", ownerId, `id=eq.${encodeURIComponent(req.params.jobId)}&limit=1`
-      );
-      job = rows[0];
-    } catch {
-      return aiJobStoreUnavailable(res);
-    }
-    if (!job) return res.status(404).json({ ok: false, error: "AI job not found" });
-    if (job.job_type !== "render_video") {
-      return res.status(409).json({ ok: false, code: "JOB_TYPE_NOT_RETRYABLE", error: "This job type is not enabled." });
-    }
-    if (job.status !== "failed" && job.status !== "retrying") {
-      return res.status(409).json({ ok: false, code: "VIDEO_JOB_NOT_RETRYABLE", error: "Only failed or retrying video jobs can be re-queued." });
-    }
-    if (job.attempts >= job.max_attempts) {
-      return res.status(409).json({ ok: false, code: "VIDEO_JOB_RETRY_LIMIT", error: "Maximum retry attempts reached.", job });
-    }
-    const queued: AiJobRecord = {
-      ...job, status: "queued", next_retry_at: undefined, locked_at: undefined,
-      locked_by: undefined, lease_expires_at: undefined, worker_heartbeat_at: undefined,
-      error: undefined, output_payload: undefined, updated_date: new Date().toISOString(),
-    };
-    try {
-      const saved = await upsertAffiliateEntityRow("ai_jobs", queued as unknown as Record<string, unknown>, ownerId);
-      if (!saved) return aiJobStoreUnavailable(res);
-    } catch {
-      return aiJobStoreUnavailable(res);
-    }
-    return res.status(202).json({ ok: true, queued: true, worker_started: false, job: queued });
-  });
+  // Manual retry is deliberately disabled until an atomic compare-and-set RPC is added.
+  // Worker-managed retries remain enabled through finalize_affiliate_video_render_job.
+  app.post("/api/ai/jobs/:jobId/retry", (_req, res) => res.status(503).json({
+    ok: false,
+    code: "VIDEO_JOB_MANUAL_RETRY_DISABLED",
+    error: "Manual retry is disabled until an atomic requeue operation is available. Worker-managed retries remain enabled.",
+  }));
 
   // --------------------------------------------------------------------------
   // 5. /api/media — จัดการไฟล์ผ่าน Supabase Storage (media_assets)
