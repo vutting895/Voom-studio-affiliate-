@@ -70,6 +70,15 @@ test("invalid render payload is persisted as retrying, never falsely marked succ
   assert.match(store.retryCalls[0].error, /between 1 and 12/);
 });
 
+test("a stale worker cannot persist retry/failure after its lease is lost", async () => {
+  const store = fakeStore();
+  store.retryOrFail = async () => false;
+  const result = await processClaimedRenderJob(job(), "worker-test", store);
+  assert.equal(result, "lease_lost");
+  assert.equal(store.completeCalls, 0);
+  assert.equal(store.retryCalls.length, 0);
+});
+
 test("exhausted jobs are persisted as failed without another retry", async () => {
   const store = fakeStore();
   const result = await processClaimedRenderJob(
