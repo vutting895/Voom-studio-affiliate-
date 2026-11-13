@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  getRenderWorkerHeartbeatIntervalMs,
   processClaimedRenderJob,
   runAffiliateVideoWorker,
   type ClaimedRenderJob,
   type RenderWorkerStore,
 } from "../server/affiliateVideo/worker.ts";
+
+test("heartbeat interval stays below one third of the configured lease", () => {
+  assert.equal(getRenderWorkerHeartbeatIntervalMs(30), 10_000);
+  assert.equal(getRenderWorkerHeartbeatIntervalMs(90), 30_000);
+  assert.equal(getRenderWorkerHeartbeatIntervalMs(300), 60_000);
+  assert.throws(() => getRenderWorkerHeartbeatIntervalMs(29), /between 30 and 1800/);
+});
 
 function job(overrides: Partial<ClaimedRenderJob> = {}): ClaimedRenderJob {
   return {
