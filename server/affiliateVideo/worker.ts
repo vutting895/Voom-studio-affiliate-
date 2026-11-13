@@ -24,6 +24,14 @@ const MAX_TOTAL_INPUT_BYTES = 400 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 const DEFAULT_LEASE_SECONDS = 300;
 const HEARTBEAT_SECONDS = 60;
+
+/** Keep lease renewal safely ahead of expiry, including the minimum 30-second lease. */
+export function getRenderWorkerHeartbeatIntervalMs(leaseSeconds: number): number {
+  if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30 || leaseSeconds > 1800) {
+    throw new Error("leaseSeconds must be between 30 and 1800");
+  }
+  return Math.max(1_000, Math.min(HEARTBEAT_SECONDS * 1_000, Math.floor(leaseSeconds * 1_000 / 3)));
+}
 const ALLOWED_MIME: Record<string, { kind: "image" | "video"; ext: string }> = {
   "image/jpeg": { kind: "image", ext: ".jpg" },
   "image/png": { kind: "image", ext: ".png" },
@@ -383,6 +391,7 @@ export async function processClaimedRenderJob(
   const abortController = new AbortController();
   let leaseLost = false;
   let heartbeatBusy = false;
+  const heartbeatIntervalMs = getRenderWorkerHeartbeatIntervalMs(leaseSeconds);
   const heartbeat = setInterval(async () => {
     if (heartbeatBusy || leaseLost) return;
     heartbeatBusy = true;
@@ -398,7 +407,7 @@ export async function processClaimedRenderJob(
     } finally {
       heartbeatBusy = false;
     }
-  }, HEARTBEAT_SECONDS * 1_000);
+  }, heartbeatIntervalMs);
   heartbeat.unref?.();
 
   let tempRoot = "";
