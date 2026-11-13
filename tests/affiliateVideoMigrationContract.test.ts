@@ -33,14 +33,13 @@ test("worker RPCs are not executable by public client roles", async () => {
     "renew_affiliate_video_render_lease(text, text, integer)",
     "finalize_affiliate_video_render_job(text, text, text, text, jsonb, text, timestamptz)",
   ]) {
-    const escaped = signature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    assert.match(
-      sql,
-      new RegExp("revoke all on function public\\." + escaped + " from public, anon, authenticated", "i"),
+    assert.ok(
+      sql.includes(`revoke all on function public.${signature} from public, anon, authenticated`),
+      `missing public-role revoke for ${signature}`,
     );
-    assert.match(
-      sql,
-      new RegExp("grant execute on function public\\." + escaped + " to service_role", "i"),
+    assert.ok(
+      sql.includes(`grant execute on function public.${signature} to service_role`),
+      `missing service_role grant for ${signature}`,
     );
   }
 });
