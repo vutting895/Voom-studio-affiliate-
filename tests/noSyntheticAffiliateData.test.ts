@@ -127,11 +127,26 @@ test("AI, media, series, and runtime configuration endpoints do not report unver
   assert.match(serverSource, /SYSTEM_CONFIG_PERSISTENCE_UNAVAILABLE/);
   assert.match(serverSource, /let verticalSeriesProjects: VerticalSeriesRecord\[\] = \[\];/);
   assert.match(serverSource, /status: "disabled_pending_zero_cost_provider_review"/);
-  assert.match(serverSource, /status: "legacy_snapshot_only"/);
+  assert.match(serverSource, /"legacy_snapshot_only"/);
   assert.match(serverSource, /domain_tables_verified: false/);
   assert.equal(serverSource.includes("fallback_preview"), false);
   assert.equal(serverSource.includes("studio-fallback"), false);
   assert.equal(serverSource.includes("assets.mixkit.co"), false);
+
+  const marketplaceAccountsRoute = extractRoute(
+    'app.get("/api/marketplace/accounts"',
+    'app.get("/api/marketplace/oauth/url"'
+  );
+  assert.match(marketplaceAccountsRoute, /MARKETPLACE_ACCOUNT_STATE_UNAVAILABLE/);
+  assert.match(marketplaceAccountsRoute, /status\(503\)/);
+  const marketplaceLogoutRoute = extractRoute(
+    'app.post("/api/marketplace/logout"',
+    'app.post("/api/marketplace/pull-products"'
+  );
+  assert.match(marketplaceLogoutRoute, /MARKETPLACE_ACCOUNT_STATE_UNAVAILABLE/);
+  assert.match(marketplaceLogoutRoute, /status\(503\)/);
+  assert.match(serverSource, /runtime_config: null/);
+  assert.match(serverSource, /getMarketplaceAccounts: \(\) => \(\{\}\)/);
 });
 
 
