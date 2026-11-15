@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import path from "node:path";
 import os from "node:os";
-import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile, symlink, realpath } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { buildOfflineRenderPlan, executeFfmpegPlan, resolveManagedInputAsset, verifyRenderedArtifact } from "../server/affiliateVideo/offlineRenderer.ts";
 
@@ -145,7 +145,7 @@ test("managed input resolution accepts regular files and rejects symlinked path 
   try {
     assert.equal(
       await resolveManagedInputAsset(inputs, path.join(realDir, "asset.png")),
-      path.join(realDir, "asset.png")
+      await realpath(path.join(realDir, "asset.png"))
     );
     await assert.rejects(
       resolveManagedInputAsset(inputs, path.join(aliasDir, "asset.png")),
