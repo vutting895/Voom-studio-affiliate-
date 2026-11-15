@@ -41,7 +41,7 @@ interface AutoPilotWorkflowViewProps {
 
 const INITIAL_APPROVAL_QUEUE: ApprovalQueueItem[] = [];
 
-const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
+export const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
   autoPilot,
   projects,
   posts,
