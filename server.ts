@@ -2720,13 +2720,11 @@ app.post("/api/ai/generate-music", (_req, res) => res.status(503).json({
   error: "Music generation is disabled until a verified zero-cost provider is approved and configured.",
 }));
 
-app.get("/api/marketplace/accounts", (_req, res) => {
-  res.json({
-    ok: true,
-    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
-    products: pulledAffiliateProducts,
-  });
-});
+app.get("/api/marketplace/accounts", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "MARKETPLACE_ACCOUNT_STATE_UNAVAILABLE",
+  error: "Marketplace account state is unavailable until Affiliate-owned durable provider persistence is configured.",
+}));
 
 app.get("/api/marketplace/oauth/url", (_req, res) => res.status(503).json({
   error: "Marketplace OAuth is disabled until provider authorization, one-time state validation, and secure token storage are implemented.",
@@ -2741,25 +2739,11 @@ app.post("/api/marketplace/login", (_req, res) => res.status(409).json({
   code: "MARKETPLACE_LOGIN_DISABLED",
 }));
 
-app.post("/api/marketplace/logout", (req, res) => {
-  const { marketplace = "shopee" } = req.body || {};
-  const mp: "shopee" | "lazada" =
-    String(marketplace).toLowerCase() === "lazada" ? "lazada" : "shopee";
-
-  marketplaceAccounts[mp] = {
-    ...marketplaceAccounts[mp],
-    status: "disconnected",
-    auto_pull_enabled: false,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  res.json({
-    ok: true,
-    account: marketplaceAccounts[mp],
-    accounts: [marketplaceAccounts.shopee, marketplaceAccounts.lazada],
-    products: pulledAffiliateProducts,
-  });
-});
+app.post("/api/marketplace/logout", (_req, res) => res.status(503).json({
+  ok: false,
+  code: "MARKETPLACE_ACCOUNT_STATE_UNAVAILABLE",
+  error: "Marketplace account state is unavailable; no connection state was changed.",
+}));
 
 app.post("/api/marketplace/pull-products", (_req, res) => res.status(501).json({
   error: "Live marketplace product retrieval is not implemented; sample products are not returned as live data.",
@@ -2848,7 +2832,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
   res.json({
     ok: true,
     checked_at: new Date().toISOString(),
-    runtime_config: systemRuntimeConfig,
+    runtime_config: null,
     modules: {
       gemini_ai: {
         configured: geminiConfigured,
@@ -2865,13 +2849,9 @@ app.get("/api/system/setup-status", async (_req, res) => {
         note: "ยังไม่มีการยืนยันการเชื่อมต่อ Firebase จาก runtime",
       },
       marketplace_affiliate: {
-        configured:
-          marketplaceAccounts.shopee.status === "connected" ||
-          marketplaceAccounts.lazada.status === "connected",
+        configured: false,
         status: "not_connected",
-        shopee: marketplaceAccounts.shopee,
-        lazada: marketplaceAccounts.lazada,
-        pulled_products_count: pulledAffiliateProducts.length,
+        pulled_products_count: 0,
       },
       supabase_persistence: {
         configured: persistenceHealth.configured,
@@ -2895,7 +2875,7 @@ app.get("/api/system/setup-status", async (_req, res) => {
       video_projects: videoProjects.length,
       vertical_series: verticalSeriesProjects.length,
       scheduled_posts: scheduledPosts.length,
-      affiliate_products: pulledAffiliateProducts.length,
+      affiliate_products: 0,
     },
   });
 });
@@ -2910,7 +2890,7 @@ registerV2DomainRoutes(app, {
   getVideoProjects: () => videoProjects,
   getScheduledPosts: () => scheduledPosts,
   getUsers: () => users,
-  getMarketplaceAccounts: () => marketplaceAccounts,
+  getMarketplaceAccounts: () => ({}),
   getPulledAffiliateProducts: () => [],
   getAutoPilotState: () => autoPilotState,
   getIdeationScheduleState: () => ideationScheduleState,
