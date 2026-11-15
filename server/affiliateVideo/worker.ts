@@ -156,7 +156,7 @@ export class SupabaseRenderWorkerStore implements RenderWorkerStore {
   private readonly serviceKey: string;
 
   constructor(url = requiredEnv("SUPABASE_URL"), serviceKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY")) {
-    this.baseUrl = url.replace(/\\/+$/, "");
+    this.baseUrl = url.replace(/\/+$/, "");
     this.serviceKey = serviceKey;
     if (!/^https:\/\//i.test(this.baseUrl)) throw new Error("SUPABASE_URL must use HTTPS");
   }
