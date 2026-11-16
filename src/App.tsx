@@ -258,16 +258,14 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
-      const data = await resp.json();
-      if (data?.git) {
-        setGitInfo(data.git);
+      if (!resp.ok) {
+        const errorData = await resp.json().catch(() => null);
+        throw new Error(errorData?.code || `Git sync disabled (HTTP ${resp.status})`);
       }
+      const data = await resp.json();
+      if (data?.git) setGitInfo(data.git);
       await loadAllData();
-      notify(
-        `อัปเดตข้อมูลจาก Git (${data?.git?.branch || "main"} @ ${
-          data?.git?.commit_hash || "HEAD"
-        }) สำเร็จ (${data?.synced_state?.total_video_projects ?? data?.synced_from_base44?.total_video_projects ?? projects.length} โปรเจกต์)`
-      );
+      notify("ตรวจสอบสถานะ Git สำเร็จ");
     } catch {
       notify("ไม่สามารถซิงค์ข้อมูลจาก Git ได้");
     } finally {
