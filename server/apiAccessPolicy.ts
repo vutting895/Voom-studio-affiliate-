@@ -15,3 +15,22 @@ export function isConfiguredWorkspaceOwner(userId: string | undefined, ownerId: 
     userId.toLowerCase() === ownerId.toLowerCase()
   );
 }
+
+
+export type OwnerAccessDecision = "public" | "owner_not_configured" | "owner" | "forbidden";
+
+/**
+ * Resolve the single-owner API policy without granting development-mode bypasses.
+ * Authentication must be verified separately before passing a userId.
+ */
+export function getOwnerAccessDecision(
+  method: string,
+  path: string,
+  userId: string | undefined,
+  ownerId: string | undefined
+): OwnerAccessDecision {
+  if (isPublicApiRoute(method, path)) return "public";
+  if (!ownerId || !UUID_PATTERN.test(ownerId)) return "owner_not_configured";
+  if (!userId) return "forbidden";
+  return isConfiguredWorkspaceOwner(userId, ownerId) ? "owner" : "forbidden";
+}
