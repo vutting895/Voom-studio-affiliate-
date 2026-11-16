@@ -34,3 +34,15 @@ export function getOwnerAccessDecision(
   if (!userId) return "forbidden";
   return isConfiguredWorkspaceOwner(userId, ownerId) ? "owner" : "forbidden";
 }
+
+
+export function getRuntimeGitSyncDisabledResponse() {
+  return {
+    status: 410 as const,
+    body: {
+      ok: false as const,
+      error: "Runtime Git mutation is disabled. Use a reviewed GitHub branch and pull request.",
+      code: "RUNTIME_GIT_MUTATION_DISABLED" as const,
+    },
+  };
+}
