@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "../server/apiAccessPolicy.ts";
+import { getOwnerAccessDecision, isConfiguredWorkspaceOwner, isPublicApiRoute } from "../server/apiAccessPolicy.ts";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -23,4 +23,18 @@ test("only the configured valid Supabase owner UUID is allowed", () => {
   assert.equal(isConfiguredWorkspaceOwner(owner, undefined), false);
   assert.equal(isConfiguredWorkspaceOwner("usr_01", owner), false);
   assert.equal(isConfiguredWorkspaceOwner(owner, "not-a-uuid"), false);
+});
+
+
+test("owner API policy fails closed when owner configuration is missing or invalid", () => {
+  assert.equal(getOwnerAccessDecision("GET", "/git/status", owner, undefined), "owner_not_configured");
+  assert.equal(getOwnerAccessDecision("POST", "/git/sync", owner, ""), "owner_not_configured");
+  assert.equal(getOwnerAccessDecision("GET", "/git/status", owner, "not-a-uuid"), "owner_not_configured");
+});
+
+test("only the configured owner is authorized and public health remains narrowly scoped", () => {
+  assert.equal(getOwnerAccessDecision("GET", "/health/persistence", undefined, undefined), "public");
+  assert.equal(getOwnerAccessDecision("GET", "/git/status", owner, owner), "owner");
+  assert.equal(getOwnerAccessDecision("POST", "/git/sync", other, owner), "forbidden");
+  assert.equal(getOwnerAccessDecision("GET", "/git/status", undefined, owner), "forbidden");
 });
