@@ -38,3 +38,12 @@ test("only the configured owner is authorized and public health remains narrowly
   assert.equal(getOwnerAccessDecision("POST", "/git/sync", other, owner), "forbidden");
   assert.equal(getOwnerAccessDecision("GET", "/git/status", undefined, owner), "forbidden");
 });
+
+
+test("runtime Git sync returns an explicit disabled response and cannot report false success", async () => {
+  const { getRuntimeGitSyncDisabledResponse } = await import("../server/apiAccessPolicy.ts");
+  const response = getRuntimeGitSyncDisabledResponse();
+  assert.equal(response.status, 410);
+  assert.equal(response.body.ok, false);
+  assert.equal(response.body.code, "RUNTIME_GIT_MUTATION_DISABLED");
+});
