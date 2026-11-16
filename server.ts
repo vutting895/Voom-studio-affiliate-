@@ -5,7 +5,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
-import { getOwnerAccessDecision } from "./server/apiAccessPolicy.ts";
+import { getOwnerAccessDecision, getRuntimeGitSyncDisabledResponse } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -63,7 +63,7 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
     }
     return next();
   });
-}
+};
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
@@ -4023,11 +4023,8 @@ app.get("/api/git/status", (_req, res) => {
 });
 
 app.post("/api/git/sync", (_req, res) => {
-  return res.status(410).json({
-    ok: false,
-    error: "Runtime Git mutation is disabled. Use a reviewed GitHub branch and pull request.",
-    code: "RUNTIME_GIT_MUTATION_DISABLED",
-  });
+  const disabled = getRuntimeGitSyncDisabledResponse();
+  return res.status(disabled.status).json(disabled.body);
 });
 
 // ============================================================================
