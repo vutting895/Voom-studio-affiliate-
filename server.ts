@@ -5,7 +5,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
-import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
+import { getOwnerAccessDecision } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -41,25 +41,21 @@ app.use(["/entities", "/functions"], (_req, res) => {
 });
 const verifySupabaseUser = requireSupabaseAuth();
 const ownerApiGate: express.RequestHandler = (req, res, next) => {
-  if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
-  if (!ownerId) {
-    if (req.path.startsWith("/git/")) {
-      return next();
-    }
-    if (process.env.NODE_ENV !== "production") {
-      (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
-      (req as any).authUser = { id: "00000000-0000-4000-8000-000000000000", email: "developer@voomstudio.local" };
-      return next();
-    }
+  const initialDecision = getOwnerAccessDecision(req.method, req.path, undefined, ownerId);
+
+  if (initialDecision === "public") return next();
+  if (initialDecision === "owner_not_configured") {
     return res.status(503).json({
-      error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
+      error: "SUPABASE_OWNER_USER_ID must be configured with a valid UUID before API access is enabled.",
       code: "AUTH_OWNER_NOT_CONFIGURED",
     });
   }
+
   return verifySupabaseUser(req as any, res, () => {
     const tenantId = (req as any).tenantId as string | undefined;
-    if (!isConfiguredWorkspaceOwner(tenantId, ownerId)) {
+    const decision = getOwnerAccessDecision(req.method, req.path, tenantId, ownerId);
+    if (decision !== "owner") {
       return res.status(403).json({
         error: "This workspace is restricted to its configured owner.",
         code: "WORKSPACE_OWNER_REQUIRED",
@@ -67,7 +63,7 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
     }
     return next();
   });
-};
+}
 app.use("/api", ownerApiGate);
 app.use("/oauth/login", ownerApiGate);
 
@@ -4026,95 +4022,11 @@ app.get("/api/git/status", (_req, res) => {
   });
 });
 
-app.post("/api/git/sync", async (_req, res) => {
-  const startedAt = Date.now();
-  let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
-
-  try {
-    const initialGit = inspectLocalGitState();
-    if (!initialGit.initialized) {
-      execSync("git init -b main", { cwd: process.cwd(), stdio: "ignore" });
-      execSync('git config user.email "noreply@users.noreply.github.com"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-      execSync('git config user.name "Voom Studio Affiliate"', {
-        cwd: process.cwd(),
-        stdio: "ignore",
-      });
-    }
-
-    const porcelain = execSync("git status --porcelain", {
-      cwd: process.cwd(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-
-    if (porcelain.length > 0 || !initialGit.commit_hash) {
-      execSync("git add -A", { cwd: process.cwd(), stdio: "ignore" });
-      execSync(
-        'git commit -m "chore(sync): update voom-studio-affiliate Fly.io Read-only MCP connector & self-hosted API"',
-        { cwd: process.cwd(), stdio: "ignore" }
-      );
-      gitActionNote =
-        "ซิงค์ไฟล์ล่าสุดเข้าสู่ Git Repository (branch: main) และอัปเดตสถานะระบบสำเร็จ";
-    } else {
-      gitActionNote =
-        "Git Working Tree เป็นเวอร์ชันล่าสุดแล้ว (Up-to-date) และซิงค์ข้อมูลระบบเรียบร้อย";
-    }
-  } catch {
-    gitActionNote = "ตรวจสอบสถานะไฟล์โปรเจกต์และซิงค์ข้อมูลระบบสำเร็จ";
-  }
-
-  let syncedRemoteProjects = 0;
-  let syncedRemotePosts = 0;
-  try {
-    if (isAffiliatePersistenceConfigured()) {
-      const persisted = await loadAffiliateCoreState();
-      if (persisted) {
-        for (const rp of persisted.videoProjects || []) {
-          if (rp && (rp as VideoProject).id && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
-            videoProjects.unshift(rp as VideoProject);
-            syncedRemoteProjects++;
-          }
-        }
-        for (const sp of persisted.scheduledPosts || []) {
-          if (sp && (sp as ScheduledPost).id && !scheduledPosts.some((lp) => lp.id === (sp as ScheduledPost).id)) {
-            scheduledPosts.unshift(normalizeUnverifiedScheduledPost(sp as ScheduledPost));
-            syncedRemotePosts++;
-          }
-        }
-      }
-      await saveAffiliateCoreState({
-        videoProjects,
-        scheduledPosts,
-        users,
-        deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-        deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-      });
-    }
-  } catch {
-    // Keep current synchronized store
-  }
-
-  const updatedGit = inspectLocalGitState();
-  const stateSummary = {
-    new_video_projects: syncedRemoteProjects,
-    new_scheduled_posts: syncedRemotePosts,
-    total_video_projects: videoProjects.length,
-    total_scheduled_posts: scheduledPosts.length,
-    total_users: users.length,
-  };
-
-  res.json({
-    ok: true,
-    message: gitActionNote,
-    app_id: ALLOWED_FLY_APP_ID,
-    git: updatedGit,
-    synced_state: stateSummary,
-    synced_from_base44: stateSummary,
-    latency_ms: Date.now() - startedAt,
-    synced_at: new Date().toISOString(),
+app.post("/api/git/sync", (_req, res) => {
+  return res.status(410).json({
+    ok: false,
+    error: "Runtime Git mutation is disabled. Use a reviewed GitHub branch and pull request.",
+    code: "RUNTIME_GIT_MUTATION_DISABLED",
   });
 });
 
