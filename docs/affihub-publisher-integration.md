@@ -19,14 +19,25 @@ Commerce/product acquisition credentials must not be reused for social publishin
 - Lazada Open Platform: product data; its Video Media API uploads seller video assets into Seller Media Center and can attach a VideoID to product listings. This is not a generic social/Reels posting API.
 - TikTok Content Posting API, Meta Graph API, and YouTube Data API are independent social publishing integrations with their own OAuth grants.
 
+## Meta app architecture — one app for Facebook and Instagram
+
+Use one Meta Developer App for both Facebook Reels and Instagram Reels. Configure the required Meta products/use cases and OAuth flow in that app; do not create separate Facebook and Instagram apps for this integration.
+
+Keep authorization and publishing adapters separate even though they share the Meta App ID and App Secret:
+- Facebook Page Reels: resolve the user's Pages, verify the selected Page, obtain the Page Access Token, and publish through the Page Reels API.
+- Instagram Reels (Facebook Login flow): require an eligible Instagram Professional account linked to the selected Facebook Page; resolve the Instagram professional account ID (`ig_user_id`) and use the appropriate Page-linked authorization context for the Instagram Graph API.
+- Request only the permissions required by the selected product and flow. For the Facebook Login flow, evaluate `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, and `instagram_content_publish` as applicable; approval/Advanced Access may be required.
+- Do not assume one raw token string is interchangeable across all endpoints. Store the Page token and account identifiers with provider, tenant, scopes, expiry/refresh metadata, and account ownership. Never expose tokens to the client.
+- This design uses Facebook Login for the linked-Page Instagram flow. If Instagram Login is chosen later, treat it as a distinct OAuth flow and permission set, even within the same Meta app.
+
 ## Provider contracts
 
 | Platform | Adapter | Publish mode | Required capability |
 |---|---|---|---|
 | TikTok | `TikTokContentPublisher` | Direct Post | `video.publish`; creator-info query; direct-post approval/audit; privacy selection |
 | TikTok | `TikTokDraftUploader` | Draft upload | `video.upload`; user completes publishing in TikTok |
-| Facebook Reels | `FacebookPageReelsPublisher` | Page Reels | Page token; `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`; Page Reels upload phases |
-| Instagram Reels | `InstagramReelsPublisher` | Container + publish | Professional account; `instagram_basic`, `instagram_content_publish`, linked Page and relevant Page scopes under Facebook Login |
+| Facebook Reels | `FacebookPageReelsPublisher` | Page Reels | Shared Meta App; Page Access Token; `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`; Page Reels upload phases |
+| Instagram Reels | `InstagramReelsPublisher` | Container + publish | Same Meta App; Professional account linked to Facebook Page; `instagram_basic`, `instagram_content_publish` and relevant Page scopes under Facebook Login; `ig_user_id` |
 | Shopee Video | `ShopeeManualHandoff` | Manual | Build ready-to-post package; do not claim creator auto-publishing without official API evidence |
 | Lazada | `LazadaProductMediaAdapter` | Seller product media | Video Media API can create seller media assets and attach VideoID to product listing; not social posting |
 | YouTube Shorts | `YouTubeVideoPublisher` | Video upload | YouTube Data API v3, `youtube.upload`; Shorts eligibility is not a separate upload endpoint |
@@ -57,8 +68,10 @@ A TikTok `publish_id`, Instagram container ID, Facebook upload/video ID, or YouT
 ## Release gates
 
 - [ ] TikTok app configured; `video.publish` / `video.upload` approval and user grant verified separately; direct-post audit state recorded.
-- [ ] Meta app configured; Facebook Page token and permissions verified; Page Reels upload flow tested.
-- [ ] Instagram Professional account linked and publishing scopes approved; container processing and publish tested.
+- [ ] One Meta app configured for both Facebook and Instagram; required products/use cases and redirect URIs configured.
+- [ ] Facebook Page OAuth and Page Access Token verified; required permissions approved; Page Reels upload flow tested.
+- [ ] Instagram Professional account linked to the selected Facebook Page; `ig_user_id`, required scopes, container processing, and publish tested using the same Meta app.
+- [ ] Confirm separate Facebook Page and Instagram account records are tenant-bound; do not assume their tokens are interchangeable.
 - [ ] Shopee manual handoff tested in the app.
 - [ ] Lazada seller-media upload and product attachment tested separately from social posting.
 - [ ] YouTube OAuth grant and upload processing tested.
