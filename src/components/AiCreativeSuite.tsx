@@ -63,9 +63,7 @@ const QUICK_MUSIC_PROMPTS = [
 
 export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) => {
   // 1. Free AI Image Generator & Editor State (gemini-nano-banana-2.1, gemini-nano-banana-1.5, Free Flux)
-  const [imagePrompt, setImagePrompt] = useState(
-    "หม้อทองเหลืองแท้ตีมือวางบนเคาน์เตอร์หินอ่อน แสงธรรมชาติอบอุ่น ระดับโฆษณา 8k"
-  );
+  const [imagePrompt, setImagePrompt] = useState("");
   const [imageEngine, setImageEngine] = useState<
     "free" | "gemini-nano-banana-1.5" | "gemini-nano-banana-2.1"
   >("free");
@@ -85,15 +83,11 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
   // 2. Video Generation & Animate Photo State (gemini-omni-1.1-flash via Interactions API)
-  const [videoPrompt, setVideoPrompt] = useState(
-    "A cinematic close-up of a Thai creator holding a gleaming handcrafted golden brass cooking pot in a bright modern kitchen, warm steam rising."
-  );
+  const [videoPrompt, setVideoPrompt] = useState("");
   const [videoAspectRatio, setVideoAspectRatio] = useState<"9:16" | "16:9">("9:16");
   const [animateImageBase64, setAnimateImageBase64] = useState<string | null>(null);
   const [animateImageMime, setAnimateImageMime] = useState<string>("image/png");
-  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>(
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4"
-  );
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>("");
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
   // 3. Microphone Audio Transcription State (gemini-3.5-transcribe)
@@ -104,9 +98,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const audioChunksRef = useRef<Blob[]>([]);
 
   // 4. Google Search Grounding State (gemini-3.8-flash + googleSearch tool)
-  const [searchQuery, setSearchQuery] = useState(
-    "เทรนด์สินค้าขายดี TikTok Shop ไทย เดือนนี้ หมวดของใช้ในบ้านและบิวตี้"
-  );
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchAnswer, setSearchAnswer] = useState<string>("");
   const [searchSources, setSearchSources] = useState<SearchSourceLink[]>([]);
   const [isSearchingWeb, setIsSearchingWeb] = useState(false);
@@ -255,9 +247,6 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
         onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
         return;
       }
@@ -861,15 +850,21 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "w-full aspect-video"
               }`}
             >
-              <video
-                key={generatedVideoUrl}
-                src={generatedVideoUrl}
-                controls
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
+              {generatedVideoUrl ? (
+                <video
+                  key={generatedVideoUrl}
+                  src={generatedVideoUrl}
+                  controls
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full min-h-40 flex items-center justify-center p-5 text-center text-xs text-zinc-500">
+                  ยังไม่มีวิดีโอที่สร้างจริง ระบบจะไม่เล่นวิดีโอตัวอย่างแทนผลลัพธ์ AI
+                </div>
+              )}
             </div>
           </div>
         </section>

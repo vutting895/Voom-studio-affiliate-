@@ -48,75 +48,9 @@ interface DashboardViewProps {
   onNotify: (msg: string) => void;
 }
 
-const REVENUE_TREND_DATA = [
-  { date: "01 พ.ย.", views: 18200, clicks: 1240, orders: 84, revenue: 16800, commission: 2520 },
-  { date: "02 พ.ย.", views: 24100, clicks: 1680, orders: 112, revenue: 22400, commission: 3360 },
-  { date: "03 พ.ย.", views: 31500, clicks: 2310, orders: 156, revenue: 31200, commission: 4680 },
-  { date: "04 พ.ย.", views: 29000, clicks: 2050, orders: 139, revenue: 27800, commission: 4170 },
-  { date: "05 พ.ย.", views: 42300, clicks: 3120, orders: 210, revenue: 42000, commission: 6300 },
-  { date: "06 พ.ย.", views: 51200, clicks: 3890, orders: 268, revenue: 53600, commission: 8040 },
-  { date: "07 พ.ย.", views: 58900, clicks: 4520, orders: 315, revenue: 63000, commission: 9450 },
-];
+const REVENUE_TREND_DATA: Array<{ date: string; views: number; clicks: number; orders: number; revenue: number; commission: number }> = [];
 
-const CAMPAIGN_SUMMARY_LIST: CampaignRecord[] = [
-  {
-    id: "camp_1111",
-    name: "เทศกาล 11.11 เครื่องครัวทองเหลือง & โฮมคาเฟ่",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-01",
-    end_date: "2026-11-12",
-    target_platforms: ["tiktok", "youtube", "instagram"],
-    linked_product_ids: ["prod_shopee_brass_pot"],
-    budget_thb: 2500,
-    target_revenue_thb: 50000,
-    actual_commission_thb: 14250,
-    total_impressions: 142000,
-    total_clicks: 9800,
-    total_conversions: 420,
-    roi_percent: 470,
-    created_at: "2026-10-31T10:00:00Z",
-    updated_at: "2026-11-07T12:00:00Z",
-  },
-  {
-    id: "camp_ergo_wfh",
-    name: "เก้าอี้สุขภาพ WFH โปรสิ้นปีลดปวดหลัง",
-    objective: "affiliate_sales",
-    status: "active",
-    start_date: "2026-11-03",
-    end_date: "2026-11-20",
-    target_platforms: ["tiktok", "facebook"],
-    linked_product_ids: ["prod_lazada_ergo_chair"],
-    budget_thb: 3000,
-    target_revenue_thb: 65000,
-    actual_commission_thb: 18400,
-    total_impressions: 98000,
-    total_clicks: 6400,
-    total_conversions: 280,
-    roi_percent: 513,
-    created_at: "2026-11-02T14:30:00Z",
-    updated_at: "2026-11-07T11:00:00Z",
-  },
-  {
-    id: "camp_skin_glow",
-    name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้อง",
-    objective: "brand_awareness",
-    status: "scheduled",
-    start_date: "2026-11-10",
-    end_date: "2026-11-25",
-    target_platforms: ["tiktok", "instagram"],
-    linked_product_ids: ["prod_shopee_collagen_tripeptide"],
-    budget_thb: 1500,
-    target_revenue_thb: 30000,
-    actual_commission_thb: 0,
-    total_impressions: 0,
-    total_clicks: 0,
-    total_conversions: 0,
-    roi_percent: 0,
-    created_at: "2026-11-06T09:00:00Z",
-    updated_at: "2026-11-06T09:00:00Z",
-  },
-];
+const CAMPAIGN_SUMMARY_LIST: CampaignRecord[] = [];
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   projects,
@@ -126,7 +60,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTo,
   onNotify,
 }) => {
-  const [boundaryStatus, setBoundaryStatus] = useState<string>("ISOLATED_AND_VERIFIED");
+  const [boundaryStatus, setBoundaryStatus] = useState<string>("NOT_VERIFIED");
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
 
   useEffect(() => {
@@ -139,11 +73,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       });
   }, []);
 
-  const totalGMV = 256800;
-  const totalCommission = 38520;
-  const totalClicks = 18810;
-  const totalConversions = 1284;
-  const avgConversionRate = 6.82;
+  const metricsAvailable = false;
+  const totalGMV = 0;
+  const totalCommission = 0;
+  const totalClicks = 0;
+  const totalConversions = 0;
+  const avgConversionRate = 0;
   const activeChannelsCount = channels.filter((c) => c.status === "connected").length;
 
   return (
@@ -157,13 +92,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>VOOM AFFILIATE ENTERPRISE · CORE WORKSPACE</span>
               <span className="text-zinc-600">/</span>
-              <span className="text-zinc-400">DATABASE: ISOLATED FROM NOVA</span>
+              <span className="text-zinc-400">DATABASE: ISOLATION NOT VERIFIED</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               แดชบอร์ดภาพรวมธุรกิจ (Business Overview)
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl">
-              ติดตามประสิทธิภาพยอดคลิก ค่าคอมมิชชัน แคมเปญการตลาด และสถานะคิวงาน Auto-Pilot ทั้ง 4 แพลตฟอร์มแบบเรียลไทม์
+              แสดงผลข้อมูลธุรกิจเมื่อเชื่อมต่อ Marketplace และ Social Provider ที่ตรวจสอบได้
             </p>
           </div>
 
@@ -195,11 +130,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              ฿{totalGMV.toLocaleString()}
+              {metricsAvailable ? `฿${totalGMV.toLocaleString()}` : "—"}
             </div>
             <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-1 font-semibold">
               <ArrowUpRight className="w-3.5 h-3.5" />
-              <span>+18.4% จากสัปดาห์ก่อน</span>
+              <span>รอข้อมูลยอดขายจากผู้ให้บริการ</span>
             </p>
           </div>
         </div>
@@ -211,11 +146,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-cyan-300 font-mono">
-              ฿{totalCommission.toLocaleString()}
+              {metricsAvailable ? `฿${totalCommission.toLocaleString()}` : "—"}
             </div>
             <p className="text-[11px] text-cyan-400 flex items-center gap-1 mt-1 font-semibold">
               <ArrowUpRight className="w-3.5 h-3.5" />
-              <span>เฉลี่ย 15.0% ของยอดขาย</span>
+              <span>ยังไม่มีข้อมูลคอมมิชชันจริง</span>
             </p>
           </div>
         </div>
@@ -227,10 +162,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              {totalClicks.toLocaleString()}
+              {metricsAvailable ? totalClicks.toLocaleString() : "—"}
             </div>
             <p className="text-[11px] text-purple-400 flex items-center gap-1 mt-1 font-semibold">
-              <span>CTR รวม 7.4%</span>
+              <span>ยังไม่มีข้อมูลคลิกจริง</span>
             </p>
           </div>
         </div>
@@ -242,10 +177,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              {avgConversionRate}%
+              {metricsAvailable ? `${avgConversionRate}%` : "—"}
             </div>
             <p className="text-[11px] text-zinc-400 mt-1">
-              {totalConversions.toLocaleString()} ออเดอร์สำเร็จ
+              {metricsAvailable ? `${totalConversions.toLocaleString()} ออเดอร์สำเร็จ` : "ยังไม่มีข้อมูล Conversion จริง"}
             </p>
           </div>
         </div>
@@ -389,7 +324,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[11px] font-mono text-zinc-400">
               <span>Boundary Check:</span>
-              <span className="text-emerald-400 font-bold">{boundaryStatus}</span>
+              <span className="text-amber-400 font-bold">{boundaryStatus}</span>
             </div>
           </div>
         </div>
@@ -429,7 +364,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60">
-              {CAMPAIGN_SUMMARY_LIST.map((camp) => (
+              {CAMPAIGN_SUMMARY_LIST.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 px-4 text-center text-zinc-400">
+                    ยังไม่มีข้อมูลแคมเปญที่ตรวจสอบได้
+                  </td>
+                </tr>
+              ) : CAMPAIGN_SUMMARY_LIST.map((camp) => (
                 <tr key={camp.id} className="hover:bg-zinc-800/30 transition-colors">
                   <td className="py-3 px-4 font-bold text-white">{camp.name}</td>
                   <td className="py-3 px-4">

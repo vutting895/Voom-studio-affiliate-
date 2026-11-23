@@ -321,18 +321,20 @@ export interface KaggleBatchJobRecord {
 }
 
 export interface DatabaseBoundaryVerification {
-  status: 'ISOLATED_AND_VERIFIED' | 'ATTENTION_REQUIRED';
+  status: "ISOLATED_AND_VERIFIED" | "ATTENTION_REQUIRED" | "NOT_VERIFIED";
   namespace: string;
-  tenant_isolation: 'owner_id_enforced_rls';
+  tenant_isolation: "owner_id_enforced_rls" | "NOT_VERIFIED";
   nova_separation: {
     isolated: boolean;
     reason: string;
-    root_table_collision: false;
-    auth_boundary: 'tenant_scoped';
+    root_table_collision: false | "NOT_VERIFIED";
+    auth_boundary: "tenant_scoped" | "single_owner_api_gate_only";
   };
+  tables_expected?: string[];
   tables_verified: string[];
   storage_bucket: string;
-  firestore_db_id: string;
+  storage_bucket_status?: "verified" | "NOT_VERIFIED";
+  firestore_db_id?: string;
   checked_at: string;
 }
 

@@ -45,7 +45,6 @@ export async function verifySupabaseAccessToken(
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 5_000);
-  let user: VerifiedSupabaseUser;
   try {
     const response = await fetchImpl(supabaseUrl + "/auth/v1/user", {
       method: "GET",
@@ -63,25 +62,25 @@ export async function verifySupabaseAccessToken(
       throw new Error("Supabase Auth verification failed (HTTP " + response.status + ")");
     }
 
-    user = (await response.json()) as VerifiedSupabaseUser;
+    // Keep the deadline active until the response body has been fully consumed.
+    const user = (await response.json()) as VerifiedSupabaseUser;
+    if (
+      !user ||
+      typeof user.id !== "string" ||
+      !UUID_PATTERN.test(user.id) ||
+      user.is_anonymous === true
+    ) {
+      return null;
+    }
+
+    return {
+      id: user.id,
+      ...(typeof user.email === "string" ? { email: user.email } : {}),
+      is_anonymous: false,
+    };
   } finally {
-    // Keep the deadline active while the response body is consumed, not just until headers arrive.
     clearTimeout(timeout);
   }
-  if (
-    !user ||
-    typeof user.id !== "string" ||
-    !UUID_PATTERN.test(user.id) ||
-    user.is_anonymous === true
-  ) {
-    return null;
-  }
-
-  return {
-    id: user.id,
-    ...(typeof user.email === "string" ? { email: user.email } : {}),
-    is_anonymous: false,
-  };
 }
 
 /**

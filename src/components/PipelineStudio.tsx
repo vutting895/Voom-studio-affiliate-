@@ -1226,10 +1226,10 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
                   <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono-tabular mb-1">
                     <span>ID: {activeProject.id}</span>
                     <span aria-hidden="true">·</span>
-                    <span>แบรนด์: {activeProject.brand || "Official Store"}</span>
+                    <span>แบรนด์: {activeProject.brand || "ยังไม่ระบุ"}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#06B6D4] font-semibold">
-                      ราคา: {activeProject.price || "฿1,990"}
+                      ราคา: {activeProject.price || "ยังไม่ระบุ"}
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-white leading-snug">

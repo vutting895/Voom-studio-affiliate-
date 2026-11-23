@@ -39,61 +39,7 @@ interface AutoPilotWorkflowViewProps {
   onNavigateTo: (view: string) => void;
 }
 
-const INITIAL_APPROVAL_QUEUE: ApprovalQueueItem[] = [
-  {
-    id: "appr_01",
-    project_id: "vp_8849201a",
-    title: "คลิปป้ายยาหม้อทองเหลืองแท้ตีมือ สำหรับทำแกงและขนมไทย",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    marketplace: "shopee",
-    target_platforms: ["tiktok", "youtube", "instagram"],
-    caption:
-      "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี! #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-    hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#Shopeeป้ายยา"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    scheduled_time: "18:00 น. (ช่วงเวลาขายดี)",
-    approval_status: "pending_review",
-    compliance_checked: true,
-    created_at: "2026-11-07T08:30:00Z",
-    sub_id: "tiktok_kitchen_nov",
-  },
-  {
-    id: "appr_02",
-    project_id: "vp_7721904b",
-    title: "คลิปรีวิวเก้าอี้สุขภาพ Ergonomic ลดปวดหลังชาว WFH",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    marketplace: "lazada",
-    target_platforms: ["tiktok", "facebook"],
-    caption:
-      "ใครทำงานหน้าคอมทั้งวันแล้วปวดหลังปวดเอว ต้องจัดเก้าอี้สุขภาพตัวนี้เลย นั่งสบายมาก มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง กดตะกร้าซ้ายมือได้เลย! #เก้าอี้เพื่อสุขภาพ #WorkFromHome #ของดีบอกต่อ #Lazadaป้ายยา",
-    hashtags: ["#เก้าอี้เพื่อสุขภาพ", "#WorkFromHome", "#ปักตะกร้า", "#LazadaTH"],
-    video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-308-large.mp4",
-    scheduled_time: "20:30 น. (Prime Time)",
-    approval_status: "pending_review",
-    compliance_checked: true,
-    created_at: "2026-11-07T09:15:00Z",
-    sub_id: "lazada_ergo_nov",
-  },
-  {
-    id: "appr_03",
-    project_id: "vp_collagen_01",
-    title: "คลิปสาธิตคอลลาเจนไตรเปปไทด์ ละลายไวไม่คาว",
-    product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-    marketplace: "shopee",
-    target_platforms: ["tiktok", "instagram"],
-    caption:
-      "กู้ผิวโทรมหน้ากล้องด้วยคอลลาเจนเพียวไตรเปปไทด์ ชงง่ายมาก ละลายไว ไม่คาวเลย ปักตะกร้าให้แล้วนะคะ #คอลลาเจน #กู้ผิว #รีวิวบิวตี้",
-    hashtags: ["#คอลลาเจน", "#กู้ผิว", "#รีวิวบิวตี้", "#ปักตะกร้า"],
-    video_url: "",
-    scheduled_time: "12:15 น. (พักเที่ยง)",
-    approval_status: "approved",
-    compliance_checked: true,
-    reviewed_by: "suwapat787@gmail.com",
-    reviewed_at: "2026-11-07T10:00:00Z",
-    created_at: "2026-11-06T15:20:00Z",
-    sub_id: "shopee_skin_nov",
-  },
-];
+const INITIAL_APPROVAL_QUEUE: ApprovalQueueItem[] = [];
 
 export const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
   autoPilot,
@@ -316,7 +262,14 @@ export const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
 
         {/* Queue Items List with Individual Checkboxes */}
         <div className="space-y-3">
-          {filteredQueue.map((item) => {
+          {filteredQueue.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 p-10 text-center">
+              <h3 className="text-base font-semibold text-white">ยังไม่มีรายการรออนุมัติ</h3>
+              <p className="mt-2 text-sm text-zinc-400">
+                ไม่มีคิวตัวอย่างหรือสถานะการเผยแพร่จำลอง รายการจะแสดงเมื่อมีงานจริงจากระบบที่ผ่านการตรวจสอบ
+              </p>
+            </div>
+          ) : filteredQueue.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             const isPending = item.approval_status === "pending_review";
             return (
@@ -412,54 +365,19 @@ export const AutoPilotWorkflowView: React.FC<AutoPilotWorkflowViewProps> = ({
           <div>
             <h2 className="text-lg font-bold text-white">ประวัติการทำงานของระบบ (Execution History & Audit)</h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              บันทึกทุกคำสั่งอัตโนมัติ การตรวจสอบสิทธิ์ และข้อผิดพลาดพร้อมระบบ Idempotency
+              แสดง Audit Events เมื่อระบบบันทึกแบบถาวรและตรวจสอบย้อนกลับได้
             </p>
           </div>
-          <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Audit Trail Active</span>
+          <span className="text-xs font-mono text-amber-400 flex items-center gap-1">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Audit Trail Not Verified</span>
           </span>
         </div>
 
         <div className="space-y-2 text-xs font-mono">
-          {[
-            {
-              time: "2026-11-08 12:45:10",
-              action: "AUTO_PILOT_SCHEDULE_CHECK",
-              target: "Shopee Brass Pot 9:16",
-              status: "QUEUE_ONLY_VERIFIED",
-              idempotency: "idem_ap_88492a",
-            },
-            {
-              time: "2026-11-08 12:30:00",
-              action: "DATABASE_BOUNDARY_SCAN",
-              target: "VOOM Scope vs NOVA Root",
-              status: "ISOLATED_VERIFIED",
-              idempotency: "idem_bnd_19401b",
-            },
-            {
-              time: "2026-11-08 12:15:22",
-              action: "KAGGLE_BATCH_COMPUTE_POLL",
-              target: "Product Intelligence Job #481",
-              status: "COMPLETED",
-              idempotency: "idem_kgl_99214c",
-            },
-          ].map((log, idx) => (
-            <div
-              key={idx}
-              className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/80 flex flex-wrap items-center justify-between gap-3 text-zinc-300"
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-zinc-500">{log.time}</span>
-                <span className="font-bold text-cyan-300">{log.action}</span>
-                <span className="text-white">{log.target}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-emerald-400 font-bold">{log.status}</span>
-                <span className="text-zinc-500 text-[11px]">{log.idempotency}</span>
-              </div>
-            </div>
-          ))}
+          <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/40 p-4 text-center text-zinc-400">
+            ยังไม่มี Audit Events ที่ตรวจสอบย้อนกลับได้
+          </div>
         </div>
       </div>
 

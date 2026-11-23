@@ -26,112 +26,7 @@ interface ProductManagementViewProps {
   onNotify: (msg: string) => void;
 }
 
-const INITIAL_PRODUCTS: ProductItem[] = [
-  {
-    id: "prod_shopee_brass_pot",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    marketplace: "shopee",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    original_price: "฿2,450",
-    category: "เครื่องครัว & โฮมคาเฟ่",
-    commission_rate: "15%",
-    commission_rate_num: 15,
-    estimated_commission_thb: 298.5,
-    rating: 4.9,
-    sold_count: "1,240 ชิ้น",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    top_video_angle: "Cost-per-Use เทียบความคุ้มค่าใช้งานได้นาน 10 ปี",
-    historical_views: 142000,
-    conversion_rate_percent: 7.8,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_lazada_ergo_chair",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    marketplace: "lazada",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    original_price: "฿4,990",
-    category: "ของใช้ในบ้าน & คอนโด",
-    commission_rate: "18%",
-    commission_rate_num: 18,
-    estimated_commission_thb: 628.2,
-    rating: 4.85,
-    sold_count: "840 ชิ้น",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    top_video_angle: "แก้ปัญหาปวดหลังออฟฟิศซินโดรมตรงจุด",
-    historical_views: 98400,
-    conversion_rate_percent: 6.5,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_shopee_collagen_tripeptide",
-    product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-    marketplace: "shopee",
-    brand: "Nova Glow Pure",
-    price: "฿790",
-    original_price: "฿1,190",
-    category: "บิวตี้ & สกินแคร์กู้ผิว",
-    commission_rate: "22%",
-    commission_rate_num: 22,
-    estimated_commission_thb: 173.8,
-    rating: 4.95,
-    sold_count: "3,400 ชิ้น",
-    product_link: "https://shopee.co.th/nova-collagen-pure-tripeptide",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "โมเลกุลเล็ก ดูดซึมไวกว่าคอลลาเจนทั่วไป 3 เท่า",
-      "มีวิตามินซีธรรมชาติและซิงค์ เสริมสร้างคอลลาเจนใต้ผิว",
-      "ชงง่าย ไม่คาว กลิ่นผลไม้ธรรมชาติ 0% น้ำตาล",
-    ],
-    target_audience: "วัยทำงาน 25-45 ปี ดูแลผิวพรรณ ข้อต่อ และผมเล็บ",
-    top_video_angle: "ทดสอบการละลายน้ำและดื่มจริงไม่มีกลิ่นคาว",
-    historical_views: 215000,
-    conversion_rate_percent: 9.2,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_tiktok_wireless_mic",
-    product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
-    marketplace: "shopee",
-    brand: "SoundSync Pro",
-    price: "฿1,290",
-    original_price: "฿1,890",
-    category: "อุปกรณ์ถ่ายคลิป AI",
-    commission_rate: "20%",
-    commission_rate_num: 20,
-    estimated_commission_thb: 258.0,
-    rating: 4.88,
-    sold_count: "2,150 ชิ้น",
-    product_link: "https://shopee.co.th/soundsync-pro-wireless-mic",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "AI Noise Cancellation กรองเสียงลมและเสียงรอบข้างชัดเจน",
-      "เชื่อมต่อได้ทั้ง iPhone (Lightning/Type-C) และ Android",
-      "แบตเตอรี่ในตัวใช้งานต่อเนื่อง 8 ชั่วโมง กล่องชาร์จชาร์จซ้ำได้ 3 รอบ",
-    ],
-    target_audience: "ครีเอเตอร์ TikTok, สายรีวิวของ, และพ่อค้าแม่ค้าไลฟ์สด",
-    top_video_angle: "เปรียบเทียบเสียงเปิดพัดลมจ่อไมค์ก่อนและหลังเปิดโหมด AI",
-    historical_views: 180000,
-    conversion_rate_percent: 8.4,
-    stock_status: "in_stock",
-  },
-];
+const INITIAL_PRODUCTS: ProductItem[] = [];
 
 export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
   onNavigateTo,
@@ -255,7 +150,15 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
 
       {/* Product Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {filteredProducts.map((product) => (
+        {filteredProducts.length === 0 ? (
+          <div className="col-span-full rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/40 p-10 text-center">
+            <h3 className="text-base font-semibold text-white">ยังไม่มีข้อมูลสินค้า</h3>
+            <p className="mt-2 text-sm text-zinc-400">
+              ระบบจะไม่แสดงสินค้า ราคา ค่าคอมมิชชัน หรือยอดขายตัวอย่าง ข้อมูลจะแสดงเมื่อเชื่อมต่อแหล่งข้อมูล Marketplace ที่ตรวจสอบได้
+            </p>
+          </div>
+        ) : (
+          filteredProducts.map((product) => (
           <div
             key={product.id}
             className="group rounded-2xl bg-[#11121A] border border-zinc-800 hover:border-cyan-500/50 p-4 flex flex-col justify-between transition-all duration-300 shadow-lg"
@@ -341,7 +244,8 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
               </button>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
 
       {/* Sub-ID Affiliate Link Modal */}

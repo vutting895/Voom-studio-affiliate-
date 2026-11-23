@@ -121,7 +121,10 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
         channels: ["tiktok", "youtube"],
       }]),
     });
-    assert.equal(createProject.status, 201);
+    assert.equal(createProject.status, 503);
+    const createProjectPayload = await createProject.json() as { code?: string };
+    assert.equal(createProjectPayload.code, "AFFILIATE_ENTITY_PERSISTENCE_UNAVAILABLE");
+
     const beforePostsResponse = await request("/api/entities/ScheduledPost");
     assert.equal(beforePostsResponse.status, 200);
     const beforePosts = await beforePostsResponse.json() as unknown[];
@@ -130,17 +133,13 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
       method: "POST",
       body: JSON.stringify({ project_id: "http-integration-render-project" }),
     });
-    assert.equal(renderResponse.status, 200);
-    const renderResult = await renderResponse.json() as {
-      project: { auto_post?: boolean };
-      auto_published_posts: unknown[];
-    };
-    assert.equal(renderResult.project.auto_post, false);
-    assert.deepEqual(renderResult.auto_published_posts, []);
+    assert.equal(renderResponse.status, 503);
+    const renderPayload = await renderResponse.json() as { code?: string };
+    assert.equal(renderPayload.code, "VIDEO_RENDER_WORKER_UNAVAILABLE");
 
     const afterRenderPostsResponse = await request("/api/entities/ScheduledPost");
     const afterRenderPosts = await afterRenderPostsResponse.json() as unknown[];
-    assert.deepEqual(afterRenderPosts, beforePosts, "rendering must not create or publish posts");
+    assert.deepEqual(afterRenderPosts, beforePosts, "blocked rendering must not create or publish posts");
 
     const createPostResponse = await request("/api/entities/ScheduledPost", {
       method: "POST",
@@ -151,8 +150,13 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
         status: "queued",
       }),
     });
-    assert.equal(createPostResponse.status, 201);
-    const createdPost = await createPostResponse.json();
+    assert.equal(createPostResponse.status, 503);
+    const afterCreatePostResponse = await request("/api/entities/ScheduledPost");
+    assert.deepEqual(
+      await afterCreatePostResponse.json(),
+      beforePosts,
+      "blocked entity writes must not create scheduled posts",
+    );
 
     const publishResponse = await request("/api/functions/publishPost", {
       method: "POST",
@@ -165,15 +169,6 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     };
     assert.equal(publishPayload.status, "disabled");
     assert.equal(publishPayload.publishing_enabled, false);
-
-    const persistedPostResponse = await request("/api/entities/ScheduledPost/http-integration-queued-post");
-    assert.equal(persistedPostResponse.status, 200);
-    const persistedPost = await persistedPostResponse.json();
-    assert.deepEqual(
-      persistedPost,
-      createdPost,
-      "rejected publishing must leave every persisted post field unchanged",
-    );
 
     const enableWorkflowResponse = await request("/api/workflows/publishDuePosts", {
       method: "POST",

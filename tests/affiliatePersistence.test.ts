@@ -85,7 +85,7 @@ test("health reports configured but unreachable when Supabase returns 503", asyn
   });
 });
 
-test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local fallback without throwing", async () => {
+test("unauthorized Supabase credentials (HTTP 401) remain configured but every data operation fails closed", async () => {
   configurePersistence();
   let calls = 0;
   globalThis.fetch = (async () => {
@@ -93,23 +93,29 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     return new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 });
   }) as typeof fetch;
 
-  const loaded = await loadAffiliateCoreState();
-  assert.equal(loaded, null);
+  await assert.rejects(loadAffiliateCoreState(), /Supabase state read failed \(HTTP 401\)/);
   assert.equal(calls, 1);
-  assert.equal(isAffiliatePersistenceConfigured(), false);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
 
-  // Subsequent health checks or writes do not hit the unauthorized endpoint again
+  // Health may report unreachable, but must not reclassify rejected credentials as unconfigured.
   assert.deepEqual(await checkAffiliatePersistence(), {
-    configured: false,
+    configured: true,
     reachable: false,
     hasSnapshot: false,
   });
-  await saveAffiliateCoreState({
-    videoProjects: [{ id: "local-only" }],
-    scheduledPosts: [],
-    users: [],
-  });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
+
+  await assert.rejects(
+    saveAffiliateCoreState({
+      videoProjects: [{ id: "must-not-fallback" }],
+      scheduledPosts: [],
+      users: [],
+    }),
+    /Supabase state write failed \(HTTP 401\)/
+  );
+  assert.equal(calls, 3);
+  assert.equal(isAffiliatePersistenceConfigured(), true);
 });
 
 test("load reads the persisted core snapshot", async () => {
@@ -160,13 +166,11 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
-test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
+test("local and database boots never seed synthetic affiliate records", () => {
   const demo = createDemoSeedState();
-  assert.ok(demo.videoProjects.length >= 3);
-  for (const project of demo.videoProjects) {
-    assert.equal(project.auto_post, false, `Demo project ${project.id} must have auto_post=false`);
-  }
+  assert.deepEqual(demo.videoProjects, []);
   assert.deepEqual(demo.scheduledPosts, []);
+  assert.deepEqual(demo.users, []);
 
   // Database-backed first boot starts clean without demo seed leakage
   const cleanDbBoot = resolveInitialAffiliateState({
@@ -178,6 +182,15 @@ test("demo seed state enforces auto_post=false and isolates demo records from da
   assert.deepEqual(cleanDbBoot.videoProjects, []);
   assert.deepEqual(cleanDbBoot.scheduledPosts, []);
   assert.deepEqual(cleanDbBoot.users, []);
+
+  const cleanLocalBoot = resolveInitialAffiliateState({
+    nodeEnv: "development",
+    persistenceConfigured: false,
+    persistedState: null,
+  });
+  assert.equal(cleanLocalBoot.source, "clean_local_init");
+  assert.deepEqual(cleanLocalBoot.videoProjects, []);
+  assert.deepEqual(cleanLocalBoot.users, []);
 
   // Persisted snapshot normalizes unverified posted statuses to needs_connection
   const persistedBoot = resolveInitialAffiliateState({
@@ -280,13 +293,24 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
     "video_projects",
     {
       id: "vp_1",
+      owner_id: "attacker-controlled-owner",
+      created_by_id: "attacker-controlled-creator",
       product_name: "Serum",
       auto_post: true,
     },
     "owner_tenant_a"
   );
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedProject.created_by_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
+  assert.throws(
+    () => sanitizeEntityRowForPersistence("video_projects", { id: "vp_missing_owner" }, ""),
+    /Verified authenticated owner ID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /Verified authenticated owner ID is required/
+  );
 
   configurePersistence();
   assert.equal(

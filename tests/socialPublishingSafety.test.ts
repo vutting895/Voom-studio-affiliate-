@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applySocialChannelAction, createQueuedSocialPost, readSocialChannelStatus, queuedSocialPostState, readOnlySocialChannelStatus, socialConnectionDisabled, socialOAuthDisabled, socialPublishingDisabled, socialWorkflowDisabled, guardedSocialPublish, queueSocialPostForWorkflow } from "../functions/socialPublishingGuard.ts";
-import { dispatchPlatformVideoPost } from "../functions/publishDuePosts.ts";
+import { dispatchPlatformVideoPost, isScheduledPostDueNow } from "../functions/publishDuePosts.ts";
 import { rejectAllPublishPost, rejectDirectPublishDuePosts, createPublishWorkflowControlHandler } from "../functions/socialPublishingRouteGuards.ts";
 
 test("all social providers fail closed even when credentials and connected channels are supplied", async () => {
@@ -253,4 +253,18 @@ test("workflow HTTP route rejects enable and trigger attempts and keeps workflow
   assert.equal((disableResponse.payload as any).publishing_enabled, false);
   assert.equal(workflow.enabled, false);
   assert.equal(disableCalls, 1);
+});
+
+
+test("scheduled posts fail closed for missing, immediate, malformed, and forced schedules", () => {
+  for (const value of [undefined, "", "   ", "now", "ทันที", "not-a-time", "25:99", "08:00 extra", "2026-11-11T08:00:00"]) {
+    assert.equal(isScheduledPostDueNow(value, true), false, String(value));
+  }
+});
+
+test("scheduled posts accept only timezone-qualified ISO timestamps", () => {
+  const past = new Date(Date.now() - 60_000).toISOString();
+  const future = new Date(Date.now() + 60_000).toISOString();
+  assert.equal(isScheduledPostDueNow(past), true);
+  assert.equal(isScheduledPostDueNow(future), false);
 });
