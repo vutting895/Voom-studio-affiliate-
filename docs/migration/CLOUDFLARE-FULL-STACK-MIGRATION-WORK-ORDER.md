@@ -54,7 +54,7 @@ Not allowed without a separate approval:
 ### Cloudflare account (read-only inventory)
 
 - Existing Workers include NOVA/VOOM/MT5 services; no Worker was identified as Affiliate-owned. Do not reuse them.
-- Existing D1 database `voom-affiliate-jobs` was found. Its database detail exposed an `affiliate_jobs` table, while the account list reported `num_tables: 0`; reconcile this metadata discrepancy before reusing it.
+- Existing D1 database `voom-affiliate-jobs` is documented in an existing Affiliate-only candidate (PR #39) as provisioned in APAC, with `affiliate_jobs` and two indexes already applied and verified through the D1 API. Current account-list metadata still reports `num_tables: 0`, while a direct database detail/query exposes the table; retain this API metadata discrepancy as a verification note. This D1 is for the job subsystem only, not the complete Affiliate application data model. Do not create a duplicate job database or reapply its schema.
 - One KV namespace exists but its ownership/purpose is not established; do not bind it to Affiliate.
 - No Cloudflare Queues were returned.
 - R2 listing returned HTTP 403 / error 10042 because R2 has not been enabled on the account. Do not enable it or incur charges without review and approval.
@@ -84,7 +84,8 @@ D1 is SQLite, not PostgreSQL. PostgreSQL features such as JSONB, Postgres-specif
 - [x] Verify current `main` SHA and create a dedicated development branch.
 - [x] Inventory current application stack and provider references.
 - [x] Read Cloudflare account resource inventory without mutation.
-- [ ] Review all open PRs that affect persistence, auth, seed data, media, jobs and runtime; record merge-base/dependency requirements.
+- [x] Identify key open PR dependencies: PR #39 contains the Affiliate D1 job API candidate; PR #51 contains a fabricated-seed removal candidate. Both are Draft and require independent review; neither is merged into current Main.
+- [ ] Review all remaining open PRs that affect persistence, auth, media, jobs and runtime; record merge-base/dependency requirements.
 - [ ] Inventory all Supabase tables, row counts, RLS policies, triggers, functions, buckets, object counts, auth providers and Edge Functions using read-only access.
 - [ ] Inventory Firebase Auth providers/users and Firestore collections/documents/indexes/rules/storage references using read-only access.
 - [ ] Inventory Fly app runtime, health checks, environment variable NAMES (never values), volumes, machine state and deployment SHA using read-only access.
@@ -96,7 +97,8 @@ D1 is SQLite, not PostgreSQL. PostgreSQL features such as JSONB, Postgres-specif
 ### Phase 1 — isolated Cloudflare development foundation
 
 - [ ] Confirm account plan, D1/R2/Queues/Workflows limits and pricing; preserve zero-cost preference unless user explicitly approves a cost.
-- [ ] Create uniquely named Affiliate development resources only after cost and ownership approval.
+- [x] Reuse assessment: the existing dedicated Affiliate D1 `voom-affiliate-jobs` is reserved for job records; do not create a duplicate. It is not the full application database.
+- [ ] Create any additional uniquely named Affiliate development resources only after cost and ownership approval.
 - [ ] Add Worker configuration and bindings for the Affiliate dev environment.
 - [ ] Create D1 migrations for Affiliate entities and auth/session records.
 - [ ] Define R2 object layout and access controls.
