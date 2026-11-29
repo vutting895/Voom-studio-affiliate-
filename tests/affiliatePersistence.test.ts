@@ -151,6 +151,7 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(calls[0].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
   assert.equal(calls[0].body[0].payload.videoProjects[0].owner_id, TEST_OWNER_ID);
+  assert.equal(calls[0].body[0].payload.videoProjects[0].created_by_id, TEST_OWNER_ID);
   calls[0].release();
 
   await new Promise((resolve) => setImmediate(resolve));
@@ -287,6 +288,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
     "11111111-1111-4111-8111-111111111111"
   );
   assert.equal(spoofedOwner.owner_id, "11111111-1111-4111-8111-111111111111");
+  assert.equal(spoofedOwner.created_by_id, "11111111-1111-4111-8111-111111111111");
   assert.throws(
     () => sanitizeEntityRowForPersistence("media_assets", { id: "missing-owner" }, "usr_01"),
     /verified UUID ownerId is required/i
