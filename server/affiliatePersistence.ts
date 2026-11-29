@@ -1,4 +1,5 @@
 export interface AffiliateCoreState {
+  owner_id?: string;
   videoProjects: unknown[];
   scheduledPosts: unknown[];
   users: unknown[];
@@ -179,7 +180,7 @@ function headers(
   };
 }
 
-async function readSnapshotRows(options?: {
+async function readSnapshotRows(stateKey?: string, options?: {
   throwOnRemoteFailure?: boolean;
 }): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
@@ -189,7 +190,7 @@ async function readSnapshotRows(options?: {
 
   try {
     const response = await fetch(
-      config.endpoint + "?state_key=eq.core_entities&select=payload",
+      config.endpoint + "?" + (stateKey ? `state_key=eq.${encodeURIComponent(stateKey)}` : "state_key=like.core_entities%25") + "&select=payload",
       {
         method: "GET",
         headers: headers(config.serviceRoleKey),
@@ -239,10 +240,12 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
   }
 }
 
-export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+export async function loadAffiliateCoreState(ownerId: string): Promise<AffiliateCoreState | null> {
+  const verifiedOwnerId = requireOwnerId(ownerId);
   try {
-    const rows = await readSnapshotRows();
-    return rows[0]?.payload ?? null;
+    const rows = await readSnapshotRows(`core_entities:${verifiedOwnerId}`);
+    const payload = rows[0]?.payload;
+    return payload?.owner_id === verifiedOwnerId ? payload : null;
   } catch {
     return null;
   }
@@ -316,9 +319,11 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
 let writeQueue: Promise<void> = Promise.resolve();
 
 export async function saveAffiliateCoreState(
-  state: AffiliateCoreState
+  state: AffiliateCoreState,
+  ownerId: string
 ): Promise<void> {
-  const snapshot = JSON.parse(JSON.stringify(state)) as AffiliateCoreState;
+  const verifiedOwnerId = requireOwnerId(ownerId);
+  const snapshot = JSON.parse(JSON.stringify({ ...state, owner_id: verifiedOwnerId })) as AffiliateCoreState;
 
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
@@ -333,7 +338,7 @@ export async function saveAffiliateCoreState(
       }),
       body: JSON.stringify([
         {
-          state_key: "core_entities",
+          state_key: `core_entities:${verifiedOwnerId}`,
           payload: snapshot,
           updated_at: new Date().toISOString(),
         },
