@@ -181,7 +181,7 @@ function headers(
   };
 }
 
-async function readSnapshotRows(stateKey?: string, options?: {
+async function readSnapshotRows(options?: {
   throwOnRemoteFailure?: boolean;
 }): Promise<Array<{ payload?: AffiliateCoreState }>> {
   const config = getPersistenceConfig();
@@ -191,7 +191,7 @@ async function readSnapshotRows(stateKey?: string, options?: {
 
   try {
     const response = await fetch(
-      config.endpoint + "?" + (stateKey ? `state_key=eq.${encodeURIComponent(stateKey)}` : "state_key=like.core_entities%25") + "&select=payload",
+      config.endpoint + "?state_key=eq.core_entities&select=payload",
       {
         method: "GET",
         headers: headers(config.serviceRoleKey),
@@ -227,15 +227,17 @@ export async function checkAffiliatePersistence(ownerId?: string): Promise<Affil
   }
 
   try {
-    const stateKey = ownerId ? `core_entities:${requireOwnerId(ownerId)}` : undefined;
-    const rows = await readSnapshotRows(stateKey, { throwOnRemoteFailure: true });
+    const verifiedOwnerId = ownerId ? requireOwnerId(ownerId) : undefined;
+    const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
     if (!isAffiliatePersistenceConfigured()) {
       return { configured: false, reachable: false, hasSnapshot: false };
     }
     return {
       configured: true,
       reachable: true,
-      hasSnapshot: rows.length > 0,
+      hasSnapshot: verifiedOwnerId
+        ? rows.some((row) => row.payload?.owner_id === verifiedOwnerId)
+        : rows.length > 0,
     };
   } catch {
     return { configured: true, reachable: false, hasSnapshot: false };
@@ -245,7 +247,7 @@ export async function checkAffiliatePersistence(ownerId?: string): Promise<Affil
 export async function loadAffiliateCoreState(ownerId: string): Promise<AffiliateCoreState | null> {
   const verifiedOwnerId = requireOwnerId(ownerId);
   try {
-    const rows = await readSnapshotRows(`core_entities:${verifiedOwnerId}`);
+    const rows = await readSnapshotRows();
     const payload = rows[0]?.payload;
     if (!payload || payload.owner_id !== verifiedOwnerId) return null;
 
@@ -382,6 +384,12 @@ export async function saveAffiliateCoreState(
       return;
     }
 
+    const existingRows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    if (!isAffiliatePersistenceConfigured()) return;
+    if (existingRows.length > 0 && existingRows[0]?.payload?.owner_id !== verifiedOwnerId) {
+      throw new Error("Refusing to overwrite an unscoped or differently owned Affiliate snapshot");
+    }
+
     const response = await fetch(config.endpoint + "?on_conflict=state_key", {
       method: "POST",
       headers: headers(config.serviceRoleKey, {
@@ -389,7 +397,7 @@ export async function saveAffiliateCoreState(
       }),
       body: JSON.stringify([
         {
-          state_key: `core_entities:${verifiedOwnerId}`,
+          state_key: "core_entities",
           payload: snapshot,
           updated_at: new Date().toISOString(),
         },
