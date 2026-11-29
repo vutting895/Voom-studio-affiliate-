@@ -303,7 +303,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   configurePersistence();
   assert.equal(
     getSupabaseStorageObjectUrl("11111111-1111-4111-8111-111111111111", "clip.mp4"),
-    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/owner_tenant_a/clip.mp4"
+    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/11111111-1111-4111-8111-111111111111/clip.mp4"
   );
 
   let requestedUrl = "";
