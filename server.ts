@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
+import { resolveAuthenticatedOwnerId } from "./server/authenticatedOwner.ts";
 import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
@@ -25,6 +26,13 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const DEVELOPMENT_TENANT_ID = "00000000-0000-4000-8000-000000000000";
+
+function getRuntimeOwnerId(): string | null {
+  const configuredOwnerId = (process.env.SUPABASE_OWNER_USER_ID || "").trim();
+  if (configuredOwnerId) return configuredOwnerId;
+  return process.env.NODE_ENV === "production" ? null : DEVELOPMENT_TENANT_ID;
+}
 
 
 /**
@@ -430,7 +438,7 @@ app.use((req, res, next) => {
       users,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    })
+    }, resolveAuthenticatedOwnerId(req as any))
       .then(() => sendJson(body))
       .catch((error) => {
         console.error(
@@ -4023,7 +4031,8 @@ app.get("/api/git/status", (_req, res) => {
   });
 });
 
-app.post("/api/git/sync", async (_req, res) => {
+app.post("/api/git/sync", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const startedAt = Date.now();
   let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
 
@@ -4067,7 +4076,7 @@ app.post("/api/git/sync", async (_req, res) => {
   let syncedRemotePosts = 0;
   try {
     if (isAffiliatePersistenceConfigured()) {
-      const persisted = await loadAffiliateCoreState();
+      const persisted = await loadAffiliateCoreState(ownerId);
       if (persisted) {
         for (const rp of persisted.videoProjects || []) {
           if (rp && (rp as VideoProject).id && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
@@ -4088,7 +4097,7 @@ app.post("/api/git/sync", async (_req, res) => {
         users,
         deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
         deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-      });
+      }, ownerId);
     }
   } catch {
     // Keep current synchronized store
@@ -4712,6 +4721,7 @@ app.post("/api/series/generate", async (req, res) => {
 });
 
 app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { seriesId } = req.params;
   const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
   if (!targetSeries) {
@@ -4727,6 +4737,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       .slice(-4)}`;
     const newProj: VideoProject = {
       id: projId,
+      owner_id: ownerId,
       product_link: targetSeries.sponsored_product_link,
       marketplace: targetSeries.marketplace,
       product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
@@ -4771,6 +4782,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
     const newPost: ScheduledPost = {
       id: postId,
+      owner_id: ownerId,
       project_id: projId,
       product_name: newProj.product_name,
       platform: "tiktok",
@@ -4795,7 +4807,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       users,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    });
+    }, ownerId);
   }
 
   res.json({
@@ -5034,8 +5046,9 @@ registerV2DomainRoutes(app, {
 // ============================================================================
 
 async function startServer() {
-  if (isAffiliatePersistenceConfigured()) {
-    const persistedState = await loadAffiliateCoreState();
+  const runtimeOwnerId = getRuntimeOwnerId();
+  if (isAffiliatePersistenceConfigured() && runtimeOwnerId) {
+    const persistedState = await loadAffiliateCoreState(runtimeOwnerId);
     if (persistedState) {
       videoProjects = Array.isArray(persistedState.videoProjects)
         ? (persistedState.videoProjects as VideoProject[])
