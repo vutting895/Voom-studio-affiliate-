@@ -689,12 +689,14 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   app.get("/api/scheduler", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const posts = ctx.getScheduledPosts().map((p: any) => ({
-      ...p,
-      owner_id: p.owner_id || p.created_by_id || ownerId,
-      attempts: p.attempts ?? 0,
-      max_attempts: p.max_attempts ?? 3,
-    }));
+    const posts = ctx.getScheduledPosts()
+      .filter((post: any) => post.owner_id === ownerId)
+      .map((post: any) => ({
+        ...post,
+        owner_id: ownerId,
+        attempts: post.attempts ?? 0,
+        max_attempts: post.max_attempts ?? 3,
+      }));
     res.json({
       ok: true,
       owner_id: ownerId,
