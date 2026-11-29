@@ -4882,10 +4882,10 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
   admin_email: process.env.ADMIN_EMAIL || "",
 };
 
-app.get("/api/system/setup-status", async (_req, res) => {
+app.get("/api/system/setup-status", async (req, res) => {
   const geminiKey = process.env.GEMINI_API_KEY;
   const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
-  const persistenceHealth = await checkAffiliatePersistence();
+  const persistenceHealth = await checkAffiliatePersistence(resolveAuthenticatedOwnerId(req as any));
 
   res.json({
     ok: true,
