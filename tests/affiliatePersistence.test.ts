@@ -125,14 +125,20 @@ test("load reads the persisted core snapshot", async () => {
 test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
   configurePersistence();
   const calls: Array<{ body: any; release: () => void }> = [];
-  globalThis.fetch = ((input, init) =>
-    new Promise<Response>((resolve) => {
+  let existingPayload: any = null;
+  globalThis.fetch = ((input, init) => {
+    if (init?.method === "GET") {
+      return Promise.resolve(new Response(JSON.stringify(existingPayload ? [{ payload: existingPayload }] : []), { status: 200 }));
+    }
+    return new Promise<Response>((resolve) => {
       const body = JSON.parse(String(init?.body));
+      existingPayload = body[0].payload;
       calls.push({
         body,
         release: () => resolve(new Response(null, { status: 204 })),
       });
-    })) as typeof fetch;
+    });
+  }) as typeof fetch;
 
   const first = saveAffiliateCoreState({
     videoProjects: [{ id: "first" }],
@@ -147,7 +153,7 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].body[0].state_key, `core_entities:${TEST_OWNER_ID}`);
+  assert.equal(calls[0].body[0].state_key, "core_entities");
   assert.equal(calls[0].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
   assert.equal(calls[0].body[0].payload.videoProjects[0].owner_id, TEST_OWNER_ID);
@@ -408,7 +414,7 @@ test("snapshot loading rejects another tenant and legacy unscoped snapshots", as
     } }]), { status: 200 });
   }) as typeof fetch;
   assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
-  assert.match(requestedUrl, new RegExp(encodeURIComponent("core_entities:" + TEST_OWNER_ID)));
+  assert.match(requestedUrl, /state_key=eq\.core_entities/);
 
   globalThis.fetch = (async () => new Response(JSON.stringify([{ payload: {
     videoProjects: [{ id: "legacy-unscoped" }], scheduledPosts: [], users: [],
@@ -439,5 +445,25 @@ test("persistence health checks only the authenticated tenant snapshot when owne
   assert.equal(health.configured, true);
   assert.equal(health.reachable, true);
   assert.equal(health.hasSnapshot, true);
-  assert.match(requestedUrl, new RegExp(encodeURIComponent("core_entities:" + TEST_OWNER_ID)));
+  assert.match(requestedUrl, /state_key=eq\.core_entities/);
+});
+
+
+test("snapshot writes refuse to overwrite legacy or differently owned records", async () => {
+  configurePersistence();
+  for (const payload of [
+    { videoProjects: [{ id: "legacy" }], scheduledPosts: [], users: [] },
+    { owner_id: "22222222-2222-4222-8222-222222222222", videoProjects: [], scheduledPosts: [], users: [] },
+  ]) {
+    let postCalls = 0;
+    globalThis.fetch = (async (_input, init) => {
+      if (init?.method === "POST") postCalls += 1;
+      return new Response(JSON.stringify([{ payload }]), { status: 200 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }, TEST_OWNER_ID),
+      /Refusing to overwrite an unscoped or differently owned Affiliate snapshot/
+    );
+    assert.equal(postCalls, 0);
+  }
 });
