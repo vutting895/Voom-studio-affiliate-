@@ -413,3 +413,13 @@ test("snapshot loading rejects another tenant and legacy unscoped snapshots", as
   } }]), { status: 200 })) as typeof fetch;
   assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
 });
+
+
+test("legacy Affiliate entity writes ignore client owner spoofing and keep auto-post disabled", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  assert.equal(server.includes('created_by_id: req.body.created_by_id || "usr_01"'), false);
+  assert.equal(server.includes('created_by_id: item.created_by_id || "usr_01"'), false);
+  assert.match(server, /created_by_id: ownerId/);
+  assert.match(server, /auto_post: false/);
+  assert.equal(server.includes("auto_post: req.body.auto_post ?? false"), false);
+});
