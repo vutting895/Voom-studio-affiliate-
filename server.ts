@@ -223,7 +223,8 @@ let videoProjects: VideoProject[] = [
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
-    created_by_id: "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   },
   {
     id: "vp_7721904b",
@@ -712,6 +713,7 @@ app.get(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) =
 });
 
 app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newPost: ScheduledPost = {
     id: req.body.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
@@ -726,7 +728,8 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
   scheduledPosts.unshift(newPost);
   res.status(201).json(newPost);
@@ -764,6 +767,7 @@ app.delete(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res
 });
 
 app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const created = items.map((item) => ({
@@ -775,13 +779,15 @@ app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (
     published_url: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   }));
   scheduledPosts = [...created, ...scheduledPosts];
   res.status(201).json(created);
 });
 
 app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const updatedRecords: ScheduledPost[] = [];
@@ -793,6 +799,7 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
       scheduledPosts[idx] = {
         ...scheduledPosts[idx],
         ...patch,
+        owner_id: ownerId,
         status: patch.status === "posted" ? "queued" : (patch.status || scheduledPosts[idx].status),
         published_url: undefined,
         updated_date: now,
@@ -804,6 +811,7 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
 });
 
 app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/update-many"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { q, filter, data, update } = req.body || {};
   const queryFilter = q || filter || {};
   const patchData = data || update || req.body || {};
@@ -823,6 +831,7 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
       const next = {
         ...item,
         ...cleanPatch,
+        owner_id: ownerId,
         status: cleanPatch.status === "posted" ? "queued" : (cleanPatch.status || item.status),
         published_url: undefined,
         updated_date: now,
@@ -845,6 +854,7 @@ app.get(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req
 });
 
 app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   let idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
   if (idx === -1 && req.params.id === "sp_01" && scheduledPosts.length > 0) {
     idx = 0;
@@ -870,6 +880,7 @@ app.delete(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (
 });
 
 app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id/restore"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const id = req.params.id;
   const existing = scheduledPosts.find((p) => p.id === id);
   if (existing) {
@@ -878,7 +889,7 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
   const archived = deletedScheduledPosts.get(id);
   const now = new Date().toISOString();
   const restored: ScheduledPost = archived
-    ? { ...normalizeUnverifiedScheduledPost(archived), updated_date: now }
+    ? { ...normalizeUnverifiedScheduledPost(archived), owner_id: ownerId, created_by_id: ownerId, updated_date: now }
     : {
         id,
         project_id: videoProjects[0]?.id || "vp_01",
@@ -888,7 +899,8 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
         status: "queued",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        owner_id: ownerId,
+      created_by_id: ownerId,
       };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
@@ -904,6 +916,7 @@ app.get(["/api/entities/User", "/entities/User"], (req, res) => {
 });
 
 app.post(["/api/entities/User", "/entities/User"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newUser: UserRecord = {
     id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
@@ -912,7 +925,8 @@ app.post(["/api/entities/User", "/entities/User"], (req, res) => {
     role: req.body.role || "user",
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
   users.push(newUser);
   res.status(201).json(newUser);
@@ -925,11 +939,13 @@ app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 });
 
 app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const idx = users.findIndex((u) => u.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "User not found" });
   users[idx] = {
     ...users[idx],
     ...req.body,
+    owner_id: ownerId,
     updated_date: new Date().toISOString(),
   };
   res.json(users[idx]);
@@ -946,6 +962,7 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 
 // 1. POST /api/functions/analyzeProduct
 app.post("/api/functions/analyzeProduct", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const {
     project_id,
     product_link,
