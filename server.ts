@@ -977,7 +977,6 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     angle = "รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก",
     target_audience = "นักช้อปออนไลน์สายปักตะกร้า",
     channels = ["tiktok", "youtube", "instagram", "facebook"],
-    auto_post = false,
   } = req.body;
 
   let analysisData: Partial<VideoProject> & { angle?: string } = {};
@@ -1128,7 +1127,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
   });
 
   const now = new Date().toISOString();
-  const existingIdx = project_id ? videoProjects.findIndex((p) => p.id === project_id) : -1;
+  const existingIdx = project_id ? videoProjects.findIndex((p) => p.id === project_id && p.owner_id === ownerId) : -1;
 
   if (existingIdx !== -1) {
     videoProjects[existingIdx] = {
@@ -1138,7 +1137,9 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       product_link: product_link || videoProjects[existingIdx].product_link,
       marketplace,
       channels,
-      auto_post,
+      auto_post: false,
+      owner_id: ownerId,
+      created_by_id: ownerId,
       status: "script_ready",
       updated_date: now,
     };
