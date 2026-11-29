@@ -220,7 +220,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
     channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
@@ -700,7 +700,7 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
         created_date: now,
         updated_date: now,
         owner_id: ownerId,
-        created_by_id: ownerId,
+          created_by_id: ownerId,
       };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
