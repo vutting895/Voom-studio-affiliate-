@@ -506,6 +506,7 @@ app.get(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => 
 });
 
 app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newRecord: VideoProject = {
     id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
@@ -533,7 +534,8 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
 
   videoProjects.unshift(newRecord);
@@ -572,6 +574,7 @@ app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) 
 });
 
 app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const created = items.map((item) => ({
@@ -582,14 +585,16 @@ app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], asy
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
     ...item,
+    owner_id: ownerId,
+    created_by_id: ownerId,
   }));
   videoProjects = [...created, ...videoProjects];
   res.status(201).json(created);
 });
 
 app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const updatedRecords: VideoProject[] = [];
@@ -601,6 +606,7 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
       videoProjects[idx] = {
         ...videoProjects[idx],
         ...patch,
+        owner_id: ownerId,
         updated_date: now,
       };
       updatedRecords.push(videoProjects[idx]);
@@ -610,6 +616,7 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
 });
 
 app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/update-many"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { q, filter, data, update } = req.body || {};
   const queryFilter = q || filter || {};
   const patchData = data || update || req.body || {};
@@ -626,7 +633,7 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = { ...item, ...cleanPatch, updated_date: now };
+      const next = { ...item, ...cleanPatch, owner_id: ownerId, updated_date: now };
       updatedRecords.push(next);
       return next;
     }
@@ -645,6 +652,7 @@ app.get(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
 });
 
 app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   let idx = videoProjects.findIndex((p) => p.id === req.params.id);
   if (idx === -1 && req.params.id === "vp_01" && videoProjects.length > 0) {
     idx = 0;
@@ -653,6 +661,7 @@ app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
   videoProjects[idx] = {
     ...videoProjects[idx],
     ...req.body,
+    owner_id: ownerId,
     updated_date: new Date().toISOString(),
   };
   res.json(videoProjects[idx]);
@@ -668,6 +677,7 @@ app.delete(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (re
 });
 
 app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/restore"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const id = req.params.id;
   const existing = videoProjects.find((p) => p.id === id);
   if (existing) {
@@ -676,7 +686,7 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
   const archived = deletedVideoProjects.get(id);
   const now = new Date().toISOString();
   const restored: VideoProject = archived
-    ? { ...archived, updated_date: now }
+    ? { ...archived, owner_id: ownerId, created_by_id: ownerId, updated_date: now }
     : {
         id,
         product_link: "https://shopee.co.th/restored-affiliate-product",
@@ -685,7 +695,8 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
         status: "script_ready",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        owner_id: ownerId,
+        created_by_id: ownerId,
       };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
