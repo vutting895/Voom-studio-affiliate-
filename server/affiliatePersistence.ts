@@ -363,7 +363,7 @@ export async function saveAffiliateCoreState(
     (Array.isArray(values) ? values : []).map(([id, value]) => [
       id,
       value && typeof value === "object" && !Array.isArray(value)
-        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId }
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId, created_by_id: verifiedOwnerId }
         : value,
     ] as [string, unknown]);
   const snapshot = JSON.parse(JSON.stringify({
