@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 
+const OWNER_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export interface OwnerGateConfig {
   enforced: boolean;
   ownerEmail: string;
@@ -9,7 +11,7 @@ export interface OwnerGateConfig {
 export function getOwnerGateConfig(): OwnerGateConfig {
   const ownerId = (process.env.SUPABASE_OWNER_USER_ID || "").trim();
   const ownerIdConfigured =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId);
+    OWNER_UUID_PATTERN.test(ownerId);
   const ownerEmail = (process.env.SUPABASE_OWNER_EMAIL || "").trim();
 
   return {
@@ -30,9 +32,7 @@ export function verifyOwnerRequest(req: Request): {
   const tenantId =
     typeof (req as any).tenantId === "string" ? (req as any).tenantId.trim() : "";
   const isValidTenant =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-      tenantId
-    );
+    OWNER_UUID_PATTERN.test(tenantId);
 
   if (!isValidTenant) {
     return {
@@ -72,6 +72,22 @@ export function createOwnerGateMiddleware() {
         ok: false,
         code: "OWNER_GATE_UNAUTHORIZED",
         error: check.reason,
+      });
+    }
+
+    const configuredOwnerId = (process.env.SUPABASE_OWNER_USER_ID || "").trim();
+    if (!OWNER_UUID_PATTERN.test(configuredOwnerId)) {
+      return res.status(503).json({
+        ok: false,
+        code: "AUTH_OWNER_NOT_CONFIGURED",
+        error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
+      });
+    }
+    if (check.ownerId !== configuredOwnerId.toLowerCase()) {
+      return res.status(403).json({
+        ok: false,
+        code: "WORKSPACE_OWNER_REQUIRED",
+        error: "This workspace is restricted to its configured owner.",
       });
     }
 
