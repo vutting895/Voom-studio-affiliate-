@@ -19,6 +19,7 @@ import {
   resolveInitialAffiliateState,
 } from "../server/demoSeedData.ts";
 
+const TEST_OWNER_ID = "11111111-1111-4111-8111-111111111111";
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -93,7 +94,7 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     return new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 });
   }) as typeof fetch;
 
-  const loaded = await loadAffiliateCoreState();
+  const loaded = await loadAffiliateCoreState(TEST_OWNER_ID);
   assert.equal(loaded, null);
   assert.equal(calls, 1);
   assert.equal(isAffiliatePersistenceConfigured(), false);
@@ -108,17 +109,17 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     videoProjects: [{ id: "local-only" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
   assert.equal(calls, 1);
 });
 
 test("load reads the persisted core snapshot", async () => {
   configurePersistence();
-  const expected = { videoProjects: [{ id: "vp-1" }], scheduledPosts: [], users: [] };
+  const expected = { owner_id: TEST_OWNER_ID, videoProjects: [{ id: "vp-1", owner_id: TEST_OWNER_ID }], scheduledPosts: [], users: [] };
   globalThis.fetch = (async () =>
     new Response(JSON.stringify([{ payload: expected }]), { status: 200 })) as typeof fetch;
 
-  assert.deepEqual(await loadAffiliateCoreState(), expected);
+  assert.deepEqual(await loadAffiliateCoreState(TEST_OWNER_ID), expected);
 });
 
 test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
@@ -137,20 +138,24 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
     videoProjects: [{ id: "first" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
   const second = saveAffiliateCoreState({
     videoProjects: [{ id: "second" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 1);
+  assert.equal(calls[0].body[0].state_key, `core_entities:${TEST_OWNER_ID}`);
+  assert.equal(calls[0].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
+  assert.equal(calls[0].body[0].payload.videoProjects[0].owner_id, TEST_OWNER_ID);
   calls[0].release();
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 2);
+  assert.equal(calls[1].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[1].body[0].payload.videoProjects[0].id, "second");
   calls[1].release();
 
@@ -385,4 +390,26 @@ test("Git API endpoints do not bypass the configured Supabase owner gate", () =>
   assert.match(server, /app\.use\("\/api", ownerApiGate\)/);
   assert.equal(server.includes('if (req.path.startsWith("/git/"))'), false);
   assert.match(server, /SUPABASE_OWNER_USER_ID must be configured before API access is enabled/);
+});
+
+
+test("snapshot loading rejects another tenant and legacy unscoped snapshots", async () => {
+  configurePersistence();
+  const otherOwner = "22222222-2222-4222-8222-222222222222";
+  let requestedUrl = "";
+  globalThis.fetch = (async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify([{ payload: {
+      owner_id: otherOwner,
+      videoProjects: [{ id: "other-tenant-project", owner_id: otherOwner }],
+      scheduledPosts: [], users: [],
+    } }]), { status: 200 });
+  }) as typeof fetch;
+  assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
+  assert.match(requestedUrl, new RegExp(encodeURIComponent("core_entities:" + TEST_OWNER_ID)));
+
+  globalThis.fetch = (async () => new Response(JSON.stringify([{ payload: {
+    videoProjects: [{ id: "legacy-unscoped" }], scheduledPosts: [], users: [],
+  } }]), { status: 200 })) as typeof fetch;
+  assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
 });
