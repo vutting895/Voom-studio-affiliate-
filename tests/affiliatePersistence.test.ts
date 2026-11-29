@@ -357,3 +357,13 @@ test("runtime readiness does not claim unverified database RLS or multi-tenant r
   assert.match(routes, /database_rls_verified:\s*false/);
   assert.match(routes, /single_owner_gate_only/);
 });
+
+
+test("verified Supabase tenant identity rejects missing and non-UUID owner values", async () => {
+  const { resolveAuthenticatedOwnerId } = await import("../server/authenticatedOwner.ts");
+  const ownerId = "11111111-1111-4111-8111-111111111111";
+  assert.equal(resolveAuthenticatedOwnerId({ tenantId: ownerId.toUpperCase() } as any), ownerId);
+  for (const tenantId of [undefined, "", "usr_01", "owner_tenant_a", "not-a-uuid"]) {
+    assert.throws(() => resolveAuthenticatedOwnerId({ tenantId } as any), /Verified Supabase tenant context is required/);
+  }
+});
