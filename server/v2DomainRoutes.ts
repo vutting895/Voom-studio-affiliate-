@@ -271,8 +271,8 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 1. GET /api/healthz & /api/health/readiness — ตรวจสุขภาพระบบ
   // --------------------------------------------------------------------------
-  const handleHealthz = async (_req: Request, res: Response) => {
-    const persistence = await checkAffiliatePersistence();
+  const handleHealthz = async (req: Request, res: Response) => {
+    const persistence = await checkAffiliatePersistence(resolveRequestOwnerId(req));
     const ownerGate = getOwnerGateConfig();
     res.json({
       ok: true,
