@@ -423,3 +423,18 @@ test("legacy Affiliate entity writes ignore client owner spoofing and keep auto-
   assert.match(server, /auto_post: false/);
   assert.equal(server.includes("auto_post: req.body.auto_post ?? false"), false);
 });
+
+
+test("persistence health checks only the authenticated tenant snapshot when owner is supplied", async () => {
+  configurePersistence();
+  let requestedUrl = "";
+  globalThis.fetch = (async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify([{ payload: { owner_id: TEST_OWNER_ID } }]), { status: 200 });
+  }) as typeof fetch;
+  const health = await checkAffiliatePersistence(TEST_OWNER_ID);
+  assert.equal(health.configured, true);
+  assert.equal(health.reachable, true);
+  assert.equal(health.hasSnapshot, true);
+  assert.match(requestedUrl, new RegExp(encodeURIComponent("core_entities:" + TEST_OWNER_ID)));
+});
