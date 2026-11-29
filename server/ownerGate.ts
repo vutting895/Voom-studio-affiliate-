@@ -3,22 +3,21 @@ import type { Request, Response, NextFunction } from "express";
 export interface OwnerGateConfig {
   enforced: boolean;
   ownerEmail: string;
-  tokenConfigured: boolean;
+  ownerIdConfigured: boolean;
 }
 
 export function getOwnerGateConfig(): OwnerGateConfig {
-  const rawToken = (process.env.VOOM_OWNER_API_TOKEN || "").trim();
-  const isPlaceholder =
-    !rawToken ||
-    rawToken === "MY_VOOM_OWNER_API_TOKEN" ||
-    rawToken === "YOUR_VOOM_OWNER_API_TOKEN";
-  const ownerEmail =
-    (process.env.VOOM_OWNER_EMAIL || "suwapat787@gmail.com").trim();
+  const ownerId = (process.env.SUPABASE_OWNER_USER_ID || "").trim();
+  const ownerIdConfigured =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId);
+  const ownerEmail = (process.env.SUPABASE_OWNER_EMAIL || "").trim();
 
   return {
-    enforced: !isPlaceholder,
+    // The actual server boundary is the configured Supabase owner UUID.
+    // VOOM_OWNER_API_TOKEN is not consulted by the request authorization path.
+    enforced: ownerIdConfigured,
+    ownerIdConfigured,
     ownerEmail,
-    tokenConfigured: !isPlaceholder,
   };
 }
 
