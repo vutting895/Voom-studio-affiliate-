@@ -367,3 +367,14 @@ test("verified Supabase tenant identity rejects missing and non-UUID owner value
     assert.throws(() => resolveAuthenticatedOwnerId({ tenantId } as any), /Verified Supabase tenant context is required/);
   }
 });
+
+
+test("Kaggle artifacts and scheduler posts are scoped to the verified tenant", () => {
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.equal(routes.includes("const kaggleArtifacts = ["), false);
+  assert.match(routes, /app\.get\("\/api\/ai\/kaggle\/artifacts", \(req, res\) =>/);
+  assert.match(routes, /\.filter\(\(job\) => job\.owner_id === ownerId\)/);
+  assert.match(routes, /req\.body\?\.artifacts\.map\(\(artifact: Record<string, unknown>\) => \(\{ \.\.\.artifact, owner_id: ownerId \}\)\)/);
+  assert.match(routes, /ctx\.getScheduledPosts\(\)\s*\.filter\(\(post: any\) => post\.owner_id === ownerId\)/);
+  assert.equal(routes.includes("p.owner_id || p.created_by_id || ownerId"), false);
+});
