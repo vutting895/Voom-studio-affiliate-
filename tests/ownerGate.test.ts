@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Request } from "express";
-import { getOwnerGateConfig, verifyOwnerRequest } from "../server/ownerGate.ts";
+import { createOwnerGateMiddleware, getOwnerGateConfig, verifyOwnerRequest } from "../server/ownerGate.ts";
 
 const authenticatedOwnerId = "11111111-1111-4111-8111-111111111111";
 
@@ -61,5 +61,23 @@ test("owner gate readiness reflects SUPABASE_OWNER_USER_ID, not an unused legacy
     else process.env.SUPABASE_OWNER_USER_ID = previousOwner;
     if (previousLegacyToken === undefined) delete process.env.VOOM_OWNER_API_TOKEN;
     else process.env.VOOM_OWNER_API_TOKEN = previousLegacyToken;
+  }
+});
+
+
+test("reusable owner middleware rejects a different authenticated tenant", () => {
+  const previousOwner = process.env.SUPABASE_OWNER_USER_ID;
+  process.env.SUPABASE_OWNER_USER_ID = authenticatedOwnerId;
+  try {
+    const req: any = { method: "POST", path: "/api/entities/VideoProject", tenantId: "22222222-2222-4222-8222-222222222222" };
+    let statusCode = 0;
+    let nextCalled = false;
+    const res: any = { status(code: number) { statusCode = code; return this; }, json() { return this; } };
+    createOwnerGateMiddleware()(req, res, (() => { nextCalled = true; }) as any);
+    assert.equal(statusCode, 403);
+    assert.equal(nextCalled, false);
+  } finally {
+    if (previousOwner === undefined) delete process.env.SUPABASE_OWNER_USER_ID;
+    else process.env.SUPABASE_OWNER_USER_ID = previousOwner;
   }
 });
