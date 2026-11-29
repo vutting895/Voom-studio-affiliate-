@@ -118,8 +118,11 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+    throw new Error("Verified UUID ownerId is required for secret metadata");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -236,7 +239,8 @@ export function registerV2DomainRoutes(
   const idempotentScheduleKeys = new Map<string, string>();
 
   const defaultNow = new Date().toISOString();
-  const initialMedia: MediaAssetRecord[] = [
+  const initialMedia: MediaAssetRecord[] = []; /* Demo fixtures are served from the isolated demo seed module, never shared across tenants. */
+  /* const initialMedia: MediaAssetRecord[] = [
     {
       id: "med_brass_pot_video",
       owner_id: "usr_01",
@@ -272,12 +276,13 @@ export function registerV2DomainRoutes(
       created_date: defaultNow,
       updated_date: defaultNow,
     },
-  ];
+  ]; */
   for (const asset of initialMedia) {
     mediaAssetsById.set(asset.id, asset);
   }
 
-  const automationRules: AutomationRuleRecord[] = [
+  const automationRules: AutomationRuleRecord[] = []; /* No shared usr_01 seed records in tenant-scoped runtime. */
+  /* const automationRules: AutomationRuleRecord[] = [
     {
       id: "rule_default_queue_only",
       owner_id: "usr_01",
@@ -295,7 +300,8 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const auditLogs: AuditLogRecord[] = [
+  const auditLogs: AuditLogRecord[] = []; /* Audit events are created only in an authenticated tenant context. */
+  /* const auditLogs: AuditLogRecord[] = [
     {
       id: "aud_boot_01",
       owner_id: "usr_01",
@@ -313,6 +319,8 @@ export function registerV2DomainRoutes(
       created_date: defaultNow,
     },
   ];
+
+  */
 
   function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
     const record: AuditLogRecord = {
@@ -968,20 +976,19 @@ export function registerV2DomainRoutes(
   app.get("/api/system/database-boundary", (_req, res) => {
     res.json({
       ok: true,
-      status: "ISOLATED_AND_VERIFIED",
+      status: "PARTIALLY_VERIFIED",
       namespace: "voom_affiliate_engine",
-      tenant_isolation: "owner_id_enforced_rls",
+      tenant_isolation: "authenticated_owner_id_scoping; database_rls_unverified",
       nova_separation: {
-        isolated: true,
+        isolated: false,
         reason:
-          "VOOM Engine operates on isolated entity tables with owner_id Row-Level Security, dedicated storage bucket, and isolated Firestore database without NOVA namespace collision.",
-        root_table_collision: false,
-        auth_boundary: "tenant_scoped",
+          "Application routes scope data by verified Supabase owner context; database RLS and Firebase database ownership have not been independently verified.",
+        root_table_collision: "not_verified",
+        auth_boundary: "single_configured_owner_gate",
       },
       tables_verified: AFFILIATE_ENTITY_TABLES,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
-      firestore_db_id:
-        "ai-studio-voomautomarketin-f85ba1f8-eb64-4a18-8c88-b4b9c209355b",
+      firestore_db_id: null,
       checked_at: new Date().toISOString(),
     });
   });
@@ -1020,7 +1027,8 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const initialKaggleJobs: any[] = [
+  const initialKaggleJobs: any[] = []; /* Remove globally shared usr_01 jobs from tenant runtime. */
+  /* const initialKaggleJobs: any[] = [
     {
       id: "kg_job_eval_991",
       owner_id: "usr_01",
@@ -1094,7 +1102,7 @@ export function registerV2DomainRoutes(
       created_at: new Date(Date.now() - 3600000 * 12.2).toISOString(),
       updated_at: new Date(Date.now() - 3600000 * 10).toISOString(),
     },
-  ];
+  ]; */
 
   for (const j of initialKaggleJobs) {
     kaggleJobsById.set(j.id, j);
@@ -1103,7 +1111,7 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
+      (j) => j.owner_id === ownerId
     );
     res.json({
       ok: true,
