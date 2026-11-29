@@ -921,35 +921,7 @@ export function registerV2DomainRoutes(
   // 12. /api/ai/kaggle/* — AI Compute Runtime: Kaggle Batch Processing
   // --------------------------------------------------------------------------
   const kaggleJobsById = new Map<string, any>();
-  const kaggleArtifacts = [
-    {
-      id: "art_thai_voice_lora_v2",
-      artifact_name: "thai_affiliate_voice_hook_v2.safetensors",
-      artifact_type: "lora_weights",
-      file_size_mb: 142.5,
-      download_url: "/api/ai/kaggle/artifacts/art_thai_voice_lora_v2",
-      checksum_sha256: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    },
-    {
-      id: "art_viral_retention_eval",
-      artifact_name: "viral_retention_eval_shopee_q4.json",
-      artifact_type: "eval_metrics_json",
-      file_size_mb: 3.8,
-      download_url: "/api/ai/kaggle/artifacts/art_viral_retention_eval",
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    },
-    {
-      id: "art_brass_pot_dataset",
-      artifact_name: "thai_kitchen_products_manifest.json",
-      artifact_type: "dataset_manifest",
-      file_size_mb: 12.1,
-      download_url: "/api/ai/kaggle/artifacts/art_brass_pot_dataset",
-      checksum_sha256: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
-      created_at: new Date(Date.now() - 3600000 * 18).toISOString(),
-    },
-  ];
+  // Artifacts are derived from tenant-owned jobs; no global demo artifact registry.
 
   const initialKaggleJobs: any[] = [];
 
@@ -969,7 +941,7 @@ export function registerV2DomainRoutes(
       ephemeral_mode: true,
       total_jobs: jobs.length,
       jobs,
-      active_artifacts_count: kaggleArtifacts.length,
+      active_artifacts_count: jobs.reduce((count, job) => count + (Array.isArray(job.artifacts) ? job.artifacts.length : 0), 0),
     });
   });
 
@@ -1040,17 +1012,20 @@ export function registerV2DomainRoutes(
       existing.output_metrics = { ...existing.output_metrics, ...req.body.output_metrics };
     }
     if (req.body?.artifacts) {
-      existing.artifacts = [...existing.artifacts, ...req.body.artifacts];
+      existing.artifacts = [
+        ...(Array.isArray(existing.artifacts) ? existing.artifacts : []),
+        ...req.body.artifacts.map((artifact: Record<string, unknown>) => ({ ...artifact, owner_id: ownerId })),
+      ];
     }
     res.json({ ok: true, job: existing });
   });
 
-  app.get("/api/ai/kaggle/artifacts", (_req, res) => {
-    res.json({
-      ok: true,
-      total: kaggleArtifacts.length,
-      artifacts: kaggleArtifacts,
-    });
+  app.get("/api/ai/kaggle/artifacts", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const artifacts = Array.from(kaggleJobsById.values())
+      .filter((job) => job.owner_id === ownerId)
+      .flatMap((job) => Array.isArray(job.artifacts) ? job.artifacts : []);
+    res.json({ ok: true, owner_id: ownerId, total: artifacts.length, artifacts });
   });
 
   // --------------------------------------------------------------------------
