@@ -1,0 +1,14 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Affiliate has no Firebase Authentication identity bridge.
+    // Supabase access tokens are NOT Firebase request.auth credentials.
+    // Therefore no browser/client read or write is permitted.
+    // Server-side Admin SDK access bypasses these rules and MUST enforce
+    // verified Supabase identity and tenant ownership in the backend.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
