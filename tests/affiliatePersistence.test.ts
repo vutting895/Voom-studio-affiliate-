@@ -424,6 +424,7 @@ test("legacy Affiliate entity writes ignore client owner spoofing and keep auto-
   assert.match(server, /created_by_id: ownerId/);
   assert.match(server, /auto_post: false/);
   assert.equal(server.includes("auto_post: req.body.auto_post ?? false"), false);
+  assert.equal(server.includes("auto_post: true"), false);
 });
 
 
