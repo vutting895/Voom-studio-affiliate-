@@ -157,6 +157,7 @@ interface ScheduledPost {
 
 interface UserRecord {
   id: string;
+  owner_id?: string;
   email: string;
   full_name: string;
   role: "admin" | "user";
@@ -223,8 +224,7 @@ let videoProjects: VideoProject[] = [
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
-    owner_id: ownerId,
-    created_by_id: ownerId,
+    created_by_id: "usr_01",
   },
   {
     id: "vp_7721904b",
@@ -1165,7 +1165,8 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       status: "script_ready",
       created_date: now,
       updated_date: now,
-      created_by_id: "usr_01",
+      owner_id: ownerId,
+      created_by_id: ownerId,
     };
     videoProjects.unshift(createdProject);
     return res.json(createdProject);
@@ -1569,12 +1570,15 @@ function computeNextDailyRunLabel(dailyTimes: string[]): string {
 }
 
 async function executeContentIdeationBatch(options: {
+  owner_id?: string;
   batch_size?: number;
   sources?: IdeationSourceType[];
   custom_niche_keyword?: string;
   target_channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
   auto_publish_immediately?: boolean;
 }) {
+  const ownerId = options.owner_id;
+  if (!ownerId) throw new Error("Verified owner context is required for content ideation");
   const batchSize = Math.min(Math.max(Number(options.batch_size) || 3, 1), 5);
   const activeSources: IdeationSourceType[] =
     Array.isArray(options.sources) && options.sources.length > 0
@@ -1772,6 +1776,7 @@ async function executeContentIdeationBatch(options: {
       sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
 
     const newProject: VideoProject = {
+      owner_id: ownerId,
       id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
       product_link: productLink,
       marketplace,
@@ -1800,7 +1805,7 @@ async function executeContentIdeationBatch(options: {
       status: "ready",
       created_date: nowIso,
       updated_date: nowIso,
-      created_by_id: "usr_01",
+      created_by_id: ownerId,
     };
 
     videoProjects.unshift(newProject);
@@ -1813,6 +1818,7 @@ async function executeContentIdeationBatch(options: {
       const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
       scheduledSlots.push(slot);
       const postRecord: ScheduledPost = {
+        owner_id: ownerId,
         id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
         project_id: newProject.id,
         product_name: newProject.product_name,
@@ -1831,7 +1837,7 @@ async function executeContentIdeationBatch(options: {
         published_url: undefined,
         created_date: nowIso,
         updated_date: nowIso,
-        created_by_id: "usr_01",
+        created_by_id: ownerId,
       };
       scheduledPosts.unshift(postRecord);
       createdPosts.push(postRecord);
@@ -1902,7 +1908,7 @@ async function executeContentIdeationBatch(options: {
 
 const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
   try {
-    const result = await executeContentIdeationBatch(req.body || {});
+    const result = await executeContentIdeationBatch({ ...(req.body || {}), owner_id: resolveAuthenticatedOwnerId(req as any) });
     res.json(result);
   } catch (err: any) {
     res.status(500).json({
@@ -1960,7 +1966,9 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
   );
 
   if (run_now) {
+    const ownerId = resolveAuthenticatedOwnerId(req as any);
     await executeContentIdeationBatch({
+      owner_id: ownerId,
       batch_size: ideationScheduleState.batch_size_per_run,
       sources: ideationScheduleState.sources_enabled,
       custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
