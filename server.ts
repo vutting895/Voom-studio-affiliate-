@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
+import { resolveAuthenticatedOwnerId } from "./server/authenticatedOwner.ts";
 import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
@@ -25,6 +26,13 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const DEVELOPMENT_TENANT_ID = "00000000-0000-4000-8000-000000000000";
+
+function getRuntimeOwnerId(): string | null {
+  const configuredOwnerId = (process.env.SUPABASE_OWNER_USER_ID || "").trim();
+  if (configuredOwnerId) return configuredOwnerId;
+  return process.env.NODE_ENV === "production" ? null : DEVELOPMENT_TENANT_ID;
+}
 
 
 /**
@@ -44,9 +52,6 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
   if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
   if (!ownerId) {
-    if (req.path.startsWith("/git/")) {
-      return next();
-    }
     if (process.env.NODE_ENV !== "production") {
       (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
       (req as any).authUser = { id: "00000000-0000-4000-8000-000000000000", email: "developer@voomstudio.local" };
@@ -104,6 +109,7 @@ interface ScriptScene {
 
 interface VideoProject {
   id: string;
+  owner_id?: string;
   product_link: string;
   marketplace?: "shopee" | "lazada";
   product_name?: string;
@@ -133,6 +139,7 @@ interface VideoProject {
 
 interface ScheduledPost {
   id: string;
+  owner_id?: string;
   project_id: string;
   product_name?: string;
   platform: "tiktok" | "youtube" | "instagram" | "facebook";
@@ -150,6 +157,7 @@ interface ScheduledPost {
 
 interface UserRecord {
   id: string;
+  owner_id?: string;
   email: string;
   full_name: string;
   role: "admin" | "user";
@@ -212,7 +220,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
     channels: ["tiktok", "youtube", "instagram"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-30T08:15:00Z",
     updated_date: "2026-10-30T08:18:22Z",
@@ -261,7 +269,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#เก้าอี้สุขภาพ", "#จัดโต๊ะคอม", "#WorkFromHome", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
     channels: ["tiktok", "facebook"],
-    auto_post: true,
+    auto_post: false,
     status: "script_ready",
     created_date: "2026-10-30T14:20:00Z",
     updated_date: "2026-10-30T14:21:10Z",
@@ -310,7 +318,7 @@ let videoProjects: VideoProject[] = [
     hashtags: ["#ไมค์ไร้สาย", "#นายหน้าTikTok", "#อุปกรณ์ถ่ายคลิป", "#ปักตะกร้า"],
     video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
     channels: ["tiktok", "youtube"],
-    auto_post: true,
+    auto_post: false,
     status: "ready",
     created_date: "2026-10-31T01:05:00Z",
     updated_date: "2026-10-31T01:09:45Z",
@@ -433,7 +441,7 @@ app.use((req, res, next) => {
       users,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    })
+    }, resolveAuthenticatedOwnerId(req as any))
       .then(() => sendJson(body))
       .catch((error) => {
         console.error(
@@ -499,6 +507,7 @@ app.get(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) => 
 });
 
 app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newRecord: VideoProject = {
     id: req.body.id || `vp_${Math.random().toString(36).substring(2, 10)}`,
@@ -521,12 +530,13 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
     video_url: req.body.video_url || "",
     channels: req.body.channels || ["tiktok"],
-    auto_post: req.body.auto_post ?? false,
+    auto_post: false,
     status: req.body.status || "analyzing",
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
 
   videoProjects.unshift(newRecord);
@@ -565,6 +575,7 @@ app.delete(["/api/entities/VideoProject", "/entities/VideoProject"], (req, res) 
 });
 
 app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const created = items.map((item) => ({
@@ -575,14 +586,17 @@ app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], asy
     status: item.status || "analyzing",
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
     ...item,
+    owner_id: ownerId,
+    created_by_id: ownerId,
+    auto_post: false,
   }));
   videoProjects = [...created, ...videoProjects];
   res.status(201).json(created);
 });
 
 app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const updatedRecords: VideoProject[] = [];
@@ -594,6 +608,8 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
       videoProjects[idx] = {
         ...videoProjects[idx],
         ...patch,
+        owner_id: ownerId,
+        auto_post: false,
         updated_date: now,
       };
       updatedRecords.push(videoProjects[idx]);
@@ -603,6 +619,7 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
 });
 
 app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/update-many"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { q, filter, data, update } = req.body || {};
   const queryFilter = q || filter || {};
   const patchData = data || update || req.body || {};
@@ -619,7 +636,7 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = { ...item, ...cleanPatch, updated_date: now };
+      const next = { ...item, ...cleanPatch, owner_id: ownerId, auto_post: false, updated_date: now };
       updatedRecords.push(next);
       return next;
     }
@@ -638,6 +655,7 @@ app.get(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
 });
 
 app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   let idx = videoProjects.findIndex((p) => p.id === req.params.id);
   if (idx === -1 && req.params.id === "vp_01" && videoProjects.length > 0) {
     idx = 0;
@@ -646,6 +664,8 @@ app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
   videoProjects[idx] = {
     ...videoProjects[idx],
     ...req.body,
+    owner_id: ownerId,
+    auto_post: false,
     updated_date: new Date().toISOString(),
   };
   res.json(videoProjects[idx]);
@@ -661,6 +681,7 @@ app.delete(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (re
 });
 
 app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/restore"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const id = req.params.id;
   const existing = videoProjects.find((p) => p.id === id);
   if (existing) {
@@ -669,7 +690,7 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
   const archived = deletedVideoProjects.get(id);
   const now = new Date().toISOString();
   const restored: VideoProject = archived
-    ? { ...archived, updated_date: now }
+    ? { ...archived, owner_id: ownerId, created_by_id: ownerId, updated_date: now }
     : {
         id,
         product_link: "https://shopee.co.th/restored-affiliate-product",
@@ -678,7 +699,8 @@ app.put(["/api/entities/VideoProject/:id/restore", "/entities/VideoProject/:id/r
         status: "script_ready",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        owner_id: ownerId,
+          created_by_id: ownerId,
       };
   deletedVideoProjects.delete(id);
   videoProjects.unshift(restored);
@@ -694,6 +716,7 @@ app.get(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) =
 });
 
 app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newPost: ScheduledPost = {
     id: req.body.id || `sp_${Math.random().toString(36).substring(2, 9)}`,
@@ -708,7 +731,8 @@ app.post(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res) 
     error: req.body.error,
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
   scheduledPosts.unshift(newPost);
   res.status(201).json(newPost);
@@ -746,6 +770,7 @@ app.delete(["/api/entities/ScheduledPost", "/entities/ScheduledPost"], (req, res
 });
 
 app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const items = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const created = items.map((item) => ({
@@ -757,13 +782,15 @@ app.post(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (
     published_url: undefined,
     created_date: now,
     updated_date: now,
-    created_by_id: item.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   }));
   scheduledPosts = [...created, ...scheduledPosts];
   res.status(201).json(created);
 });
 
 app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const updates = Array.isArray(req.body) ? req.body : [];
   const now = new Date().toISOString();
   const updatedRecords: ScheduledPost[] = [];
@@ -775,6 +802,7 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
       scheduledPosts[idx] = {
         ...scheduledPosts[idx],
         ...patch,
+        owner_id: ownerId,
         status: patch.status === "posted" ? "queued" : (patch.status || scheduledPosts[idx].status),
         published_url: undefined,
         updated_date: now,
@@ -786,6 +814,7 @@ app.put(["/api/entities/ScheduledPost/bulk", "/entities/ScheduledPost/bulk"], (r
 });
 
 app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/update-many"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { q, filter, data, update } = req.body || {};
   const queryFilter = q || filter || {};
   const patchData = data || update || req.body || {};
@@ -805,6 +834,7 @@ app.patch(["/api/entities/ScheduledPost/update-many", "/entities/ScheduledPost/u
       const next = {
         ...item,
         ...cleanPatch,
+        owner_id: ownerId,
         status: cleanPatch.status === "posted" ? "queued" : (cleanPatch.status || item.status),
         published_url: undefined,
         updated_date: now,
@@ -827,6 +857,7 @@ app.get(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req
 });
 
 app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   let idx = scheduledPosts.findIndex((p) => p.id === req.params.id);
   if (idx === -1 && req.params.id === "sp_01" && scheduledPosts.length > 0) {
     idx = 0;
@@ -835,6 +866,7 @@ app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req
   scheduledPosts[idx] = {
     ...scheduledPosts[idx],
     ...req.body,
+    owner_id: ownerId,
     status: req.body?.status === "posted" ? "queued" : (req.body?.status || scheduledPosts[idx].status),
     published_url: undefined,
     updated_date: new Date().toISOString(),
@@ -852,6 +884,7 @@ app.delete(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (
 });
 
 app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id/restore"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const id = req.params.id;
   const existing = scheduledPosts.find((p) => p.id === id);
   if (existing) {
@@ -860,7 +893,7 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
   const archived = deletedScheduledPosts.get(id);
   const now = new Date().toISOString();
   const restored: ScheduledPost = archived
-    ? { ...normalizeUnverifiedScheduledPost(archived), updated_date: now }
+    ? { ...normalizeUnverifiedScheduledPost(archived), owner_id: ownerId, created_by_id: ownerId, updated_date: now }
     : {
         id,
         project_id: videoProjects[0]?.id || "vp_01",
@@ -870,7 +903,8 @@ app.put(["/api/entities/ScheduledPost/:id/restore", "/entities/ScheduledPost/:id
         status: "queued",
         created_date: now,
         updated_date: now,
-        created_by_id: "usr_01",
+        owner_id: ownerId,
+      created_by_id: ownerId,
       };
   deletedScheduledPosts.delete(id);
   scheduledPosts.unshift(restored);
@@ -886,6 +920,7 @@ app.get(["/api/entities/User", "/entities/User"], (req, res) => {
 });
 
 app.post(["/api/entities/User", "/entities/User"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const now = new Date().toISOString();
   const newUser: UserRecord = {
     id: req.body.id || `usr_${Math.random().toString(36).substring(2, 8)}`,
@@ -894,7 +929,8 @@ app.post(["/api/entities/User", "/entities/User"], (req, res) => {
     role: req.body.role || "user",
     created_date: now,
     updated_date: now,
-    created_by_id: req.body.created_by_id || "usr_01",
+    owner_id: ownerId,
+    created_by_id: ownerId,
   };
   users.push(newUser);
   res.status(201).json(newUser);
@@ -907,11 +943,14 @@ app.get(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 });
 
 app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const idx = users.findIndex((u) => u.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "User not found" });
   users[idx] = {
     ...users[idx],
     ...req.body,
+    owner_id: ownerId,
+    auto_post: false,
     updated_date: new Date().toISOString(),
   };
   res.json(users[idx]);
@@ -928,6 +967,7 @@ app.delete(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
 
 // 1. POST /api/functions/analyzeProduct
 app.post("/api/functions/analyzeProduct", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const {
     project_id,
     product_link,
@@ -937,7 +977,6 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
     angle = "รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก",
     target_audience = "นักช้อปออนไลน์สายปักตะกร้า",
     channels = ["tiktok", "youtube", "instagram", "facebook"],
-    auto_post = false,
   } = req.body;
 
   let analysisData: Partial<VideoProject> & { angle?: string } = {};
@@ -1088,7 +1127,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
   });
 
   const now = new Date().toISOString();
-  const existingIdx = project_id ? videoProjects.findIndex((p) => p.id === project_id) : -1;
+  const existingIdx = project_id ? videoProjects.findIndex((p) => p.id === project_id && p.owner_id === ownerId) : -1;
 
   if (existingIdx !== -1) {
     videoProjects[existingIdx] = {
@@ -1098,7 +1137,9 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       product_link: product_link || videoProjects[existingIdx].product_link,
       marketplace,
       channels,
-      auto_post,
+      auto_post: false,
+      owner_id: ownerId,
+      created_by_id: ownerId,
       status: "script_ready",
       updated_date: now,
     };
@@ -1125,12 +1166,13 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       caption_facebook: analysisData.caption_facebook,
       hashtags: analysisData.hashtags,
       channels,
-      auto_post,
+      auto_post: false,
       duration: elapsed || 6,
       status: "script_ready",
       created_date: now,
       updated_date: now,
-      created_by_id: "usr_01",
+      owner_id: ownerId,
+      created_by_id: ownerId,
     };
     videoProjects.unshift(createdProject);
     return res.json(createdProject);
@@ -1534,12 +1576,15 @@ function computeNextDailyRunLabel(dailyTimes: string[]): string {
 }
 
 async function executeContentIdeationBatch(options: {
+  owner_id?: string;
   batch_size?: number;
   sources?: IdeationSourceType[];
   custom_niche_keyword?: string;
   target_channels?: ("tiktok" | "youtube" | "instagram" | "facebook")[];
   auto_publish_immediately?: boolean;
 }) {
+  const ownerId = options.owner_id;
+  if (!ownerId) throw new Error("Verified owner context is required for content ideation");
   const batchSize = Math.min(Math.max(Number(options.batch_size) || 3, 1), 5);
   const activeSources: IdeationSourceType[] =
     Array.isArray(options.sources) && options.sources.length > 0
@@ -1737,6 +1782,7 @@ async function executeContentIdeationBatch(options: {
       sampleVideos[(ideationScheduleState.total_ideas_generated + i) % sampleVideos.length];
 
     const newProject: VideoProject = {
+      owner_id: ownerId,
       id: `vp_idea_${Math.random().toString(36).substring(2, 9)}`,
       product_link: productLink,
       marketplace,
@@ -1761,11 +1807,11 @@ async function executeContentIdeationBatch(options: {
       hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
       video_url: renderedVideoUrl,
       channels: targetChannels,
-      auto_post: true,
+      auto_post: false,
       status: "ready",
       created_date: nowIso,
       updated_date: nowIso,
-      created_by_id: "usr_01",
+      created_by_id: ownerId,
     };
 
     videoProjects.unshift(newProject);
@@ -1778,6 +1824,7 @@ async function executeContentIdeationBatch(options: {
       const slot = primeTimeSlots[(i * 2 + chIdx) % primeTimeSlots.length];
       scheduledSlots.push(slot);
       const postRecord: ScheduledPost = {
+        owner_id: ownerId,
         id: `sp_idea_${Math.random().toString(36).substring(2, 9)}`,
         project_id: newProject.id,
         product_name: newProject.product_name,
@@ -1796,7 +1843,7 @@ async function executeContentIdeationBatch(options: {
         published_url: undefined,
         created_date: nowIso,
         updated_date: nowIso,
-        created_by_id: "usr_01",
+        created_by_id: ownerId,
       };
       scheduledPosts.unshift(postRecord);
       createdPosts.push(postRecord);
@@ -1867,7 +1914,7 @@ async function executeContentIdeationBatch(options: {
 
 const handleIdeateContentBatch = async (req: express.Request, res: express.Response) => {
   try {
-    const result = await executeContentIdeationBatch(req.body || {});
+    const result = await executeContentIdeationBatch({ ...(req.body || {}), owner_id: resolveAuthenticatedOwnerId(req as any) });
     res.json(result);
   } catch (err: any) {
     res.status(500).json({
@@ -1925,7 +1972,9 @@ const handleUpdateIdeationScheduler = async (req: express.Request, res: express.
   );
 
   if (run_now) {
+    const ownerId = resolveAuthenticatedOwnerId(req as any);
     await executeContentIdeationBatch({
+      owner_id: ownerId,
       batch_size: ideationScheduleState.batch_size_per_run,
       sources: ideationScheduleState.sources_enabled,
       custom_niche_keyword: ideationScheduleState.custom_niche_keyword,
@@ -4026,7 +4075,8 @@ app.get("/api/git/status", (_req, res) => {
   });
 });
 
-app.post("/api/git/sync", async (_req, res) => {
+app.post("/api/git/sync", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const startedAt = Date.now();
   let gitActionNote = "ตรวจสอบและอัปเดตสถานะ Git Repository สำเร็จ";
 
@@ -4070,7 +4120,7 @@ app.post("/api/git/sync", async (_req, res) => {
   let syncedRemotePosts = 0;
   try {
     if (isAffiliatePersistenceConfigured()) {
-      const persisted = await loadAffiliateCoreState();
+      const persisted = await loadAffiliateCoreState(ownerId);
       if (persisted) {
         for (const rp of persisted.videoProjects || []) {
           if (rp && (rp as VideoProject).id && !videoProjects.some((lp) => lp.id === (rp as VideoProject).id)) {
@@ -4091,7 +4141,7 @@ app.post("/api/git/sync", async (_req, res) => {
         users,
         deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
         deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-      });
+      }, ownerId);
     }
   } catch {
     // Keep current synchronized store
@@ -4715,6 +4765,7 @@ app.post("/api/series/generate", async (req, res) => {
 });
 
 app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
+  const ownerId = resolveAuthenticatedOwnerId(req as any);
   const { seriesId } = req.params;
   const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
   if (!targetSeries) {
@@ -4730,6 +4781,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       .slice(-4)}`;
     const newProj: VideoProject = {
       id: projId,
+      owner_id: ownerId,
       product_link: targetSeries.sponsored_product_link,
       marketplace: targetSeries.marketplace,
       product_name: `[Series EP.${ep.episode_number}/${targetSeries.total_episodes}] ${targetSeries.sponsored_product_name}`,
@@ -4774,6 +4826,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
     const scheduledDate = new Date(Date.now() + (idx + 1) * 3600 * 1000).toISOString();
     const newPost: ScheduledPost = {
       id: postId,
+      owner_id: ownerId,
       project_id: projId,
       product_name: newProj.product_name,
       platform: "tiktok",
@@ -4798,7 +4851,7 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
       users,
       deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
       deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-    });
+    }, ownerId);
   }
 
   res.json({
@@ -4829,10 +4882,10 @@ let systemRuntimeConfig: SystemRuntimeConfig = {
   admin_email: process.env.ADMIN_EMAIL || "",
 };
 
-app.get("/api/system/setup-status", async (_req, res) => {
+app.get("/api/system/setup-status", async (req, res) => {
   const geminiKey = process.env.GEMINI_API_KEY;
   const geminiConfigured = Boolean(geminiKey && geminiKey !== "MY_GEMINI_API_KEY");
-  const persistenceHealth = await checkAffiliatePersistence();
+  const persistenceHealth = await checkAffiliatePersistence(resolveAuthenticatedOwnerId(req as any));
 
   res.json({
     ok: true,
@@ -5037,8 +5090,9 @@ registerV2DomainRoutes(app, {
 // ============================================================================
 
 async function startServer() {
-  if (isAffiliatePersistenceConfigured()) {
-    const persistedState = await loadAffiliateCoreState();
+  const runtimeOwnerId = getRuntimeOwnerId();
+  if (isAffiliatePersistenceConfigured() && runtimeOwnerId) {
+    const persistedState = await loadAffiliateCoreState(runtimeOwnerId);
     if (persistedState) {
       videoProjects = Array.isArray(persistedState.videoProjects)
         ? (persistedState.videoProjects as VideoProject[])

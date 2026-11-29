@@ -19,6 +19,7 @@ import {
   resolveInitialAffiliateState,
 } from "../server/demoSeedData.ts";
 
+const TEST_OWNER_ID = "11111111-1111-4111-8111-111111111111";
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.SUPABASE_URL;
 const originalKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -93,7 +94,7 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     return new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 });
   }) as typeof fetch;
 
-  const loaded = await loadAffiliateCoreState();
+  const loaded = await loadAffiliateCoreState(TEST_OWNER_ID);
   assert.equal(loaded, null);
   assert.equal(calls, 1);
   assert.equal(isAffiliatePersistenceConfigured(), false);
@@ -108,49 +109,60 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
     videoProjects: [{ id: "local-only" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
   assert.equal(calls, 1);
 });
 
 test("load reads the persisted core snapshot", async () => {
   configurePersistence();
-  const expected = { videoProjects: [{ id: "vp-1" }], scheduledPosts: [], users: [] };
+  const expected = { owner_id: TEST_OWNER_ID, videoProjects: [{ id: "vp-1", owner_id: TEST_OWNER_ID }], scheduledPosts: [], users: [] };
   globalThis.fetch = (async () =>
     new Response(JSON.stringify([{ payload: expected }]), { status: 200 })) as typeof fetch;
 
-  assert.deepEqual(await loadAffiliateCoreState(), expected);
+  assert.deepEqual(await loadAffiliateCoreState(TEST_OWNER_ID), expected);
 });
 
 test("snapshot writes are serialized, preserve invocation-time snapshots, and never pollute disk in test mode", async () => {
   configurePersistence();
   const calls: Array<{ body: any; release: () => void }> = [];
-  globalThis.fetch = ((input, init) =>
-    new Promise<Response>((resolve) => {
+  let existingPayload: any = null;
+  globalThis.fetch = ((input, init) => {
+    if (init?.method === "GET") {
+      return Promise.resolve(new Response(JSON.stringify(existingPayload ? [{ payload: existingPayload }] : []), { status: 200 }));
+    }
+    return new Promise<Response>((resolve) => {
       const body = JSON.parse(String(init?.body));
+      existingPayload = body[0].payload;
       calls.push({
         body,
         release: () => resolve(new Response(null, { status: 204 })),
       });
-    })) as typeof fetch;
+    });
+  }) as typeof fetch;
 
   const first = saveAffiliateCoreState({
     videoProjects: [{ id: "first" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
   const second = saveAffiliateCoreState({
     videoProjects: [{ id: "second" }],
     scheduledPosts: [],
     users: [],
-  });
+  }, TEST_OWNER_ID);
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 1);
+  assert.equal(calls[0].body[0].state_key, "core_entities");
+  assert.equal(calls[0].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[0].body[0].payload.videoProjects[0].id, "first");
+  assert.equal(calls[0].body[0].payload.videoProjects[0].owner_id, TEST_OWNER_ID);
+  assert.equal(calls[0].body[0].payload.videoProjects[0].created_by_id, TEST_OWNER_ID);
   calls[0].release();
 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.length, 2);
+  assert.equal(calls[1].body[0].payload.owner_id, TEST_OWNER_ID);
   assert.equal(calls[1].body[0].payload.videoProjects[0].id, "second");
   calls[1].release();
 
@@ -270,11 +282,23 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       secret_value: "SUPER_SECRET_RAW_VALUE",
       access_token: "SHOULD_NOT_PERSIST",
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedSecret.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedSecret.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal("secret_value" in sanitizedSecret, false);
   assert.equal("access_token" in sanitizedSecret, false);
+
+  const spoofedOwner = sanitizeEntityRowForPersistence(
+    "media_assets",
+    { id: "asset_spoof", owner_id: "22222222-2222-4222-8222-222222222222", created_by_id: "22222222-2222-4222-8222-222222222222" },
+    "11111111-1111-4111-8111-111111111111"
+  );
+  assert.equal(spoofedOwner.owner_id, "11111111-1111-4111-8111-111111111111");
+  assert.equal(spoofedOwner.created_by_id, "11111111-1111-4111-8111-111111111111");
+  assert.throws(
+    () => sanitizeEntityRowForPersistence("media_assets", { id: "missing-owner" }, "usr_01"),
+    /verified UUID ownerId is required/i
+  );
 
   const sanitizedProject = sanitizeEntityRowForPersistence(
     "video_projects",
@@ -283,15 +307,16 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       product_name: "Serum",
       auto_post: true,
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedProject.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal(sanitizedProject.auto_post, false);
+  assert.throws(() => getSupabaseStorageObjectUrl("usr_01", "clip.mp4"), /verified UUID ownerId is required/i);
 
   configurePersistence();
   assert.equal(
-    getSupabaseStorageObjectUrl("owner_tenant_a", "clip.mp4"),
-    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/owner_tenant_a/clip.mp4"
+    getSupabaseStorageObjectUrl("11111111-1111-4111-8111-111111111111", "clip.mp4"),
+    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/11111111-1111-4111-8111-111111111111/clip.mp4"
   );
 
   let requestedUrl = "";
@@ -303,7 +328,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   const ok = await upsertAffiliateEntityRow(
     "marketplace_accounts",
     { id: "mkt_1", marketplace: "tiktok_shop", account_name: "Shop A" },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
   assert.equal(ok, true);
   assert.match(
@@ -336,3 +361,109 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 });
 
 
+
+
+test("runtime readiness does not claim unverified database RLS or multi-tenant readiness", () => {
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.equal(routes.includes("owner_id_rls_schema_ready"), false);
+  assert.equal(routes.includes('multi_tenant_isolation: "owner_id_rls"'), false);
+  assert.match(routes, /database_rls_verified:\s*false/);
+  assert.match(routes, /single_owner_gate_only/);
+});
+
+
+test("verified Supabase tenant identity rejects missing and non-UUID owner values", async () => {
+  const { resolveAuthenticatedOwnerId } = await import("../server/authenticatedOwner.ts");
+  const ownerId = "11111111-1111-4111-8111-111111111111";
+  assert.equal(resolveAuthenticatedOwnerId({ tenantId: ownerId.toUpperCase() } as any), ownerId);
+  for (const tenantId of [undefined, "", "usr_01", "owner_tenant_a", "not-a-uuid"]) {
+    assert.throws(() => resolveAuthenticatedOwnerId({ tenantId } as any), /Verified Supabase tenant context is required/);
+  }
+});
+
+
+test("Kaggle artifacts and scheduler posts are scoped to the verified tenant", () => {
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.equal(routes.includes("const kaggleArtifacts = ["), false);
+  assert.match(routes, /app\.get\("\/api\/ai\/kaggle\/artifacts", \(req, res\) =>/);
+  assert.match(routes, /\.filter\(\(job\) => job\.owner_id === ownerId\)/);
+  assert.match(routes, /req\.body\?\.artifacts\.map\(\(artifact: Record<string, unknown>\) => \(\{ \.\.\.artifact, owner_id: ownerId \}\)\)/);
+  assert.match(routes, /ctx\.getScheduledPosts\(\)\s*\.filter\(\(post: any\) => post\.owner_id === ownerId\)/);
+  assert.equal(routes.includes("p.owner_id || p.created_by_id || ownerId"), false);
+});
+
+
+test("Git API endpoints do not bypass the configured Supabase owner gate", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  assert.match(server, /app\.use\("\/api", ownerApiGate\)/);
+  assert.equal(server.includes('if (req.path.startsWith("/git/"))'), false);
+  assert.match(server, /SUPABASE_OWNER_USER_ID must be configured before API access is enabled/);
+});
+
+
+test("snapshot loading rejects another tenant and legacy unscoped snapshots", async () => {
+  configurePersistence();
+  const otherOwner = "22222222-2222-4222-8222-222222222222";
+  let requestedUrl = "";
+  globalThis.fetch = (async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify([{ payload: {
+      owner_id: otherOwner,
+      videoProjects: [{ id: "other-tenant-project", owner_id: otherOwner }],
+      scheduledPosts: [], users: [],
+    } }]), { status: 200 });
+  }) as typeof fetch;
+  assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
+  assert.match(requestedUrl, /state_key=eq\.core_entities/);
+
+  globalThis.fetch = (async () => new Response(JSON.stringify([{ payload: {
+    videoProjects: [{ id: "legacy-unscoped" }], scheduledPosts: [], users: [],
+  } }]), { status: 200 })) as typeof fetch;
+  assert.equal(await loadAffiliateCoreState(TEST_OWNER_ID), null);
+});
+
+
+test("legacy Affiliate entity writes ignore client owner spoofing and keep auto-post disabled", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  assert.equal(server.includes('created_by_id: req.body.created_by_id || "usr_01"'), false);
+  assert.equal(server.includes('created_by_id: item.created_by_id || "usr_01"'), false);
+  assert.match(server, /created_by_id: ownerId/);
+  assert.match(server, /auto_post: false/);
+  assert.equal(server.includes("auto_post: req.body.auto_post ?? false"), false);
+  assert.equal(server.includes("auto_post: true"), false);
+});
+
+
+test("persistence health checks only the authenticated tenant snapshot when owner is supplied", async () => {
+  configurePersistence();
+  let requestedUrl = "";
+  globalThis.fetch = (async (input) => {
+    requestedUrl = String(input);
+    return new Response(JSON.stringify([{ payload: { owner_id: TEST_OWNER_ID } }]), { status: 200 });
+  }) as typeof fetch;
+  const health = await checkAffiliatePersistence(TEST_OWNER_ID);
+  assert.equal(health.configured, true);
+  assert.equal(health.reachable, true);
+  assert.equal(health.hasSnapshot, true);
+  assert.match(requestedUrl, /state_key=eq\.core_entities/);
+});
+
+
+test("snapshot writes refuse to overwrite legacy or differently owned records", async () => {
+  configurePersistence();
+  for (const payload of [
+    { videoProjects: [{ id: "legacy" }], scheduledPosts: [], users: [] },
+    { owner_id: "22222222-2222-4222-8222-222222222222", videoProjects: [], scheduledPosts: [], users: [] },
+  ]) {
+    let postCalls = 0;
+    globalThis.fetch = (async (_input, init) => {
+      if (init?.method === "POST") postCalls += 1;
+      return new Response(JSON.stringify([{ payload }]), { status: 200 });
+    }) as typeof fetch;
+    await assert.rejects(
+      () => saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }, TEST_OWNER_ID),
+      /Refusing to overwrite an unscoped or differently owned Affiliate snapshot/
+    );
+    assert.equal(postCalls, 0);
+  }
+});

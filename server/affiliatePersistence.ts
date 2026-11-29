@@ -1,4 +1,5 @@
 export interface AffiliateCoreState {
+  owner_id?: string;
   videoProjects: unknown[];
   scheduledPosts: unknown[];
   users: unknown[];
@@ -38,6 +39,16 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 ] as const;
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
+
+const OWNER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function requireOwnerId(ownerId: string): string {
+  const normalized = typeof ownerId === "string" ? ownerId.trim().toLowerCase() : "";
+  if (!OWNER_ID_PATTERN.test(normalized)) {
+    throw new Error("A verified UUID ownerId is required for Affiliate data access");
+  }
+  return normalized;
+}
 
 // Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
 // so we fail closed / downgrade without spamming unauthorized requests.
@@ -95,7 +106,7 @@ export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanOwner = requireOwnerId(ownerId);
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -110,18 +121,15 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  ownerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
+  // The authenticated server context is authoritative; never trust row.owner_id or created_by_id.
+  const verifiedOwnerId = requireOwnerId(ownerId);
 
   const base: Record<string, unknown> = {
     ...row,
-    owner_id: ownerId,
+    owner_id: verifiedOwnerId,
+    created_by_id: verifiedOwnerId,
   };
 
   // Never persist raw tokens or secrets in any database table
@@ -213,12 +221,13 @@ async function readSnapshotRows(options?: {
   }
 }
 
-export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceHealth> {
+export async function checkAffiliatePersistence(ownerId?: string): Promise<AffiliatePersistenceHealth> {
   if (!isAffiliatePersistenceConfigured()) {
     return { configured: false, reachable: false, hasSnapshot: false };
   }
 
   try {
+    const verifiedOwnerId = ownerId ? requireOwnerId(ownerId) : undefined;
     const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
     if (!isAffiliatePersistenceConfigured()) {
       return { configured: false, reachable: false, hasSnapshot: false };
@@ -226,17 +235,49 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
     return {
       configured: true,
       reachable: true,
-      hasSnapshot: rows.length > 0,
+      hasSnapshot: verifiedOwnerId
+        ? rows.some((row) => row.payload?.owner_id === verifiedOwnerId)
+        : rows.length > 0,
     };
   } catch {
     return { configured: true, reachable: false, hasSnapshot: false };
   }
 }
 
-export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | null> {
+export async function loadAffiliateCoreState(ownerId: string): Promise<AffiliateCoreState | null> {
+  const verifiedOwnerId = requireOwnerId(ownerId);
   try {
     const rows = await readSnapshotRows();
-    return rows[0]?.payload ?? null;
+    const payload = rows[0]?.payload;
+    if (!payload || payload.owner_id !== verifiedOwnerId) return null;
+
+    const scopeRows = (values: unknown[] | undefined) =>
+      (Array.isArray(values) ? values : []).filter(
+        (value) =>
+          Boolean(value) &&
+          typeof value === "object" &&
+          !Array.isArray(value) &&
+          (value as Record<string, unknown>).owner_id === verifiedOwnerId
+      );
+    const scopeDeletedRows = (values: Array<[string, unknown]> | undefined) =>
+      (Array.isArray(values) ? values : []).filter(
+        (entry) =>
+          Array.isArray(entry) &&
+          entry.length === 2 &&
+          Boolean(entry[1]) &&
+          typeof entry[1] === "object" &&
+          !Array.isArray(entry[1]) &&
+          (entry[1] as Record<string, unknown>).owner_id === verifiedOwnerId
+      );
+
+    return {
+      ...payload,
+      videoProjects: scopeRows(payload.videoProjects),
+      scheduledPosts: scopeRows(payload.scheduledPosts),
+      users: scopeRows(payload.users),
+      deletedVideoProjects: scopeDeletedRows(payload.deletedVideoProjects),
+      deletedScheduledPosts: scopeDeletedRows(payload.deletedScheduledPosts),
+    };
   } catch {
     return null;
   }
@@ -245,14 +286,15 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
   }
 
-  const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
+  const verifiedOwnerId = requireOwnerId(ownerId);
+  const normalizedRow = sanitizeEntityRowForPersistence(table, row, verifiedOwnerId);
 
   const response = await fetch(`${config.restBaseUrl}/${table}?on_conflict=id`, {
     method: "POST",
@@ -277,15 +319,16 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  const verifiedOwnerId = requireOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
   }
 
-  const query = `select=*&owner_id=eq.${encodeURIComponent(ownerId)}&${extraQuery}`;
+  const query = `select=*&owner_id=eq.${encodeURIComponent(verifiedOwnerId)}&${extraQuery}`;
   const response = await fetch(`${config.restBaseUrl}/${table}?${query}`, {
     method: "GET",
     headers: headers(config.serviceRoleKey),
@@ -308,14 +351,43 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
 let writeQueue: Promise<void> = Promise.resolve();
 
 export async function saveAffiliateCoreState(
-  state: AffiliateCoreState
+  state: AffiliateCoreState,
+  ownerId: string
 ): Promise<void> {
-  const snapshot = JSON.parse(JSON.stringify(state)) as AffiliateCoreState;
+  const verifiedOwnerId = requireOwnerId(ownerId);
+  const stampOwner = (values: unknown[] | undefined) =>
+    (Array.isArray(values) ? values : []).map((value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId, created_by_id: verifiedOwnerId }
+        : value
+    );
+  const stampDeletedOwner = (values: Array<[string, unknown]> | undefined) =>
+    (Array.isArray(values) ? values : []).map(([id, value]) => [
+      id,
+      value && typeof value === "object" && !Array.isArray(value)
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId, created_by_id: verifiedOwnerId }
+        : value,
+    ] as [string, unknown]);
+  const snapshot = JSON.parse(JSON.stringify({
+    ...state,
+    owner_id: verifiedOwnerId,
+    videoProjects: stampOwner(state.videoProjects),
+    scheduledPosts: stampOwner(state.scheduledPosts),
+    users: stampOwner(state.users),
+    deletedVideoProjects: stampDeletedOwner(state.deletedVideoProjects),
+    deletedScheduledPosts: stampDeletedOwner(state.deletedScheduledPosts),
+  })) as AffiliateCoreState;
 
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
     if (!config.endpoint || !config.serviceRoleKey) {
       return;
+    }
+
+    const existingRows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    if (!isAffiliatePersistenceConfigured()) return;
+    if (existingRows.length > 0 && existingRows[0]?.payload?.owner_id !== verifiedOwnerId) {
+      throw new Error("Refusing to overwrite an unscoped or differently owned Affiliate snapshot");
     }
 
     const response = await fetch(config.endpoint + "?on_conflict=state_key", {

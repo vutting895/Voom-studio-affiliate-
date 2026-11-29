@@ -118,8 +118,11 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)) {
+    throw new Error("Verified UUID ownerId is required for secret metadata");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -235,84 +238,13 @@ export function registerV2DomainRoutes(
   const idempotentProjectKeys = new Map<string, string>();
   const idempotentScheduleKeys = new Map<string, string>();
 
-  const defaultNow = new Date().toISOString();
-  const initialMedia: MediaAssetRecord[] = [
-    {
-      id: "med_brass_pot_video",
-      owner_id: "usr_01",
-      project_id: "vp_8849201a",
-      asset_type: "video",
-      file_name: "brass-pot-demo-916.mp4",
-      mime_type: "video/mp4",
-      size_bytes: 4820190,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-    {
-      id: "med_hero_gadget_img",
-      owner_id: "usr_01",
-      project_id: "series_916_ceo_01",
-      asset_type: "image",
-      file_name: "hero_gadget_collage.png",
-      mime_type: "image/png",
-      size_bytes: 1240512,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/series_916_ceo_01/hero_gadget_collage.png",
-      public_url: "/src/assets/hero_gadget_collage.png",
-      checksum_sha256: "8f14e45fceea167a5a36dedd4bea2543",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
-  for (const asset of initialMedia) {
+  const initialMedia: MediaAssetRecord[] = [];
+    for (const asset of initialMedia) {
     mediaAssetsById.set(asset.id, asset);
   }
 
-  const automationRules: AutomationRuleRecord[] = [
-    {
-      id: "rule_default_queue_only",
-      owner_id: "usr_01",
-      rule_name: "Queue-Only Content Ideation & Safety Rule",
-      enabled: false,
-      interval_seconds: 180,
-      daily_run_times: ["09:00", "18:30"],
-      batch_size_per_run: 3,
-      sources_enabled: ["daily_trend", "project_remix", "google_search"],
-      target_channels: ["tiktok", "youtube", "instagram", "facebook"],
-      auto_publish_immediately: false,
-      idempotency_window_seconds: 300,
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
-
-  const auditLogs: AuditLogRecord[] = [
-    {
-      id: "aud_boot_01",
-      owner_id: "usr_01",
-      actor_id: "system",
-      action: "system.boot.safety_verified",
-      resource_type: "runtime",
-      resource_id: "voom-studio-affiliate",
-      status: "succeeded",
-      metadata: {
-        auto_publishing_disabled: true,
-        local_json_fallback_removed: true,
-        rls_owner_isolation: true,
-        entity_tables_count: AFFILIATE_ENTITY_TABLES.length,
-      },
-      created_date: defaultNow,
-    },
-  ];
+  const automationRules: AutomationRuleRecord[] = [];
+  const auditLogs: AuditLogRecord[] = [];
 
   function appendAuditLog(entry: Omit<AuditLogRecord, "id" | "created_date">) {
     const record: AuditLogRecord = {
@@ -339,8 +271,8 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 1. GET /api/healthz & /api/health/readiness — ตรวจสุขภาพระบบ
   // --------------------------------------------------------------------------
-  const handleHealthz = async (_req: Request, res: Response) => {
-    const persistence = await checkAffiliatePersistence();
+  const handleHealthz = async (req: Request, res: Response) => {
+    const persistence = await checkAffiliatePersistence(resolveRequestOwnerId(req));
     const ownerGate = getOwnerGateConfig();
     res.json({
       ok: true,
@@ -350,8 +282,8 @@ export function registerV2DomainRoutes(
           : "healthy",
       checked_at: new Date().toISOString(),
       architecture: {
-        owner_id_enforced: true,
-        rls_enabled: true,
+        owner_id_enforced: ownerGate.enforced,
+        database_rls_verified: false,
         server_only_tokens: true,
         local_json_fallback_removed: true,
         storage_bucket: SUPABASE_MEDIA_BUCKET,
@@ -360,8 +292,8 @@ export function registerV2DomainRoutes(
       },
       readiness_matrix: {
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
-          mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
+          status: ownerGate.enforced ? "single_owner_enforced" : process.env.NODE_ENV === "production" ? "blocked_missing_owner_config" : "development_bypass",
+          mechanism: "Supabase Auth + configured single-owner workspace gate; database RLS not verified",
         },
         video_project_api: {
           status: "ready",
@@ -380,8 +312,8 @@ export function registerV2DomainRoutes(
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
-          status: "owner_id_rls_schema_ready",
-          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+          status: "single_owner_gate_only",
+          note: "API ใช้ verified Supabase owner context; ยังไม่มีหลักฐานยืนยัน RLS policy ของทุกตาราง จึงยังไม่พร้อมสำหรับ multi-tenant production",
         },
         oauth_marketplace: {
           status: "pending_provider_verification",
@@ -424,7 +356,7 @@ export function registerV2DomainRoutes(
         role: "admin",
         owner_gate_enforced: ownerGate.enforced,
         rls_claim_sub: ownerId,
-        multi_tenant_isolation: "owner_id_rls",
+        tenant_boundary: "single_configured_owner; database_rls_unverified",
         server_token_isolation: true,
       },
     });
@@ -757,12 +689,14 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   app.get("/api/scheduler", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const posts = ctx.getScheduledPosts().map((p: any) => ({
-      ...p,
-      owner_id: p.owner_id || p.created_by_id || ownerId,
-      attempts: p.attempts ?? 0,
-      max_attempts: p.max_attempts ?? 3,
-    }));
+    const posts = ctx.getScheduledPosts()
+      .filter((post: any) => post.owner_id === ownerId)
+      .map((post: any) => ({
+        ...post,
+        owner_id: ownerId,
+        attempts: post.attempts ?? 0,
+        max_attempts: post.max_attempts ?? 3,
+      }));
     res.json({
       ok: true,
       owner_id: ownerId,
@@ -870,6 +804,7 @@ export function registerV2DomainRoutes(
     const idempotencyKey = resolveIdempotencyKey(req, "ideate");
     const result = await ctx.executeContentIdeationBatch({
       ...(req.body || {}),
+      owner_id: ownerId,
       auto_publish_immediately: false,
     });
     appendAuditLog({
@@ -968,20 +903,19 @@ export function registerV2DomainRoutes(
   app.get("/api/system/database-boundary", (_req, res) => {
     res.json({
       ok: true,
-      status: "ISOLATED_AND_VERIFIED",
+      status: "PARTIALLY_VERIFIED",
       namespace: "voom_affiliate_engine",
-      tenant_isolation: "owner_id_enforced_rls",
+      tenant_isolation: "authenticated_owner_id_scoping; database_rls_unverified",
       nova_separation: {
-        isolated: true,
+        isolated: false,
         reason:
-          "VOOM Engine operates on isolated entity tables with owner_id Row-Level Security, dedicated storage bucket, and isolated Firestore database without NOVA namespace collision.",
-        root_table_collision: false,
-        auth_boundary: "tenant_scoped",
+          "Application routes scope data by verified Supabase owner context; database RLS and Firebase database ownership have not been independently verified.",
+        root_table_collision: "not_verified",
+        auth_boundary: "single_configured_owner_gate",
       },
       tables_verified: AFFILIATE_ENTITY_TABLES,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
-      firestore_db_id:
-        "ai-studio-voomautomarketin-f85ba1f8-eb64-4a18-8c88-b4b9c209355b",
+      firestore_db_id: null,
       checked_at: new Date().toISOString(),
     });
   });
@@ -990,111 +924,9 @@ export function registerV2DomainRoutes(
   // 12. /api/ai/kaggle/* — AI Compute Runtime: Kaggle Batch Processing
   // --------------------------------------------------------------------------
   const kaggleJobsById = new Map<string, any>();
-  const kaggleArtifacts = [
-    {
-      id: "art_thai_voice_lora_v2",
-      artifact_name: "thai_affiliate_voice_hook_v2.safetensors",
-      artifact_type: "lora_weights",
-      file_size_mb: 142.5,
-      download_url: "/api/ai/kaggle/artifacts/art_thai_voice_lora_v2",
-      checksum_sha256: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
-      created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    },
-    {
-      id: "art_viral_retention_eval",
-      artifact_name: "viral_retention_eval_shopee_q4.json",
-      artifact_type: "eval_metrics_json",
-      file_size_mb: 3.8,
-      download_url: "/api/ai/kaggle/artifacts/art_viral_retention_eval",
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    },
-    {
-      id: "art_brass_pot_dataset",
-      artifact_name: "thai_kitchen_products_manifest.json",
-      artifact_type: "dataset_manifest",
-      file_size_mb: 12.1,
-      download_url: "/api/ai/kaggle/artifacts/art_brass_pot_dataset",
-      checksum_sha256: "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
-      created_at: new Date(Date.now() - 3600000 * 18).toISOString(),
-    },
-  ];
+  // Artifacts are derived from tenant-owned jobs; no global demo artifact registry.
 
-  const initialKaggleJobs: any[] = [
-    {
-      id: "kg_job_eval_991",
-      owner_id: "usr_01",
-      job_type: "model_evaluation",
-      title: "Model Evaluation: TikTok Hook Retention Scoring (Shopee / Lazada 50 Items)",
-      notebook_title: "voom-viral-hook-retention-evaluator-v3.ipynb",
-      runtime_accelerator: "kaggle_gpu_p100",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-affiliate-video-transcripts-2026",
-      started_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-      duration_seconds: 1840,
-      output_metrics: {
-        viral_potential_score: 88.4,
-        predicted_ctr: 4.82,
-        retention_dropoff_second: 5.4,
-        visual_clarity_score: 92.0,
-        hook_strength_grade: "A+",
-        items_processed: 50,
-      },
-      artifacts: [kaggleArtifacts[1]],
-      created_at: new Date(Date.now() - 3600000 * 2.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-    },
-    {
-      id: "kg_job_intel_882",
-      owner_id: "usr_01",
-      job_type: "product_intelligence",
-      title: "Product Intelligence: Kitchenware & Home Decor Affiliate Trend Extraction",
-      notebook_title: "voom-product-intelligence-batch.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/shopee-lazada-trending-oct2026",
-      started_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-      duration_seconds: 2890,
-      output_metrics: {
-        viral_potential_score: 91.2,
-        predicted_ctr: 5.14,
-        hook_strength_grade: "S",
-        items_processed: 120,
-      },
-      artifacts: [kaggleArtifacts[2]],
-      created_at: new Date(Date.now() - 3600000 * 6.1).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 5.2).toISOString(),
-    },
-    {
-      id: "kg_job_tune_771",
-      owner_id: "usr_01",
-      job_type: "training_finetune",
-      title: "Training & Fine-tuning: Thai Natural Voice LoRA Hook Adaptation",
-      notebook_title: "voom-thai-tts-hook-lora-training.ipynb",
-      runtime_accelerator: "kaggle_t4x2",
-      status: "completed",
-      progress_percent: 100,
-      ephemeral: true,
-      dataset_ref: "suwapat/thai-voiceover-affiliate-stems",
-      started_at: new Date(Date.now() - 3600000 * 12).toISOString(),
-      completed_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-      duration_seconds: 7200,
-      output_metrics: {
-        visual_clarity_score: 94.5,
-        hook_strength_grade: "A",
-        items_processed: 400,
-      },
-      artifacts: [kaggleArtifacts[0]],
-      created_at: new Date(Date.now() - 3600000 * 12.2).toISOString(),
-      updated_at: new Date(Date.now() - 3600000 * 10).toISOString(),
-    },
-  ];
+  const initialKaggleJobs: any[] = [];
 
   for (const j of initialKaggleJobs) {
     kaggleJobsById.set(j.id, j);
@@ -1103,7 +935,7 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
+      (j) => j.owner_id === ownerId
     );
     res.json({
       ok: true,
@@ -1112,7 +944,7 @@ export function registerV2DomainRoutes(
       ephemeral_mode: true,
       total_jobs: jobs.length,
       jobs,
-      active_artifacts_count: kaggleArtifacts.length,
+      active_artifacts_count: jobs.reduce((count, job) => count + (Array.isArray(job.artifacts) ? job.artifacts.length : 0), 0),
     });
   });
 
@@ -1170,9 +1002,10 @@ export function registerV2DomainRoutes(
   });
 
   app.post("/api/ai/kaggle/callback", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
     const jobId = req.body?.job_id;
     const existing = kaggleJobsById.get(jobId);
-    if (!existing) {
+    if (!existing || existing.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "Kaggle job not found" });
     }
     existing.status = req.body?.status || "completed";
@@ -1181,18 +1014,21 @@ export function registerV2DomainRoutes(
     if (req.body?.output_metrics) {
       existing.output_metrics = { ...existing.output_metrics, ...req.body.output_metrics };
     }
-    if (req.body?.artifacts) {
-      existing.artifacts = [...existing.artifacts, ...req.body.artifacts];
+    if (Array.isArray(req.body?.artifacts)) {
+      existing.artifacts = [
+        ...(Array.isArray(existing.artifacts) ? existing.artifacts : []),
+        ...req.body.artifacts.map((artifact: Record<string, unknown>) => ({ ...artifact, owner_id: ownerId })),
+      ];
     }
     res.json({ ok: true, job: existing });
   });
 
-  app.get("/api/ai/kaggle/artifacts", (_req, res) => {
-    res.json({
-      ok: true,
-      total: kaggleArtifacts.length,
-      artifacts: kaggleArtifacts,
-    });
+  app.get("/api/ai/kaggle/artifacts", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const artifacts = Array.from(kaggleJobsById.values())
+      .filter((job) => job.owner_id === ownerId)
+      .flatMap((job) => Array.isArray(job.artifacts) ? job.artifacts : []);
+    res.json({ ok: true, owner_id: ownerId, total: artifacts.length, artifacts });
   });
 
   // --------------------------------------------------------------------------
