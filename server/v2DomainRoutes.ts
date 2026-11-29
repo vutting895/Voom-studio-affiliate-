@@ -804,6 +804,7 @@ export function registerV2DomainRoutes(
     const idempotencyKey = resolveIdempotencyKey(req, "ideate");
     const result = await ctx.executeContentIdeationBatch({
       ...(req.body || {}),
+      owner_id: ownerId,
       auto_publish_immediately: false,
     });
     appendAuditLog({
