@@ -226,7 +226,7 @@ export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceH
   }
 
   try {
-    const rows = await readSnapshotRows({ throwOnRemoteFailure: true });
+    const rows = await readSnapshotRows(undefined, { throwOnRemoteFailure: true });
     if (!isAffiliatePersistenceConfigured()) {
       return { configured: false, reachable: false, hasSnapshot: false };
     }
