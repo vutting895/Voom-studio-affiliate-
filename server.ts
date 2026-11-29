@@ -109,6 +109,7 @@ interface ScriptScene {
 
 interface VideoProject {
   id: string;
+  owner_id?: string;
   product_link: string;
   marketplace?: "shopee" | "lazada";
   product_name?: string;
@@ -138,6 +139,7 @@ interface VideoProject {
 
 interface ScheduledPost {
   id: string;
+  owner_id?: string;
   project_id: string;
   product_name?: string;
   platform: "tiktok" | "youtube" | "instagram" | "facebook";
