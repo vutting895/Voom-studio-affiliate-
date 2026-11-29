@@ -1011,7 +1011,7 @@ export function registerV2DomainRoutes(
     if (req.body?.output_metrics) {
       existing.output_metrics = { ...existing.output_metrics, ...req.body.output_metrics };
     }
-    if (req.body?.artifacts) {
+    if (Array.isArray(req.body?.artifacts)) {
       existing.artifacts = [
         ...(Array.isArray(existing.artifacts) ? existing.artifacts : []),
         ...req.body.artifacts.map((artifact: Record<string, unknown>) => ({ ...artifact, owner_id: ownerId })),
