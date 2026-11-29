@@ -245,7 +245,35 @@ export async function loadAffiliateCoreState(ownerId: string): Promise<Affiliate
   try {
     const rows = await readSnapshotRows(`core_entities:${verifiedOwnerId}`);
     const payload = rows[0]?.payload;
-    return payload?.owner_id === verifiedOwnerId ? payload : null;
+    if (!payload || payload.owner_id !== verifiedOwnerId) return null;
+
+    const scopeRows = (values: unknown[] | undefined) =>
+      (Array.isArray(values) ? values : []).filter(
+        (value) =>
+          Boolean(value) &&
+          typeof value === "object" &&
+          !Array.isArray(value) &&
+          (value as Record<string, unknown>).owner_id === verifiedOwnerId
+      );
+    const scopeDeletedRows = (values: Array<[string, unknown]> | undefined) =>
+      (Array.isArray(values) ? values : []).filter(
+        (entry) =>
+          Array.isArray(entry) &&
+          entry.length === 2 &&
+          Boolean(entry[1]) &&
+          typeof entry[1] === "object" &&
+          !Array.isArray(entry[1]) &&
+          (entry[1] as Record<string, unknown>).owner_id === verifiedOwnerId
+      );
+
+    return {
+      ...payload,
+      videoProjects: scopeRows(payload.videoProjects),
+      scheduledPosts: scopeRows(payload.scheduledPosts),
+      users: scopeRows(payload.users),
+      deletedVideoProjects: scopeDeletedRows(payload.deletedVideoProjects),
+      deletedScheduledPosts: scopeDeletedRows(payload.deletedScheduledPosts),
+    };
   } catch {
     return null;
   }
@@ -323,7 +351,28 @@ export async function saveAffiliateCoreState(
   ownerId: string
 ): Promise<void> {
   const verifiedOwnerId = requireOwnerId(ownerId);
-  const snapshot = JSON.parse(JSON.stringify({ ...state, owner_id: verifiedOwnerId })) as AffiliateCoreState;
+  const stampOwner = (values: unknown[] | undefined) =>
+    (Array.isArray(values) ? values : []).map((value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId }
+        : value
+    );
+  const stampDeletedOwner = (values: Array<[string, unknown]> | undefined) =>
+    (Array.isArray(values) ? values : []).map(([id, value]) => [
+      id,
+      value && typeof value === "object" && !Array.isArray(value)
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId }
+        : value,
+    ] as [string, unknown]);
+  const snapshot = JSON.parse(JSON.stringify({
+    ...state,
+    owner_id: verifiedOwnerId,
+    videoProjects: stampOwner(state.videoProjects),
+    scheduledPosts: stampOwner(state.scheduledPosts),
+    users: stampOwner(state.users),
+    deletedVideoProjects: stampDeletedOwner(state.deletedVideoProjects),
+    deletedScheduledPosts: stampDeletedOwner(state.deletedScheduledPosts),
+  })) as AffiliateCoreState;
 
   const write = writeQueue.then(async () => {
     const config = getPersistenceConfig();
