@@ -348,3 +348,12 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 });
 
 
+
+
+test("runtime readiness does not claim unverified database RLS or multi-tenant readiness", () => {
+  const routes = fs.readFileSync(path.join(process.cwd(), "server", "v2DomainRoutes.ts"), "utf-8");
+  assert.equal(routes.includes("owner_id_rls_schema_ready"), false);
+  assert.equal(routes.includes('multi_tenant_isolation: "owner_id_rls"'), false);
+  assert.match(routes, /database_rls_verified:\s*false/);
+  assert.match(routes, /single_owner_gate_only/);
+});
