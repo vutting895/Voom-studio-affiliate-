@@ -282,7 +282,7 @@ export function registerV2DomainRoutes(
           : "healthy",
       checked_at: new Date().toISOString(),
       architecture: {
-        owner_id_enforced: true,
+        owner_id_enforced: ownerGate.enforced,
         database_rls_verified: false,
         server_only_tokens: true,
         local_json_fallback_removed: true,
@@ -292,7 +292,7 @@ export function registerV2DomainRoutes(
       },
       readiness_matrix: {
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
+          status: ownerGate.enforced ? "single_owner_enforced" : process.env.NODE_ENV === "production" ? "blocked_missing_owner_config" : "development_bypass",
           mechanism: "Supabase Auth + configured single-owner workspace gate; database RLS not verified",
         },
         video_project_api: {
@@ -356,7 +356,7 @@ export function registerV2DomainRoutes(
         role: "admin",
         owner_gate_enforced: ownerGate.enforced,
         rls_claim_sub: ownerId,
-        multi_tenant_isolation: "verified_owner_id_scoping; database_rls_unverified",
+        tenant_boundary: "single_configured_owner; database_rls_unverified",
         server_token_isolation: true,
       },
     });
