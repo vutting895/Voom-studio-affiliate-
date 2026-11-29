@@ -378,3 +378,11 @@ test("Kaggle artifacts and scheduler posts are scoped to the verified tenant", (
   assert.match(routes, /ctx\.getScheduledPosts\(\)\s*\.filter\(\(post: any\) => post\.owner_id === ownerId\)/);
   assert.equal(routes.includes("p.owner_id || p.created_by_id || ownerId"), false);
 });
+
+
+test("Git API endpoints do not bypass the configured Supabase owner gate", () => {
+  const server = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf-8");
+  assert.match(server, /app\.use\("\/api", ownerApiGate\)/);
+  assert.equal(server.includes('if (req.path.startsWith("/git/"))'), false);
+  assert.match(server, /SUPABASE_OWNER_USER_ID must be configured before API access is enabled/);
+});
