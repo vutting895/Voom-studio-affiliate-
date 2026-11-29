@@ -530,7 +530,7 @@ app.post(["/api/entities/VideoProject", "/entities/VideoProject"], async (req, r
     hashtags: req.body.hashtags || ["#ปักตะกร้า", "#นายหน้าTikTok"],
     video_url: req.body.video_url || "",
     channels: req.body.channels || ["tiktok"],
-    auto_post: req.body.auto_post ?? false,
+    auto_post: false,
     status: req.body.status || "analyzing",
     error: req.body.error,
     created_date: now,
@@ -589,6 +589,7 @@ app.post(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], asy
     ...item,
     owner_id: ownerId,
     created_by_id: ownerId,
+    auto_post: false,
   }));
   videoProjects = [...created, ...videoProjects];
   res.status(201).json(created);
@@ -608,6 +609,7 @@ app.put(["/api/entities/VideoProject/bulk", "/entities/VideoProject/bulk"], (req
         ...videoProjects[idx],
         ...patch,
         owner_id: ownerId,
+        auto_post: false,
         updated_date: now,
       };
       updatedRecords.push(videoProjects[idx]);
@@ -634,7 +636,7 @@ app.patch(["/api/entities/VideoProject/update-many", "/entities/VideoProject/upd
       delete cleanPatch.filter;
       delete cleanPatch.data;
       delete cleanPatch.update;
-      const next = { ...item, ...cleanPatch, owner_id: ownerId, updated_date: now };
+      const next = { ...item, ...cleanPatch, owner_id: ownerId, auto_post: false, updated_date: now };
       updatedRecords.push(next);
       return next;
     }
@@ -663,6 +665,7 @@ app.put(["/api/entities/VideoProject/:id", "/entities/VideoProject/:id"], (req, 
     ...videoProjects[idx],
     ...req.body,
     owner_id: ownerId,
+    auto_post: false,
     updated_date: new Date().toISOString(),
   };
   res.json(videoProjects[idx]);
@@ -863,6 +866,7 @@ app.put(["/api/entities/ScheduledPost/:id", "/entities/ScheduledPost/:id"], (req
   scheduledPosts[idx] = {
     ...scheduledPosts[idx],
     ...req.body,
+    owner_id: ownerId,
     status: req.body?.status === "posted" ? "queued" : (req.body?.status || scheduledPosts[idx].status),
     published_url: undefined,
     updated_date: new Date().toISOString(),
@@ -946,6 +950,7 @@ app.put(["/api/entities/User/:id", "/entities/User/:id"], (req, res) => {
     ...users[idx],
     ...req.body,
     owner_id: ownerId,
+    auto_post: false,
     updated_date: new Date().toISOString(),
   };
   res.json(users[idx]);
@@ -1160,7 +1165,7 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
       caption_facebook: analysisData.caption_facebook,
       hashtags: analysisData.hashtags,
       channels,
-      auto_post,
+      auto_post: false,
       duration: elapsed || 6,
       status: "script_ready",
       created_date: now,
@@ -1801,7 +1806,7 @@ async function executeContentIdeationBatch(options: {
       hashtags: [trendKeyword.split(" ")[0] || "#ปักตะกร้า", "#นายหน้าTikTok", "#Shopeeป้ายยา", "#voomAI"],
       video_url: renderedVideoUrl,
       channels: targetChannels,
-      auto_post: true,
+      auto_post: false,
       status: "ready",
       created_date: nowIso,
       updated_date: nowIso,
