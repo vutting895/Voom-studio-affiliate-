@@ -312,8 +312,8 @@ export function registerV2DomainRoutes(
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
-          status: "owner_id_rls_schema_ready",
-          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+          status: "single_owner_gate_only",
+          note: "API ใช้ verified Supabase owner context; ยังไม่มีหลักฐานยืนยัน RLS policy ของทุกตาราง จึงยังไม่พร้อมสำหรับ multi-tenant production",
         },
         oauth_marketplace: {
           status: "pending_provider_verification",
@@ -356,7 +356,7 @@ export function registerV2DomainRoutes(
         role: "admin",
         owner_gate_enforced: ownerGate.enforced,
         rls_claim_sub: ownerId,
-        multi_tenant_isolation: "owner_id_rls",
+        multi_tenant_isolation: "verified_owner_id_scoping; database_rls_unverified",
         server_token_isolation: true,
       },
     });
