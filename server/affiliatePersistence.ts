@@ -129,6 +129,7 @@ export function sanitizeEntityRowForPersistence(
   const base: Record<string, unknown> = {
     ...row,
     owner_id: verifiedOwnerId,
+    created_by_id: verifiedOwnerId,
   };
 
   // Never persist raw tokens or secrets in any database table
@@ -355,7 +356,7 @@ export async function saveAffiliateCoreState(
   const stampOwner = (values: unknown[] | undefined) =>
     (Array.isArray(values) ? values : []).map((value) =>
       value && typeof value === "object" && !Array.isArray(value)
-        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId }
+        ? { ...(value as Record<string, unknown>), owner_id: verifiedOwnerId, created_by_id: verifiedOwnerId }
         : value
     );
   const stampDeletedOwner = (values: Array<[string, unknown]> | undefined) =>
