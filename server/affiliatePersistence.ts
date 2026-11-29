@@ -220,13 +220,14 @@ async function readSnapshotRows(stateKey?: string, options?: {
   }
 }
 
-export async function checkAffiliatePersistence(): Promise<AffiliatePersistenceHealth> {
+export async function checkAffiliatePersistence(ownerId?: string): Promise<AffiliatePersistenceHealth> {
   if (!isAffiliatePersistenceConfigured()) {
     return { configured: false, reachable: false, hasSnapshot: false };
   }
 
   try {
-    const rows = await readSnapshotRows(undefined, { throwOnRemoteFailure: true });
+    const stateKey = ownerId ? `core_entities:${requireOwnerId(ownerId)}` : undefined;
+    const rows = await readSnapshotRows(stateKey, { throwOnRemoteFailure: true });
     if (!isAffiliatePersistenceConfigured()) {
       return { configured: false, reachable: false, hasSnapshot: false };
     }
