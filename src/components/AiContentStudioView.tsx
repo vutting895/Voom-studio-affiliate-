@@ -1,24 +1,22 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Sparkles,
-  Bot,
   Copy,
   Check,
-  Send,
   Video,
-  Layers,
   Wand2,
   RefreshCw,
   ShieldCheck,
-  FileText,
-  Clock,
   CheckCircle2,
-  ChevronRight,
-  ShoppingBag,
+  Send,
 } from "lucide-react";
+import { apiClient } from "../services/apiClient";
+import { MarketplaceType } from "../types";
 
 interface AiContentStudioViewProps {
   initialProductName?: string;
+  initialMarketplace?: MarketplaceType;
+  initialSellingPoints?: string;
   onNavigateTo: (view: string, payload?: any) => void;
   onNotify: (msg: string) => void;
 }
@@ -52,18 +50,26 @@ const TEMPLATE_PRESETS = [
 
 export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
   initialProductName = "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
+  initialMarketplace = "shopee",
+  initialSellingPoints = "ร้อนไว กระจายความร้อนทั่วถึง งานตีมือช่างไทยหนาพิเศษ ไม่ติดก้นหม้อ ใช้ได้นานนับสิบปี",
   onNavigateTo,
   onNotify,
 }) => {
   const [productName, setProductName] = useState(initialProductName);
-  const [marketplace, setMarketplace] = useState<"shopee" | "lazada">("shopee");
-  const [sellingPoints, setSellingPoints] = useState(
-    "ร้อนไว กระจายความร้อนทั่วถึง งานตีมือช่างไทยหนาพิเศษ ไม่ติดก้นหม้อ ใช้ได้นานนับสิบปี"
-  );
+  const [marketplace, setMarketplace] = useState<MarketplaceType>(initialMarketplace);
+  const [sellingPoints, setSellingPoints] = useState(initialSellingPoints);
   const [selectedAngle, setSelectedAngle] = useState(TEMPLATE_PRESETS[0].id);
   const [durationSec, setDurationSec] = useState<15 | 30 | 60>(30);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isQueueing, setIsQueueing] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [generatedModel, setGeneratedModel] = useState<string>("gemini-3.8-flash");
+
+  useEffect(() => {
+    if (initialProductName) setProductName(initialProductName);
+    if (initialMarketplace) setMarketplace(initialMarketplace);
+    if (initialSellingPoints) setSellingPoints(initialSellingPoints);
+  }, [initialProductName, initialMarketplace, initialSellingPoints]);
 
   // Generated Content State
   const [generatedScript, setGeneratedScript] = useState({
@@ -106,54 +112,42 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
       shorts:
         "รีวิวหม้อทองเหลืองแท้ตีมือ ร้อนไว ไม่ติดก้นหม้อ ทำอาหารอร่อยขึ้นทันตา! #Shorts #รีวิวของดีบอกต่อ #ครัวไทย",
       facebook:
-        "หม้อทองเหลืองแท้ 2 หู สำหรับคนรักอาหารไทย งานตีมือหนาพิเศษ ร้อนไว ทำแกงและขนมไทยไม่ติดหม้อ สั่งซื้อได้ที่ลิงก์ในคอมเมนต์เลยครับ",
+        "หม้อทองเหลืองแท้ 2 หู สำหรับคนรักอาหารไทย งานตีมือหนาพิเศษ ร้อนไว ทำแกงและขนมไทยไม่ติดก้นหม้อ สั่งซื้อได้ที่ลิงก์ในคอมเมนต์เลยครับ",
     },
     seo_hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#รีวิวของดีบอกต่อ", "#Shopeeป้ายยา"],
     compliance_passed: true,
   });
 
   const handleGenerateAI = async () => {
+    if (!productName.trim()) {
+      onNotify("กรุณากรอกชื่อสินค้าก่อนสร้างสคริปต์");
+      return;
+    }
     setIsGenerating(true);
     try {
-      await new Promise((r) => setTimeout(r, 650));
       const activePreset = TEMPLATE_PRESETS.find((p) => p.id === selectedAngle) || TEMPLATE_PRESETS[0];
-
-      setGeneratedScript({
-        hook: `${activePreset.hook} สำหรับ ${productName}`,
-        scenes: [
-          {
-            scene: 1,
-            time: "0-3s",
-            visual: `ครีเอเตอร์โชว์สินค้า ${productName} ต่อหน้ากล้องพร้อมแสดงท่าทางประหลาดใจ`,
-            audio: `${activePreset.hook}`,
-            text: `รีวิว ${productName.slice(0, 24)}...`,
-          },
-          {
-            scene: 2,
-            time: `4-${durationSec === 15 ? 10 : 18}s`,
-            visual: `สาธิตจุดเด่นสำคัญ: ${sellingPoints}`,
-            audio: `จุดเด่นที่สุดคือ ${sellingPoints} ช่วยประหยัดเวลาและคุ้มค่ามาก`,
-            text: "จุดเด่นที่ทุกคนต้องรู้!",
-          },
-          {
-            scene: 3,
-            time: `${durationSec === 15 ? 11 : 19}-${durationSec}s`,
-            visual: "ชี้ไปที่ตะกร้าสินค้าสีเหลืองด้านล่างซ้ายมือ พร้อมข้อความโปรโมชั่น",
-            audio: "รีบกดสั่งที่ตะกร้าเหลืองซ้ายมือตอนนี้ ก่อนโปรโมชั่นพิเศษจะหมดอายุ!",
-            text: "พิกัดในตะกร้าซ้ายมือเลย!",
-          },
-        ],
-        captions: {
-          tiktok: `ใครตามหา ${productName} อยู่ ปักตะกร้าให้แล้วนะ! ${sellingPoints.slice(0, 50)}... #ปักตะกร้า #นายหน้าTikTok #รีวิวของดีบอกต่อ`,
-          reels: `บอกต่อ ${productName} ไอเทมที่ต้องมีติดบ้าน ${sellingPoints.slice(0, 40)} #ReelsTH #ของดีบอกต่อ`,
-          shorts: `ลองใช้จริง ${productName} บอกเลยว่าคุ้ม! #Shorts #รีวิว`,
-          facebook: `เปิดพิกัด ${productName} ของแท้ จัดส่งไว เช็คโปรโมชั่นได้ที่ตะกร้าหรือลิงก์ด้านล่างได้เลยครับ`,
-        },
-        seo_hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#รีวิวของดีบอกต่อ", "#ของใช้ประจำวัน"],
-        compliance_passed: true,
+      const res = await apiClient.ai.contentStudio({
+        product_name: productName.trim(),
+        marketplace,
+        selling_points: sellingPoints.trim(),
+        angle: selectedAngle,
+        angle_label: activePreset.name,
+        hook_seed: activePreset.hook,
+        duration_sec: durationSec,
       });
 
-      onNotify("AI สร้างสคริปต์ แคปชัน 4 ช่องทาง และตรวจสอบความปลอดภัยเรียบร้อย");
+      setGeneratedModel(res.model || "gemini-3.8-flash");
+      setGeneratedScript({
+        hook: res.hook,
+        scenes: res.scenes,
+        captions: res.captions,
+        seo_hashtags: res.seo_hashtags,
+        compliance_passed: res.compliance_passed,
+      });
+
+      onNotify(`สร้างสคริปต์และแคปชัน 4 ช่องทางสำเร็จ (${res.model})`);
+    } catch (err: any) {
+      onNotify(err?.message || "ไม่สามารถเรียกใช้ AI Content Studio API ได้");
     } finally {
       setIsGenerating(false);
     }
@@ -166,15 +160,41 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handlePushToApprovalQueue = () => {
-    onNavigateTo("autopilot", {
-      newIdea: {
-        productName,
+  const handlePushToApprovalQueue = async () => {
+    if (!productName.trim()) {
+      onNotify("กรุณากรอกชื่อสินค้าก่อนส่งเข้าคิวอนุมัติ");
+      return;
+    }
+    setIsQueueing(true);
+    try {
+      const created = await apiClient.v2.approvalQueue.create({
+        title: `สคริปต์ AI: ${productName.trim().slice(0, 60)}`,
+        product_name: productName.trim(),
+        marketplace,
+        target_platforms: ["tiktok", "instagram", "youtube"],
         caption: generatedScript.captions.tiktok,
         hashtags: generatedScript.seo_hashtags,
+        scheduled_time: "18:00 น. (AI Optimal Slot)",
+        compliance_checked: generatedScript.compliance_passed,
+        sub_id: `${marketplace}_studio_${Date.now().toString().slice(-4)}`,
+      });
+      onNotify("ส่งสคริปต์และแคปชันเข้าสู่ Approval Queue (คิวอนุมัติ) เรียบร้อยแล้ว");
+      onNavigateTo("autopilot", { newApprovalItem: created.item });
+    } catch (err: any) {
+      onNotify(err?.message || "ไม่สามารถบันทึกเข้าคิวอนุมัติได้");
+    } finally {
+      setIsQueueing(false);
+    }
+  };
+
+  const updateCaption = (platform: "tiktok" | "reels" | "shorts" | "facebook", val: string) => {
+    setGeneratedScript((prev) => ({
+      ...prev,
+      captions: {
+        ...prev.captions,
+        [platform]: val,
       },
-    });
-    onNotify("ส่งสคริปต์และแคปชันเข้าสู่ Approval Queue (คิวอนุมัติ) เรียบร้อยแล้ว");
+    }));
   };
 
   return (
@@ -184,7 +204,7 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI COPYWRITER, SCRIPTWRITER & COMPLIANCE ENGINE</span>
+            <span>AI COPYWRITER, SCRIPTWRITER & COMPLIANCE ENGINE · {generatedModel.toUpperCase()}</span>
           </div>
           <h1 className="text-2xl font-black text-white">
             AI Content Studio — สร้างบทความ แคปชัน & สคริปต์วิดีโอ
@@ -196,9 +216,10 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
 
         <button
           onClick={handlePushToApprovalQueue}
-          className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-cyan-500/20 cursor-pointer"
+          disabled={isQueueing}
+          className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:opacity-60 text-black text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-cyan-500/20 cursor-pointer"
         >
-          <ShieldCheck className="w-4 h-4" />
+          {isQueueing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           <span>ส่งเข้าคิวอนุมัติ (Approval Queue)</span>
         </button>
       </div>
@@ -231,7 +252,7 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMarketplace("shopee")}
-                  className={`p-2 rounded-xl text-xs font-bold border transition-colors ${
+                  className={`p-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     marketplace === "shopee"
                       ? "bg-orange-950 text-orange-300 border-orange-500"
                       : "bg-zinc-950 text-zinc-400 border-zinc-800"
@@ -242,7 +263,7 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMarketplace("lazada")}
-                  className={`p-2 rounded-xl text-xs font-bold border transition-colors ${
+                  className={`p-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     marketplace === "lazada"
                       ? "bg-blue-950 text-blue-300 border-blue-500"
                       : "bg-zinc-950 text-zinc-400 border-zinc-800"
@@ -273,8 +294,8 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
                   <button
                     key={d}
                     type="button"
-                    onClick={() => setDurationSec(d as any)}
-                    className={`py-1.5 rounded-xl text-xs font-mono font-bold border transition-colors ${
+                    onClick={() => setDurationSec(d as 15 | 30 | 60)}
+                    className={`py-1.5 rounded-xl text-xs font-mono font-bold border transition-colors cursor-pointer ${
                       durationSec === d
                         ? "bg-cyan-400 text-black border-cyan-400"
                         : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-white"
@@ -310,7 +331,7 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
             <button
               onClick={handleGenerateAI}
               disabled={isGenerating}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 hover:from-cyan-300 hover:to-indigo-400 text-black text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 hover:from-cyan-300 hover:to-indigo-400 disabled:opacity-60 text-black text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
             >
               {isGenerating ? (
                 <>
@@ -340,16 +361,30 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>COMPLIANCE PASSED</span>
+                <span>{generatedScript.compliance_passed ? "COMPLIANCE PASSED" : "REVIEW NEEDED"}</span>
               </div>
             </div>
 
-            {/* Hook Display */}
-            <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30">
-              <div className="text-[10px] font-mono uppercase text-cyan-400 font-bold">
-                HOOK 3 วินาทีแรก (CRITICAL)
+            {/* Editable Hook Display */}
+            <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase text-cyan-400 font-bold">
+                  HOOK 3 วินาทีแรก (แก้ไขได้)
+                </span>
+                <button
+                  onClick={() => handleCopy(generatedScript.hook, "hook")}
+                  className="text-[11px] text-cyan-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedKey === "hook" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>คัดลอก Hook</span>
+                </button>
               </div>
-              <p className="text-xs font-bold text-white mt-1">"{generatedScript.hook}"</p>
+              <input
+                type="text"
+                value={generatedScript.hook}
+                onChange={(e) => setGeneratedScript((prev) => ({ ...prev, hook: e.target.value }))}
+                className="w-full text-xs font-bold text-white bg-black/30 px-2.5 py-1.5 rounded-lg border border-cyan-500/20 focus:outline-none focus:border-cyan-400"
+              />
             </div>
 
             {/* Scenes List */}
@@ -378,51 +413,44 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
           {/* Multi-Platform Caption Generator */}
           <div className="p-5 rounded-2xl bg-[#11121A] border border-zinc-800 space-y-4">
             <h3 className="text-sm font-bold text-white flex items-center justify-between">
-              <span>แคปชันแยกตามแพลตฟอร์ม (Platform-Specific Captions)</span>
-              <span className="text-[11px] font-mono text-zinc-400">SEO Optimized</span>
+              <span>แคปชันแยกตามแพลตฟอร์ม (แก้ไขก่อนส่งเข้าคิวได้)</span>
+              <span className="text-[11px] font-mono text-zinc-400">4 Channels Ready</span>
             </h3>
 
-            <div className="space-y-3">
-              {/* TikTok */}
-              <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-white">
-                  <span className="text-pink-400">TikTok Shop Caption</span>
-                  <button
-                    onClick={() => handleCopy(generatedScript.captions.tiktok, "tiktok")}
-                    className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1"
-                  >
-                    {copiedKey === "tiktok" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey === "tiktok" ? "คัดลอกแล้ว" : "คัดลอก"}</span>
-                  </button>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[
+                { key: "tiktok" as const, label: "TikTok Shop Caption", color: "text-pink-400" },
+                { key: "reels" as const, label: "Instagram Reels Caption", color: "text-purple-400" },
+                { key: "shorts" as const, label: "YouTube Shorts Caption", color: "text-red-400" },
+                { key: "facebook" as const, label: "Facebook Page Caption", color: "text-blue-400" },
+              ].map((plat) => (
+                <div key={plat.key} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-white">
+                    <span className={plat.color}>{plat.label}</span>
+                    <button
+                      onClick={() => handleCopy(generatedScript.captions[plat.key], plat.key)}
+                      className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === plat.key ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedKey === plat.key ? "คัดลอกแล้ว" : "คัดลอก"}</span>
+                    </button>
+                  </div>
+                  <textarea
+                    value={generatedScript.captions[plat.key]}
+                    onChange={(e) => updateCaption(plat.key, e.target.value)}
+                    rows={3}
+                    className="w-full text-xs text-zinc-300 bg-zinc-950 p-2 rounded-lg border border-zinc-800/80 leading-relaxed focus:outline-none focus:border-cyan-400"
+                  />
                 </div>
-                <p className="text-xs text-zinc-300 bg-zinc-950 p-2.5 rounded-lg border border-zinc-800/80 leading-relaxed">
-                  {generatedScript.captions.tiktok}
-                </p>
-              </div>
-
-              {/* Instagram Reels */}
-              <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-white">
-                  <span className="text-purple-400">Instagram Reels Caption</span>
-                  <button
-                    onClick={() => handleCopy(generatedScript.captions.reels, "reels")}
-                    className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1"
-                  >
-                    {copiedKey === "reels" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedKey === "reels" ? "คัดลอกแล้ว" : "คัดลอก"}</span>
-                  </button>
-                </div>
-                <p className="text-xs text-zinc-300 bg-zinc-950 p-2.5 rounded-lg border border-zinc-800/80 leading-relaxed">
-                  {generatedScript.captions.reels}
-                </p>
-              </div>
+              ))}
             </div>
 
             {/* Hashtag Cloud */}
-            <div className="pt-2 border-t border-zinc-800">
-              <div className="text-[11px] font-mono uppercase text-zinc-500 mb-1.5">
-                SEO HASHTAG RECOMMENDATIONS
-              </div>
+            <div className="pt-2 border-t border-zinc-800 flex items-center justify-between flex-wrap gap-2">
               <div className="flex flex-wrap gap-1.5">
                 {generatedScript.seo_hashtags.map((tag, idx) => (
                   <span
@@ -433,6 +461,13 @@ export const AiContentStudioView: React.FC<AiContentStudioViewProps> = ({
                   </span>
                 ))}
               </div>
+              <button
+                onClick={() => handleCopy(generatedScript.seo_hashtags.join(" "), "hashtags")}
+                className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>คัดลอกแฮชแท็กทั้งหมด</span>
+              </button>
             </div>
           </div>
         </div>

@@ -439,6 +439,7 @@ export interface ApprovalQueueItem {
   rejection_reason?: string;
   created_at: string;
   sub_id?: string;
+  auto_post?: boolean;
 }
 
 export type SocialConnectionStatus = 'connected' | 'disconnected' | 'authorization_required' | 'token_expired';

@@ -12,6 +12,10 @@ import {
   IdeationSourceType,
   ContentIdeaRecord,
   ContentIdeationSchedule,
+  ProductItem,
+  CampaignRecord,
+  ApprovalQueueItem,
+  AuditLogRecord,
 } from "../types";
 
 export async function authenticatedFetch(path: string, options: RequestInit = {}): Promise<Response> {
@@ -419,14 +423,21 @@ export const apiClient = {
   },
 
   analytics: {
-    getPerformance: (range = "7d") =>
+    getPerformance: (range: "7d" | "30d" = "7d") =>
       request<{
         ok: boolean;
         owner_id: string;
         time_range: string;
+        live_counts?: {
+          video_projects: number;
+          scheduled_posts: number;
+          active_campaigns: number;
+          catalog_products: number;
+        };
         totals: {
           total_views: number;
           total_clicks: number;
+          total_revenue_gmv?: number;
           average_ctr: number;
           total_conversions: number;
           total_estimated_commission: number;
@@ -437,8 +448,14 @@ export const apiClient = {
           views: number;
           clicks: number;
           conversions: number;
+          revenue?: number;
           ctr: number;
           commission: number;
+        }>;
+        hourly_distribution?: Array<{
+          hour: string;
+          clicks: number;
+          conversions: number;
         }>;
         platform_breakdown: Array<{
           platform: string;
@@ -447,12 +464,183 @@ export const apiClient = {
           clicks: number;
           ctr: number;
           conversions: number;
+          share?: string;
           growth_rate: string;
         }>;
+        campaigns?: CampaignRecord[];
         top_products: any[];
         top_performing_hooks: any[];
         generated_at: string;
       }>(`/api/analytics/performance?range=${range}`),
+  },
+
+  ai: {
+    contentStudio: (payload: {
+      product_name: string;
+      marketplace: MarketplaceType;
+      selling_points: string;
+      angle: string;
+      angle_label: string;
+      hook_seed: string;
+      duration_sec: 15 | 30 | 60;
+    }) =>
+      request<{
+        ok: boolean;
+        model: string;
+        compliance_passed: boolean;
+        hook: string;
+        scenes: Array<{
+          scene: number;
+          time: string;
+          visual: string;
+          audio: string;
+          text: string;
+        }>;
+        captions: {
+          tiktok: string;
+          reels: string;
+          shorts: string;
+          facebook: string;
+        };
+        seo_hashtags: string[];
+      }>("/api/ai/content-studio", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+  },
+
+  v2: {
+    products: {
+      list: () => request<{ ok: boolean; products: ProductItem[] }>("/api/v2/products"),
+      create: (payload: Partial<ProductItem>) =>
+        request<{ ok: boolean; product: ProductItem }>("/api/v2/products", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+      update: (id: string, payload: Partial<ProductItem>) =>
+        request<{ ok: boolean; product: ProductItem }>(`/api/v2/products/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        }),
+      delete: (id: string) =>
+        request<{ ok: boolean; deleted: boolean; id: string }>(`/api/v2/products/${id}`, {
+          method: "DELETE",
+        }),
+    },
+
+    affiliateLinks: {
+      list: () => request<{ ok: boolean; links: any[] }>("/api/v2/affiliate-links"),
+      create: (payload: {
+        product_id?: string;
+        product_link: string;
+        marketplace: MarketplaceType;
+        sub_id: string;
+      }) =>
+        request<{
+          ok: boolean;
+          link: {
+            id: string;
+            short_url: string;
+            full_url: string;
+            qr_data_url: string;
+            sub_id: string;
+          };
+        }>("/api/v2/affiliate-links", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+    },
+
+    campaigns: {
+      list: () => request<{ ok: boolean; campaigns: CampaignRecord[] }>("/api/v2/campaigns"),
+      create: (payload: Partial<CampaignRecord>) =>
+        request<{ ok: boolean; campaign: CampaignRecord }>("/api/v2/campaigns", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+      update: (id: string, payload: Partial<CampaignRecord>) =>
+        request<{ ok: boolean; campaign: CampaignRecord }>(`/api/v2/campaigns/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        }),
+      delete: (id: string) =>
+        request<{ ok: boolean; deleted: boolean; id: string }>(`/api/v2/campaigns/${id}`, {
+          method: "DELETE",
+        }),
+    },
+
+    approvalQueue: {
+      list: () =>
+        request<{ ok: boolean; items: ApprovalQueueItem[]; logs: AuditLogRecord[] }>(
+          "/api/v2/approval-queue"
+        ),
+      create: (payload: Partial<ApprovalQueueItem>) =>
+        request<{ ok: boolean; item: ApprovalQueueItem }>("/api/v2/approval-queue", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+      approve: (id: string) =>
+        request<{ ok: boolean; item: ApprovalQueueItem; queued_posts: ScheduledPost[] }>(
+          `/api/v2/approval-queue/${id}/approve`,
+          { method: "POST" }
+        ),
+      bulkApprove: (ids: string[]) =>
+        request<{
+          ok: boolean;
+          updated_count: number;
+          items: ApprovalQueueItem[];
+          queued_posts: ScheduledPost[];
+        }>("/api/v2/approval-queue/bulk-approve", {
+          method: "POST",
+          body: JSON.stringify({ ids }),
+        }),
+      reject: (id: string, reason: string) =>
+        request<{ ok: boolean; item: ApprovalQueueItem }>(
+          `/api/v2/approval-queue/${id}/reject`,
+          {
+            method: "POST",
+            body: JSON.stringify({ reason }),
+          }
+        ),
+      patch: (id: string, payload: Partial<ApprovalQueueItem>) =>
+        request<{ ok: boolean; item: ApprovalQueueItem }>(`/api/v2/approval-queue/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }),
+    },
+
+    audit: {
+      list: () =>
+        request<{ ok: boolean; logs: AuditLogRecord[]; total: number }>("/api/audit"),
+    },
+
+    opsStatus: () =>
+      request<{
+        ok: boolean;
+        status: string;
+        uptime_seconds: number;
+        node_version: string;
+        memory_mb: { rss: number; heap_used: number; heap_total: number };
+        git: {
+          initialized: boolean;
+          branch: string;
+          commit_hash: string;
+          commit_subject: string;
+          committed_at: string;
+          tracked_files_count: number;
+          working_tree_clean: boolean;
+        } | null;
+        persistence: { configured: boolean; reachable: boolean; hasSnapshot: boolean };
+        owner_gate: { enforced: boolean };
+        safety_mode: {
+          queue_only: boolean;
+          auto_publishing_enabled: boolean;
+          base44_removed: boolean;
+        };
+        counts: Record<string, number>;
+        recent_logs: AuditLogRecord[];
+        checked_at: string;
+      }>("/api/ops/status"),
   },
 };
 

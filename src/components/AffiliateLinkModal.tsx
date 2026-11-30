@@ -1,15 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import QRCode from "qrcode";
 import {
   Link2,
   Copy,
   Check,
   QrCode,
-  ExternalLink,
   X,
-  Sparkles,
-  ShoppingBag,
+  Save,
+  Download,
 } from "lucide-react";
 import { ProductItem } from "../types";
+import { apiClient } from "../services/apiClient";
 
 interface AffiliateLinkModalProps {
   product: ProductItem | null;
@@ -25,23 +26,72 @@ export const AffiliateLinkModal: React.FC<AffiliateLinkModalProps> = ({
   const [subId, setSubId] = useState("tiktok_affiliate_01");
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [savedShortUrl, setSavedShortUrl] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const cleanSub = subId.trim() || "voom_default";
+  const separator = product?.product_link?.includes("?") ? "&" : "?";
+  const fullAffiliateUrl = product
+    ? `${product.product_link}${separator}sub_id=${encodeURIComponent(
+        cleanSub
+      )}&utm_source=voom_affiliate&utm_medium=video_916`
+    : "";
+
+  const shortUrl =
+    savedShortUrl ||
+    (product
+      ? `https://voom.link/${product.marketplace}/${product.id.slice(
+          -6
+        )}?s=${encodeURIComponent(cleanSub)}`
+      : "");
+
+  useEffect(() => {
+    setSavedShortUrl(null);
+  }, [product?.id, subId]);
+
+  useEffect(() => {
+    if (!product || !fullAffiliateUrl) return;
+    let active = true;
+    QRCode.toDataURL(fullAffiliateUrl, { width: 260, margin: 2 })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [product, fullAffiliateUrl]);
 
   if (!product) return null;
 
-  const separator = product.product_link.includes("?") ? "&" : "?";
-  const fullAffiliateUrl = `${product.product_link}${separator}sub_id=${encodeURIComponent(
-    subId
-  )}&utm_source=voom_affiliate&utm_medium=video_916`;
-
-  const shortUrl = `https://voom.link/${product.marketplace}/${product.id.slice(
-    -6
-  )}?s=${encodeURIComponent(subId)}`;
-
-  const handleCopy = (text: string) => {
-    navigator.clipboard?.writeText(text);
-    setCopied(true);
-    if (onNotify) onNotify("คัดลอกลิงก์ Affiliate พร้อม Sub-ID สำเร็จแล้ว");
-    setTimeout(() => setCopied(false), 2500);
+  const handleSaveAndCopy = async (text: string) => {
+    setIsSaving(true);
+    try {
+      const res = await apiClient.v2.affiliateLinks.create({
+        product_id: product.id,
+        product_link: product.product_link,
+        marketplace: product.marketplace,
+        sub_id: cleanSub,
+      });
+      if (res?.link) {
+        setSavedShortUrl(res.link.short_url);
+        if (res.link.qr_data_url) setQrDataUrl(res.link.qr_data_url);
+        navigator.clipboard?.writeText(res.link.short_url);
+      } else {
+        navigator.clipboard?.writeText(text);
+      }
+      setCopied(true);
+      if (onNotify) onNotify(`สร้างและคัดลอกลิงก์ Sub-ID "${cleanSub}" ลงระบบเรียบร้อย`);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      navigator.clipboard?.writeText(text);
+      setCopied(true);
+      if (onNotify) onNotify("คัดลอกลิงก์ Affiliate พร้อม Sub-ID สำเร็จแล้ว");
+      setTimeout(() => setCopied(false), 2500);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -63,7 +113,7 @@ export const AffiliateLinkModal: React.FC<AffiliateLinkModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-white p-1 rounded-lg transition-colors"
+            className="text-zinc-500 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -94,7 +144,7 @@ export const AffiliateLinkModal: React.FC<AffiliateLinkModalProps> = ({
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
             <span>ระบุรหัส Sub-ID ติดตามยอดคลิก (Campaign Tag):</span>
-            <span className="text-[11px] text-zinc-500 font-mono">Optional</span>
+            <span className="text-[11px] text-zinc-500 font-mono">Tracked</span>
           </label>
           <input
             type="text"
@@ -118,11 +168,18 @@ export const AffiliateLinkModal: React.FC<AffiliateLinkModalProps> = ({
               className="flex-1 text-xs px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-cyan-300 font-mono select-all"
             />
             <button
-              onClick={() => handleCopy(shortUrl)}
-              className="px-3.5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center gap-1.5 shrink-0"
+              onClick={() => handleSaveAndCopy(shortUrl)}
+              disabled={isSaving}
+              className="px-3.5 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
+              {copied ? (
+                <Check className="w-4 h-4" />
+              ) : isSaving ? (
+                <Save className="w-4 h-4 animate-pulse" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
+              <span>{copied ? "บันทึก & คัดลอกแล้ว" : "บันทึก & คัดลอก"}</span>
             </button>
           </div>
         </div>
@@ -141,27 +198,45 @@ export const AffiliateLinkModal: React.FC<AffiliateLinkModalProps> = ({
         <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
           <button
             onClick={() => setShowQr(!showQr)}
-            className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors"
+            className="text-xs text-zinc-400 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <QrCode className="w-4 h-4 text-cyan-400" />
-            <span>{showQr ? "ซ่อน QR Code" : "แสดง QR Code สำหรับสแกน"}</span>
+            <span>{showQr ? "ซ่อน QR Code" : "แสดง QR Code สำหรับสแกนจริง"}</span>
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs bg-zinc-800 hover:bg-zinc-700 text-white font-semibold"
+            className="px-4 py-2 rounded-xl text-xs bg-zinc-800 hover:bg-zinc-700 text-white font-semibold cursor-pointer"
           >
             เสร็จสิ้น
           </button>
         </div>
 
         {showQr && (
-          <div className="p-4 bg-white rounded-xl text-center space-y-2 max-w-[200px] mx-auto shadow-lg">
-            <div className="w-36 h-36 bg-zinc-100 mx-auto rounded-lg flex items-center justify-center border border-zinc-300">
-              <QrCode className="w-28 h-28 text-black" />
-            </div>
-            <p className="text-[10px] text-zinc-600 font-mono">
-              Scan to Open in {product.marketplace.toUpperCase()}
+          <div className="p-4 bg-white rounded-xl text-center space-y-2 max-w-[230px] mx-auto shadow-lg">
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={`QR Code for ${product.product_name}`}
+                className="w-44 h-44 mx-auto rounded-lg border border-zinc-200"
+              />
+            ) : (
+              <div className="w-44 h-44 bg-zinc-100 mx-auto rounded-lg flex items-center justify-center border border-zinc-300">
+                <QrCode className="w-28 h-28 text-black" />
+              </div>
+            )}
+            <p className="text-[10px] text-zinc-700 font-mono">
+              Scan to Open in {product.marketplace.toUpperCase()} ({cleanSub})
             </p>
+            {qrDataUrl && (
+              <a
+                href={qrDataUrl}
+                download={`qr-${product.marketplace}-${cleanSub}.png`}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-700 hover:underline"
+              >
+                <Download className="w-3 h-3" />
+                <span>ดาวน์โหลด QR PNG</span>
+              </a>
+            )}
           </div>
         )}
       </div>

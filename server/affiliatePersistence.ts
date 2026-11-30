@@ -1,9 +1,18 @@
+export interface V2DomainSnapshot {
+  products?: unknown[];
+  affiliateLinks?: unknown[];
+  campaigns?: unknown[];
+  approvalQueue?: unknown[];
+  auditLogs?: unknown[];
+}
+
 export interface AffiliateCoreState {
   videoProjects: unknown[];
   scheduledPosts: unknown[];
   users: unknown[];
   deletedVideoProjects?: Array<[string, unknown]>;
   deletedScheduledPosts?: Array<[string, unknown]>;
+  v2DomainState?: V2DomainSnapshot;
 }
 
 export interface AffiliatePersistenceHealth {

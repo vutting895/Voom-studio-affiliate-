@@ -44,6 +44,11 @@ interface PipelineStudioProps {
   projects: VideoProject[];
   posts?: ScheduledPost[];
   channels?: ChannelConnection[];
+  initialProduct?: {
+    productLink?: string;
+    productName?: string;
+    marketplace?: MarketplaceType;
+  } | null;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
   onOpenLoginModal?: (platform?: PlatformType) => void;
@@ -80,6 +85,7 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   projects,
   posts = [],
   channels = [],
+  initialProduct,
   onRefresh,
   onNotify,
   onOpenLoginModal,
@@ -91,9 +97,9 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
   const [connectingAll, setConnectingAll] = useState(false);
 
   // Studio Intake Form State
-  const [productLink, setProductLink] = useState("");
-  const [marketplace, setMarketplace] = useState<MarketplaceType>("shopee");
-  const [productNameHint, setProductNameHint] = useState("");
+  const [productLink, setProductLink] = useState(initialProduct?.productLink || "");
+  const [marketplace, setMarketplace] = useState<MarketplaceType>(initialProduct?.marketplace || "shopee");
+  const [productNameHint, setProductNameHint] = useState(initialProduct?.productName || "");
   const [angle, setAngle] = useState("รีวิวป้ายยาใช้งานจริง โชว์จุดเด่น 3 วินาทีแรก");
   const [tone, setTone] = useState("สนุกสนาน กระชับ ปิดการขายไว");
   const [targetAudience, setTargetAudience] = useState("นักช้อป TikTok และคนวัยทำงาน");
@@ -103,7 +109,13 @@ export const PipelineStudio: React.FC<PipelineStudioProps> = ({
     "instagram",
     "facebook",
   ]);
-  const [autoPost, setAutoPost] = useState(true);
+  const [autoPost, setAutoPost] = useState(false);
+
+  useEffect(() => {
+    if (initialProduct?.productLink) setProductLink(initialProduct.productLink);
+    if (initialProduct?.productName) setProductNameHint(initialProduct.productName);
+    if (initialProduct?.marketplace) setMarketplace(initialProduct.marketplace);
+  }, [initialProduct]);
 
   // Generation Progress State
   const [generationStep, setGenerationStep] = useState<

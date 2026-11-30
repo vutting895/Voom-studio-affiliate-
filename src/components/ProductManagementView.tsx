@@ -1,150 +1,74 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   ShoppingBag,
   Search,
-  Filter,
   Link2,
   Sparkles,
-  ExternalLink,
-  TrendingUp,
-  Percent,
-  CheckCircle2,
   Eye,
   Plus,
-  ArrowRight,
   Video,
-  Layers,
-  ChevronRight,
-  QrCode,
-  Tag,
+  Trash2,
+  X,
+  RefreshCw,
 } from "lucide-react";
 import { ProductItem, MarketplaceType } from "../types";
 import { AffiliateLinkModal } from "./AffiliateLinkModal";
+import { apiClient } from "../services/apiClient";
 
 interface ProductManagementViewProps {
   onNavigateTo: (view: string, payload?: any) => void;
   onNotify: (msg: string) => void;
 }
 
-const INITIAL_PRODUCTS: ProductItem[] = [
-  {
-    id: "prod_shopee_brass_pot",
-    product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-    marketplace: "shopee",
-    brand: "Siam Brass Craft",
-    price: "฿1,990",
-    original_price: "฿2,450",
-    category: "เครื่องครัว & โฮมคาเฟ่",
-    commission_rate: "15%",
-    commission_rate_num: 15,
-    estimated_commission_thb: 298.5,
-    rating: 4.9,
-    sold_count: "1,240 ชิ้น",
-    product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-      "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-      "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-    ],
-    target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-    top_video_angle: "Cost-per-Use เทียบความคุ้มค่าใช้งานได้นาน 10 ปี",
-    historical_views: 142000,
-    conversion_rate_percent: 7.8,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_lazada_ergo_chair",
-    product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-    marketplace: "lazada",
-    brand: "ErgoWork Thailand",
-    price: "฿3,490",
-    original_price: "฿4,990",
-    category: "ของใช้ในบ้าน & คอนโด",
-    commission_rate: "18%",
-    commission_rate_num: 18,
-    estimated_commission_thb: 628.2,
-    rating: 4.85,
-    sold_count: "840 ชิ้น",
-    product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-      "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-      "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-    ],
-    target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-    top_video_angle: "แก้ปัญหาปวดหลังออฟฟิศซินโดรมตรงจุด",
-    historical_views: 98400,
-    conversion_rate_percent: 6.5,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_shopee_collagen_tripeptide",
-    product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-    marketplace: "shopee",
-    brand: "Nova Glow Pure",
-    price: "฿790",
-    original_price: "฿1,190",
-    category: "บิวตี้ & สกินแคร์กู้ผิว",
-    commission_rate: "22%",
-    commission_rate_num: 22,
-    estimated_commission_thb: 173.8,
-    rating: 4.95,
-    sold_count: "3,400 ชิ้น",
-    product_link: "https://shopee.co.th/nova-collagen-pure-tripeptide",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "โมเลกุลเล็ก ดูดซึมไวกว่าคอลลาเจนทั่วไป 3 เท่า",
-      "มีวิตามินซีธรรมชาติและซิงค์ เสริมสร้างคอลลาเจนใต้ผิว",
-      "ชงง่าย ไม่คาว กลิ่นผลไม้ธรรมชาติ 0% น้ำตาล",
-    ],
-    target_audience: "วัยทำงาน 25-45 ปี ดูแลผิวพรรณ ข้อต่อ และผมเล็บ",
-    top_video_angle: "ทดสอบการละลายน้ำและดื่มจริงไม่มีกลิ่นคาว",
-    historical_views: 215000,
-    conversion_rate_percent: 9.2,
-    stock_status: "in_stock",
-  },
-  {
-    id: "prod_tiktok_wireless_mic",
-    product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
-    marketplace: "shopee",
-    brand: "SoundSync Pro",
-    price: "฿1,290",
-    original_price: "฿1,890",
-    category: "อุปกรณ์ถ่ายคลิป AI",
-    commission_rate: "20%",
-    commission_rate_num: 20,
-    estimated_commission_thb: 258.0,
-    rating: 4.88,
-    sold_count: "2,150 ชิ้น",
-    product_link: "https://shopee.co.th/soundsync-pro-wireless-mic",
-    image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-    key_benefits: [
-      "AI Noise Cancellation กรองเสียงลมและเสียงรอบข้างชัดเจน",
-      "เชื่อมต่อได้ทั้ง iPhone (Lightning/Type-C) และ Android",
-      "แบตเตอรี่ในตัวใช้งานต่อเนื่อง 8 ชั่วโมง กล่องชาร์จชาร์จซ้ำได้ 3 รอบ",
-    ],
-    target_audience: "ครีเอเตอร์ TikTok, สายรีวิวของ, และพ่อค้าแม่ค้าไลฟ์สด",
-    top_video_angle: "เปรียบเทียบเสียงเปิดพัดลมจ่อไมค์ก่อนและหลังเปิดโหมด AI",
-    historical_views: 180000,
-    conversion_rate_percent: 8.4,
-    stock_status: "in_stock",
-  },
-];
-
 export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
   onNavigateTo,
   onNotify,
 }) => {
-  const [products] = useState<ProductItem[]>(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMarketplace, setSelectedMarketplace] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [activeProductForLink, setActiveProductForLink] = useState<ProductItem | null>(null);
   const [selectedProductDetails, setSelectedProductDetails] = useState<ProductItem | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const categories = ["all", "เครื่องครัว & โฮมคาเฟ่", "ของใช้ในบ้าน & คอนโด", "บิวตี้ & สกินแคร์กู้ผิว", "อุปกรณ์ถ่ายคลิป AI"];
+  // Add Product Form State
+  const [newName, setNewName] = useState("");
+  const [newBrand, setNewBrand] = useState("");
+  const [newMarketplace, setNewMarketplace] = useState<MarketplaceType>("shopee");
+  const [newPrice, setNewPrice] = useState("990");
+  const [newRate, setNewRate] = useState("15");
+  const [newCategory, setNewCategory] = useState("เครื่องครัว & โฮมคาเฟ่");
+  const [newLink, setNewLink] = useState("");
+  const [newBenefitsText, setNewBenefitsText] = useState("");
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiClient.v2.products.list();
+      if (res?.products) {
+        setProducts(res.products);
+      }
+    } catch (err: any) {
+      onNotify(`โหลดแคตตาล็อกสินค้าไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  const categories = [
+    "all",
+    "เครื่องครัว & โฮมคาเฟ่",
+    "ของใช้ในบ้าน & คอนโด",
+    "บิวตี้ & สกินแคร์กู้ผิว",
+    "อุปกรณ์ถ่ายคลิป AI",
+  ];
 
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
@@ -157,13 +81,78 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
     return matchesSearch && matchesMkt && matchesCat;
   });
 
+  const avgCommission =
+    products.length > 0
+      ? (
+          products.reduce((sum, p) => sum + (p.commission_rate_num || 0), 0) /
+          products.length
+        ).toFixed(1)
+      : "0.0";
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) {
+      onNotify("กรุณากรอกชื่อสินค้า");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const benefits = newBenefitsText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await apiClient.v2.products.create({
+        product_name: newName.trim(),
+        brand: newBrand.trim() || "Partner Brand",
+        marketplace: newMarketplace,
+        price: `฿${Number(newPrice.replace(/[^0-9.]/g, "") || 990).toLocaleString()}`,
+        commission_rate_num: Number(newRate) || 15,
+        category: newCategory,
+        product_link: newLink.trim() || undefined,
+        key_benefits: benefits.length > 0 ? benefits : undefined,
+      });
+      if (res?.product) {
+        setProducts((prev) => [res.product, ...prev]);
+        setAddModalOpen(false);
+        setNewName("");
+        setNewBrand("");
+        setNewLink("");
+        setNewBenefitsText("");
+        onNotify(`เพิ่มสินค้า "${res.product.product_name}" ลงฐานข้อมูลเรียบร้อยแล้ว`);
+      }
+    } catch (err: any) {
+      onNotify(`เพิ่มสินค้าไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteProduct = async (product: ProductItem) => {
+    try {
+      await apiClient.v2.products.delete(product.id);
+      setProducts((prev) => prev.filter((p) => p.id !== product.id));
+      onNotify(`ลบสินค้า "${product.product_name}" ออกจากแคตตาล็อกแล้ว`);
+    } catch (err: any) {
+      onNotify(`ลบสินค้าไม่สำเร็จ: ${err.message}`);
+    }
+  };
+
   const handleSendToVideoStudio = (product: ProductItem) => {
-    onNavigateTo("pipeline", { productLink: product.product_link, productName: product.product_name });
+    onNavigateTo("pipeline", {
+      productLink: product.product_link,
+      productName: product.product_name,
+      marketplace: product.marketplace,
+    });
     onNotify(`ส่งสินค้า "${product.product_name}" เข้าสู่ AI Video Studio เรียบร้อย`);
   };
 
   const handleSendToContentStudio = (product: ProductItem) => {
-    onNavigateTo("ai_suite", { productName: product.product_name, brand: product.brand });
+    onNavigateTo("ai_content_studio", {
+      productName: product.product_name,
+      marketplace: product.marketplace,
+      sellingPoints: product.key_benefits.join(", "),
+      brand: product.brand,
+    });
     onNotify(`ส่งสินค้า "${product.product_name}" เข้าสู่ AI Content Studio เรียบร้อย`);
   };
 
@@ -177,18 +166,25 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
             <span>PRODUCT CATALOG & AFFILIATE COMMISSION MATRIX</span>
           </div>
           <h1 className="text-2xl font-black text-white">
-            จัดการแคตตาล็อกสินค้า & ลิงก์ Affiliate
+            จัดการแคตตาล็อกสินค้า & ลิงก์ Affiliate ({products.length} รายการ)
           </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            คัดเลือกสินค้าติดเทรนด์จาก Shopee และ Lazada พร้อมข้อมูลคอมมิชชันและส่งไปสร้างคอนเทนต์ทันที
+            คัดเลือก เพิ่ม หรือสร้างลิงก์ Sub-ID สำหรับ Shopee และ Lazada พร้อมส่งต่อเข้า AI Content & Video Studio
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="text-right">
             <div className="text-xs text-zinc-400">อัตราคอมมิชชันเฉลี่ย</div>
-            <div className="text-xl font-black text-emerald-400 font-mono">18.7%</div>
+            <div className="text-xl font-black text-emerald-400 font-mono">{avgCommission}%</div>
           </div>
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-cyan-500/20 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>เพิ่มสินค้าใหม่</span>
+          </button>
         </div>
       </div>
 
@@ -210,7 +206,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs">
             <button
               onClick={() => setSelectedMarketplace("all")}
-              className={`px-2.5 py-1 rounded-md font-semibold ${
+              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                 selectedMarketplace === "all" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -218,7 +214,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
             </button>
             <button
               onClick={() => setSelectedMarketplace("shopee")}
-              className={`px-2.5 py-1 rounded-md font-semibold ${
+              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                 selectedMarketplace === "shopee" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -226,7 +222,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
             </button>
             <button
               onClick={() => setSelectedMarketplace("lazada")}
-              className={`px-2.5 py-1 rounded-md font-semibold ${
+              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                 selectedMarketplace === "lazada" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -241,7 +237,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                 selectedCategory === cat
                   ? "bg-zinc-700 text-white font-bold"
                   : "text-zinc-400 hover:text-white"
@@ -254,95 +250,249 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
       </div>
 
       {/* Product Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            className="group rounded-2xl bg-[#11121A] border border-zinc-800 hover:border-cyan-500/50 p-4 flex flex-col justify-between transition-all duration-300 shadow-lg"
-          >
-            <div>
-              {/* Image & Marketplace Tag */}
-              <div className="relative aspect-square rounded-xl overflow-hidden bg-zinc-900 mb-3 border border-zinc-800">
-                <img
-                  src={product.image_url}
-                  alt={product.product_name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <div className="absolute top-2 left-2 flex items-center gap-1">
-                  <span className="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-black/80 backdrop-blur-md text-white border border-white/10">
-                    {product.marketplace}
-                  </span>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500 text-black">
-                    +{product.commission_rate}
-                  </span>
+      {loading ? (
+        <div className="p-12 text-center text-xs text-zinc-400 flex items-center justify-center gap-2">
+          <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
+          <span>กำลังโหลดข้อมูลสินค้าจากเซิร์ฟเวอร์...</span>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {filteredProducts.map((product) => (
+            <div
+              key={product.id}
+              className="group rounded-2xl bg-[#11121A] border border-zinc-800 hover:border-cyan-500/50 p-4 flex flex-col justify-between transition-all duration-300 shadow-lg"
+            >
+              <div>
+                {/* Image & Marketplace Tag */}
+                <div className="relative aspect-square rounded-xl overflow-hidden bg-zinc-900 mb-3 border border-zinc-800">
+                  <img
+                    src={product.image_url}
+                    alt={product.product_name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute top-2 left-2 flex items-center gap-1">
+                    <span className="text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded bg-black/80 backdrop-blur-md text-white border border-white/10">
+                      {product.marketplace}
+                    </span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500 text-black">
+                      +{product.commission_rate}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteProduct(product)}
+                    title="ลบสินค้า"
+                    className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 text-zinc-400 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-              </div>
 
-              {/* Title & Brand */}
-              <div className="text-[11px] text-zinc-400 font-mono">{product.brand}</div>
-              <h3 className="text-sm font-bold text-white line-clamp-2 mt-0.5 group-hover:text-cyan-300 transition-colors">
-                {product.product_name}
-              </h3>
+                {/* Title & Brand */}
+                <div className="text-[11px] text-zinc-400 font-mono">{product.brand}</div>
+                <h3 className="text-sm font-bold text-white line-clamp-2 mt-0.5 group-hover:text-cyan-300 transition-colors">
+                  {product.product_name}
+                </h3>
 
-              {/* Price & Commission Calculation */}
-              <div className="mt-3 p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800/80 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-zinc-400">ราคาขาย:</span>
-                  <div className="text-right">
-                    <span className="text-sm font-extrabold text-white font-mono">{product.price}</span>
-                    {product.original_price && (
-                      <span className="text-[10px] text-zinc-500 line-through ml-1.5 font-mono">
-                        {product.original_price}
-                      </span>
-                    )}
+                {/* Price & Commission Calculation */}
+                <div className="mt-3 p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800/80 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-zinc-400">ราคาขาย:</span>
+                    <div className="text-right">
+                      <span className="text-sm font-extrabold text-white font-mono">{product.price}</span>
+                      {product.original_price && (
+                        <span className="text-[10px] text-zinc-500 line-through ml-1.5 font-mono">
+                          {product.original_price}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-zinc-800 text-[11px]">
+                    <span className="text-emerald-400 font-medium">คอมมิชชันต่อชิ้น:</span>
+                    <span className="font-mono font-bold text-emerald-400">
+                      ~฿{Number(product.estimated_commission_thb).toFixed(2)}
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-zinc-800 text-[11px]">
-                  <span className="text-emerald-400 font-medium">คอมมิชชันต่อชิ้น:</span>
-                  <span className="font-mono font-bold text-emerald-400">
-                    ~฿{product.estimated_commission_thb.toFixed(2)}
-                  </span>
+                {/* Conversion Stats */}
+                <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+                  <span>ขายแล้ว {product.sold_count}</span>
+                  <span className="text-cyan-400 font-semibold">CVR {product.conversion_rate_percent}%</span>
                 </div>
               </div>
 
-              {/* Conversion Stats */}
-              <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-                <span>ขายแล้ว {product.sold_count}</span>
-                <span className="text-cyan-400 font-semibold">CVR {product.conversion_rate_percent}%</span>
+              {/* Actions Bar */}
+              <div className="mt-4 pt-3 border-t border-zinc-800 space-y-2">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => setActiveProductForLink(product)}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>ลิงก์ Sub-ID</span>
+                  </button>
+                  <button
+                    onClick={() => setSelectedProductDetails(product)}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-purple-400" />
+                    <span>ดูรายละเอียด</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => handleSendToContentStudio(product)}
+                    className="px-2.5 py-2 rounded-xl bg-purple-600/90 hover:bg-purple-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>เขียนสคริปต์</span>
+                  </button>
+                  <button
+                    onClick={() => handleSendToVideoStudio(product)}
+                    className="px-2.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center justify-center gap-1 shadow-md shadow-cyan-500/10 cursor-pointer"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>สร้างคลิป 9:16</span>
+                  </button>
+                </div>
               </div>
             </div>
+          ))}
+        </div>
+      )}
 
-            {/* Actions Bar */}
-            <div className="mt-4 pt-3 border-t border-zinc-800 space-y-2">
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  onClick={() => setActiveProductForLink(product)}
-                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors"
-                >
-                  <Link2 className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>ลิงก์ Sub-ID</span>
-                </button>
-                <button
-                  onClick={() => setSelectedProductDetails(product)}
-                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors"
-                >
-                  <Eye className="w-3.5 h-3.5 text-purple-400" />
-                  <span>ดูรายละเอียด</span>
-                </button>
-              </div>
-
+      {/* Add Product Modal */}
+      {addModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateProduct}
+            className="bg-[#12131C] border border-cyan-500/30 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between pb-3 border-b border-zinc-800">
+              <h3 className="text-base font-bold text-white">เพิ่มสินค้า Affiliate ใหม่ลงแคตตาล็อก</h3>
               <button
-                onClick={() => handleSendToVideoStudio(product)}
-                className="w-full px-3 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/10 cursor-pointer"
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="text-zinc-500 hover:text-white p-1 cursor-pointer"
               >
-                <Video className="w-3.5 h-3.5" />
-                <span>ผลิตวิดีโอ 9:16 ด้วย AI</span>
+                <X className="w-5 h-5" />
               </button>
             </div>
-          </div>
-        ))}
-      </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="text-zinc-300 font-medium">ชื่อสินค้า *</label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="เช่น เครื่องดูดฝุ่นไร้สายพลังสูง..."
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-zinc-300 font-medium">แบรนด์ / ร้านค้า</label>
+                  <input
+                    type="text"
+                    value={newBrand}
+                    onChange={(e) => setNewBrand(e.target.value)}
+                    placeholder="เช่น Dyson / Xiaomi"
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-300 font-medium">ตลาด (Marketplace)</label>
+                  <select
+                    value={newMarketplace}
+                    onChange={(e) => setNewMarketplace(e.target.value as MarketplaceType)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                  >
+                    <option value="shopee">Shopee</option>
+                    <option value="lazada">Lazada</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-zinc-300 font-medium">ราคาขาย (THB)</label>
+                  <input
+                    type="number"
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-300 font-medium">คอมมิชชัน (%)</label>
+                  <input
+                    type="number"
+                    value={newRate}
+                    onChange={(e) => setNewRate(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-300 font-medium">หมวดหมู่</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                  >
+                    {categories.filter((c) => c !== "all").map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-medium">ลิงก์สินค้า (Product URL)</label>
+                <input
+                  type="url"
+                  value={newLink}
+                  onChange={(e) => setNewLink(e.target.value)}
+                  placeholder="https://shopee.co.th/..."
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-medium">จุดเด่นสินค้า (1 ข้อต่อบรรทัด)</label>
+                <textarea
+                  rows={2}
+                  value={newBenefitsText}
+                  onChange={(e) => setNewBenefitsText(e.target.value)}
+                  placeholder="น้ำหนักเบาใช้งานง่าย&#10;ประหยัดไฟรับประกัน 1 ปี"
+                  className="w-full mt-1 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="px-5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold cursor-pointer"
+              >
+                {isSaving ? "กำลังบันทึก..." : "บันทึกสินค้าใหม่"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Sub-ID Affiliate Link Modal */}
       <AffiliateLinkModal
@@ -366,7 +516,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
               </div>
               <button
                 onClick={() => setSelectedProductDetails(null)}
-                className="text-zinc-500 hover:text-white p-1"
+                className="text-zinc-500 hover:text-white p-1 cursor-pointer"
               >
                 ✕
               </button>
@@ -401,7 +551,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-800">
               <button
                 onClick={() => setSelectedProductDetails(null)}
-                className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
+                className="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white cursor-pointer"
               >
                 ปิด
               </button>
@@ -411,7 +561,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                   setSelectedProductDetails(null);
                   handleSendToContentStudio(p);
                 }}
-                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>เขียนสคริปต์/แคปชัน AI</span>
@@ -422,7 +572,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                   setSelectedProductDetails(null);
                   handleSendToVideoStudio(p);
                 }}
-                className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Video className="w-3.5 h-3.5" />
                 <span>ผลิตวิดีโอ 9:16 ทันที</span>

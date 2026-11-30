@@ -187,6 +187,7 @@ export default function App() {
   const [portfolioSelectedProjectId, setPortfolioSelectedProjectId] = useState<
     string | undefined
   >(undefined);
+  const [navigationPayload, setNavigationPayload] = useState<any>(null);
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
   const [projects, setProjects] = useState<VideoProject[]>(INITIAL_DEMO_PROJECTS);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
@@ -205,6 +206,19 @@ export default function App() {
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [loginModalPlatform, setLoginModalPlatform] =
     useState<PlatformType>("tiktok");
+
+  const handleNavigateTo = useCallback((view: string, payload?: any) => {
+    if (payload !== undefined) {
+      setNavigationPayload(payload);
+    }
+    if (view === "fleet" || view === "api" || view === "fly_infra") {
+      setAdminSubTab(view as AdminSubTab);
+      setActiveView("admin");
+    } else {
+      setActiveView(view as ActiveView);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const handleOpenLoginModal = useCallback((plat: PlatformType = "tiktok") => {
     setLoginModalPlatform(plat);
@@ -769,15 +783,11 @@ export default function App() {
           {/* 1. Dashboard View (Business Overview, Revenue, CVR, Active Campaigns) */}
           {activeView === "dashboard" && (
             <DashboardView
-              onNavigateTo={(view) => {
-                if (view === "fleet" || view === "api" || view === "fly_infra") {
-                  setAdminSubTab(view as AdminSubTab);
-                  setActiveView("admin");
-                } else {
-                  setActiveView(view as ActiveView);
-                }
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              projects={projects}
+              posts={posts}
+              channels={channels}
+              autoPilot={autoPilot}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
@@ -785,10 +795,7 @@ export default function App() {
           {/* 2. Product Management View (Catalog, Deep Links, Commission) */}
           {activeView === "product_catalog" && (
             <ProductManagementView
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
@@ -796,26 +803,29 @@ export default function App() {
           {/* 3. AI Content Studio View (Multi-angle Scripts, Captions, Scene Breakdown) */}
           {activeView === "ai_content_studio" && (
             <AiContentStudioView
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              initialProductName={navigationPayload?.productName}
+              initialMarketplace={navigationPayload?.marketplace}
+              initialSellingPoints={navigationPayload?.sellingPoints}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
 
           {/* 4. Social Media Management View (TikTok, Instagram, YouTube, Facebook & Calendar) */}
           {activeView === "social_media" && (
-            <SocialMediaManagementView onNotify={notify} />
+            <SocialMediaManagementView
+              scheduledPosts={posts}
+              channels={channels}
+              onOpenLoginModal={handleOpenLoginModal}
+              onRefresh={loadAllData}
+              onNotify={notify}
+            />
           )}
 
           {/* 5. Campaign Management View (Lifecycle, Goals, ROI) */}
           {activeView === "campaigns" && (
             <CampaignManagementView
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
@@ -823,10 +833,11 @@ export default function App() {
           {/* 6. Auto-Pilot Workflow & Approval Queue View (Safety Gate, 9:16 Preview, Execution History) */}
           {activeView === "autopilot" && (
             <AutoPilotWorkflowView
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              autoPilot={autoPilot}
+              projects={projects}
+              posts={posts}
+              onRefresh={loadAllData}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
@@ -834,10 +845,8 @@ export default function App() {
           {/* 7. Comprehensive Analytics View (Clicks, Conversion, Hourly, CSV Export) */}
           {activeView === "analytics" && (
             <AnalyticsComprehensiveView
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTo={handleNavigateTo}
+              onNavigateToStudio={() => handleNavigateTo("pipeline")}
               onNotify={notify}
             />
           )}
@@ -846,25 +855,14 @@ export default function App() {
           {activeView === "project_ops" && (
             <ProjectOperationsDashboard
               onNotify={notify}
-              onNavigateTo={(view) => {
-                setActiveView(view as ActiveView);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTo={handleNavigateTo}
             />
           )}
 
           {/* Showcase Section: Product Page Showcase (4 ระบบ) */}
           {activeView === "products" && (
             <ProductPageShowcase
-              onNavigateTo={(view) => {
-                if (view === "fleet" || view === "api" || view === "fly_infra") {
-                  setAdminSubTab(view);
-                  setActiveView("admin");
-                } else {
-                  setActiveView(view as ActiveView);
-                }
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTo={handleNavigateTo}
               onNotify={notify}
             />
           )}
@@ -874,6 +872,7 @@ export default function App() {
               projects={projects}
               posts={posts}
               channels={channels}
+              initialProduct={navigationPayload}
               onRefresh={loadAllData}
               onNotify={notify}
               onOpenLoginModal={handleOpenLoginModal}

@@ -1,24 +1,15 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   TrendingUp,
   MousePointerClick,
   DollarSign,
-  ShoppingBag,
   Percent,
   Download,
-  Calendar,
-  Layers,
   ArrowUpRight,
-  Filter,
   BarChart3,
-  Clock,
-  ExternalLink,
-  ChevronRight,
-  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   XAxis,
@@ -26,89 +17,120 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
-  LineChart,
-  Line,
 } from "recharts";
+import { apiClient } from "../services/apiClient";
+import { CampaignRecord } from "../types";
 
 interface AnalyticsComprehensiveViewProps {
   onNotify: (msg: string) => void;
+  onNavigateTo?: (view: string) => void;
   onNavigateToStudio?: () => void;
 }
 
-const HOURLY_CLICK_DATA = [
-  { hour: "00:00", clicks: 310, conversions: 18 },
-  { hour: "04:00", clicks: 120, conversions: 6 },
-  { hour: "08:00", clicks: 1450, conversions: 110 },
-  { hour: "12:00", clicks: 2840, conversions: 215 },
-  { hour: "16:00", clicks: 2100, conversions: 140 },
-  { hour: "18:00", clicks: 3950, conversions: 312 },
-  { hour: "20:00", clicks: 4890, conversions: 405 },
-  { hour: "22:00", clicks: 3150, conversions: 240 },
-];
+interface HourlyPoint {
+  hour: string;
+  clicks: number;
+  conversions: number;
+}
 
-const PLATFORM_CLICK_SHARE = [
-  { platform: "TikTok Shop", clicks: 9840, share: "52.3%", ctr: "8.4%", conversion: 684 },
-  { platform: "YouTube Shorts", clicks: 4120, share: "21.9%", ctr: "6.8%", conversion: 280 },
-  { platform: "Instagram Reels", clicks: 3250, share: "17.3%", ctr: "5.9%", conversion: 195 },
-  { platform: "Facebook Page", clicks: 1600, share: "8.5%", ctr: "4.8%", conversion: 125 },
-];
-
-const CAMPAIGN_COMPARISON_DATA = [
-  {
-    name: "11.11 เครื่องครัวทองเหลือง",
-    impressions: "142,000",
-    clicks: "9,800",
-    ctr: "6.9%",
-    orders: 420,
-    cvr: "4.28%",
-    spend: "฿2,500",
-    commission: "฿14,250",
-    roi: "+470%",
-  },
-  {
-    name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี",
-    impressions: "98,000",
-    clicks: "6,400",
-    ctr: "6.5%",
-    orders: 280,
-    cvr: "4.37%",
-    spend: "฿3,000",
-    commission: "฿18,400",
-    roi: "+513%",
-  },
-  {
-    name: "ไมค์ไวเลส AI ไลฟ์สด",
-    impressions: "88,400",
-    clicks: "5,200",
-    ctr: "5.8%",
-    orders: 215,
-    cvr: "4.13%",
-    spend: "฿2,000",
-    commission: "฿11,200",
-    roi: "+460%",
-  },
-];
+interface PlatformRow {
+  platform: string;
+  label: string;
+  views: number;
+  clicks: number;
+  ctr: number;
+  conversions: number;
+  share?: string;
+  growth_rate: string;
+}
 
 export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProps> = ({
   onNotify,
+  onNavigateTo,
   onNavigateToStudio,
 }) => {
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
-  const [activeMetric, setActiveMetric] = useState<"clicks" | "revenue" | "conversion">("clicks");
+  const [isLoading, setIsLoading] = useState(true);
+  const [hourlyData, setHourlyData] = useState<HourlyPoint[]>([]);
+  const [platformData, setPlatformData] = useState<PlatformRow[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
+  const [totals, setTotals] = useState({
+    total_clicks: 0,
+    total_estimated_commission: 0,
+    total_conversions: 0,
+    overall_conversion_rate: 0,
+  });
+
+  const loadAnalytics = useCallback(async (range: "7d" | "30d") => {
+    setIsLoading(true);
+    try {
+      const res = await apiClient.analytics.getPerformance(range);
+      if (res.totals) {
+        setTotals({
+          total_clicks: res.totals.total_clicks,
+          total_estimated_commission: res.totals.total_estimated_commission,
+          total_conversions: res.totals.total_conversions,
+          overall_conversion_rate: res.totals.overall_conversion_rate,
+        });
+      }
+      if (Array.isArray(res.hourly_distribution)) {
+        setHourlyData(res.hourly_distribution);
+      }
+      if (Array.isArray(res.platform_breakdown)) {
+        setPlatformData(res.platform_breakdown);
+      }
+      if (Array.isArray(res.campaigns)) {
+        setCampaigns(res.campaigns);
+      }
+    } catch (err: any) {
+      onNotify(err?.message || "ไม่สามารถโหลดข้อมูลวิเคราะห์ผลได้");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    loadAnalytics(timeRange);
+  }, [timeRange, loadAnalytics]);
+
+  const totalBudget = campaigns.reduce((acc, c) => acc + (c.budget_thb || 0), 0);
+  const totalCampaignComm = campaigns.reduce((acc, c) => acc + (c.actual_commission_thb || 0), 0);
+  const overallRoi = totalBudget > 0 ? Math.round(((totalCampaignComm - totalBudget) / totalBudget) * 100) : 0;
+  const avgPerOrder =
+    totals.total_conversions > 0
+      ? Math.round(totals.total_estimated_commission / totals.total_conversions)
+      : 0;
+
+  const peakWindow =
+    hourlyData.length > 0
+      ? hourlyData.reduce((best, curr) => (curr.clicks > best.clicks ? curr : best), hourlyData[0]).hour
+      : "20:00";
 
   const handleExportCSV = () => {
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      "Hour,Clicks,Conversions\n" +
-      HOURLY_CLICK_DATA.map((e) => `${e.hour},${e.clicks},${e.conversions}`).join("\n");
-    const encodedUri = encodeURI(csvContent);
+    const lines: string[] = [];
+    lines.push("Section,Name/Hour,Clicks,Conversions,Commission(THB),ROI(%)");
+    hourlyData.forEach((h) => {
+      lines.push(`Hourly,"${h.hour}",${h.clicks},${h.conversions},0,0`);
+    });
+    platformData.forEach((p) => {
+      lines.push(`Platform,"${p.label}",${p.clicks},${p.conversions},0,0`);
+    });
+    campaigns.forEach((c) => {
+      lines.push(
+        `Campaign,"${c.name.replace(/"/g, '""')}",${c.total_clicks},${c.total_conversions},${c.actual_commission_thb},${c.roi_percent}`
+      );
+    });
+
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `voom_analytics_report_${timeRange}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onNotify("ส่งออกรายงานการวิเคราะห์ (CSV) เรียบร้อยแล้ว");
+    URL.revokeObjectURL(url);
+    onNotify(`ส่งออกรายงานการวิเคราะห์ (${timeRange}) เป็น CSV เรียบร้อยแล้ว`);
   };
 
   return (
@@ -128,7 +150,35 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800 text-xs">
+            <button
+              onClick={() => setTimeRange("7d")}
+              className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                timeRange === "7d" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              7 วันล่าสุด
+            </button>
+            <button
+              onClick={() => setTimeRange("30d")}
+              className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                timeRange === "30d" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              30 วันล่าสุด
+            </button>
+          </div>
+
+          <button
+            onClick={() => loadAnalytics(timeRange)}
+            disabled={isLoading}
+            className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoading ? "animate-spin" : ""}`} />
+            <span>รีเฟรช</span>
+          </button>
+
           <button
             onClick={handleExportCSV}
             className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -136,6 +186,15 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
             <Download className="w-3.5 h-3.5 text-cyan-400" />
             <span>ส่งออก CSV</span>
           </button>
+
+          {onNavigateToStudio && (
+            <button
+              onClick={() => onNavigateToStudio()}
+              className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-black text-xs font-bold transition-colors cursor-pointer"
+            >
+              สร้างคลิปเพิ่ม
+            </button>
+          )}
         </div>
       </div>
 
@@ -146,10 +205,12 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
             <span>ยอดคลิกทั้งหมด (Total Clicks)</span>
             <MousePointerClick className="w-4 h-4 text-cyan-400" />
           </div>
-          <div className="text-2xl font-black text-white font-mono mt-2">18,810</div>
+          <div className="text-2xl font-black text-white font-mono mt-2">
+            {totals.total_clicks.toLocaleString()}
+          </div>
           <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-1 font-semibold">
             <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>+14.2% เทียบกับสัปดาห์ก่อน</span>
+            <span>ช่วง {timeRange === "7d" ? "7 วันล่าสุด" : "30 วันล่าสุด"}</span>
           </p>
         </div>
 
@@ -158,9 +219,11 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
             <span>คอมมิชชันสุทธิ (Net Earnings)</span>
             <DollarSign className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-emerald-400 font-mono mt-2">฿38,520</div>
+          <div className="text-2xl font-black text-emerald-400 font-mono mt-2">
+            ฿{totals.total_estimated_commission.toLocaleString()}
+          </div>
           <p className="text-[11px] text-zinc-400 mt-1 font-mono">
-            ค่าเฉลี่ย ฿30.00 ต่อออเดอร์
+            ค่าเฉลี่ย ฿{avgPerOrder.toLocaleString()} ต่อออเดอร์ ({totals.total_conversions.toLocaleString()} ออเดอร์)
           </p>
         </div>
 
@@ -169,9 +232,11 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
             <span>Conversion Rate รวม</span>
             <Percent className="w-4 h-4 text-purple-400" />
           </div>
-          <div className="text-2xl font-black text-purple-400 font-mono mt-2">6.82%</div>
+          <div className="text-2xl font-black text-purple-400 font-mono mt-2">
+            {totals.overall_conversion_rate}%
+          </div>
           <p className="text-[11px] text-zinc-400 mt-1">
-            สูงกว่าเกณฑ์เฉลี่ยอุตสาหกรรม (3.5%)
+            คำนวณจากยอดคลิกและคำสั่งซื้อจริงในระบบ
           </p>
         </div>
 
@@ -180,9 +245,11 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
             <span>ROI รวมทุกแคมเปญ</span>
             <TrendingUp className="w-4 h-4 text-yellow-400" />
           </div>
-          <div className="text-2xl font-black text-yellow-400 font-mono mt-2">+481%</div>
+          <div className="text-2xl font-black text-yellow-400 font-mono mt-2">
+            +{overallRoi}%
+          </div>
           <p className="text-[11px] text-emerald-400 mt-1 font-semibold">
-            กำไรสุทธิ 4.8 เท่าของงบโปรโมต
+            งบรวม ฿{totalBudget.toLocaleString()} · คอมรวม ฿{totalCampaignComm.toLocaleString()}
           </p>
         </div>
       </div>
@@ -200,13 +267,13 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
           </div>
 
           <div className="text-xs font-mono text-cyan-400">
-            Peak Window: <strong className="text-white">18:00 - 21:30 น.</strong>
+            Peak Window: <strong className="text-white">{peakWindow} น.</strong>
           </div>
         </div>
 
         <div className="h-64 w-full pt-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={HOURLY_CLICK_DATA} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <BarChart data={hourlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#27272A" />
               <XAxis dataKey="hour" stroke="#71717A" fontSize={11} />
               <YAxis stroke="#71717A" fontSize={11} />
@@ -226,15 +293,15 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
         <div className="lg:col-span-5 p-6 rounded-2xl bg-[#11121A] border border-zinc-800 space-y-4">
           <h3 className="text-base font-bold text-white">สัดส่วนยอดคลิกแยกตามช่องทาง</h3>
           <div className="space-y-3">
-            {PLATFORM_CLICK_SHARE.map((item, idx) => (
+            {platformData.map((item, idx) => (
               <div key={idx} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800/80 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">{item.platform}</span>
-                  <span className="text-cyan-400 font-mono font-bold">{item.share}</span>
+                  <span className="font-bold text-white">{item.label}</span>
+                  <span className="text-cyan-400 font-mono font-bold">{item.share || item.growth_rate}</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-                  <span>{item.clicks.toLocaleString()} คลิก (CTR {item.ctr})</span>
-                  <span className="text-emerald-400 font-semibold">{item.conversion} ออเดอร์</span>
+                  <span>{item.clicks.toLocaleString()} คลิก (CTR {item.ctr}%)</span>
+                  <span className="text-emerald-400 font-semibold">{item.conversions.toLocaleString()} ออเดอร์</span>
                 </div>
               </div>
             ))}
@@ -243,7 +310,17 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
 
         {/* Campaign Comparison Table (7 Cols) */}
         <div className="lg:col-span-7 p-6 rounded-2xl bg-[#11121A] border border-zinc-800 space-y-4">
-          <h3 className="text-base font-bold text-white">ตารางเปรียบเทียบแคมเปญ (Campaign Comparison)</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-white">ตารางเปรียบเทียบแคมเปญ (Campaign Comparison)</h3>
+            {onNavigateTo && (
+              <button
+                onClick={() => onNavigateTo("campaigns")}
+                className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer"
+              >
+                จัดการแคมเปญ
+              </button>
+            )}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -256,17 +333,30 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/60 font-mono">
-                {CAMPAIGN_COMPARISON_DATA.map((row, i) => (
-                  <tr key={i} className="hover:bg-zinc-800/30">
-                    <td className="py-3 px-3 font-bold text-white font-sans">{row.name}</td>
-                    <td className="py-3 px-3 text-cyan-300">{row.ctr}</td>
-                    <td className="py-3 px-3 text-purple-300">{row.cvr}</td>
-                    <td className="py-3 px-3 text-zinc-300">
-                      {row.spend} / <strong className="text-emerald-400">{row.commission}</strong>
-                    </td>
-                    <td className="py-3 px-3 font-bold text-emerald-400">{row.roi}</td>
-                  </tr>
-                ))}
+                {campaigns.map((camp) => {
+                  const ctr =
+                    camp.total_impressions > 0
+                      ? ((camp.total_clicks / camp.total_impressions) * 100).toFixed(1)
+                      : "0.0";
+                  const cvr =
+                    camp.total_clicks > 0
+                      ? ((camp.total_conversions / camp.total_clicks) * 100).toFixed(2)
+                      : "0.00";
+                  return (
+                    <tr key={camp.id} className="hover:bg-zinc-800/30">
+                      <td className="py-3 px-3 font-bold text-white font-sans">{camp.name}</td>
+                      <td className="py-3 px-3 text-cyan-300">{ctr}%</td>
+                      <td className="py-3 px-3 text-purple-300">{cvr}%</td>
+                      <td className="py-3 px-3 text-zinc-300">
+                        ฿{camp.budget_thb.toLocaleString()} /{" "}
+                        <strong className="text-emerald-400">
+                          ฿{camp.actual_commission_thb.toLocaleString()}
+                        </strong>
+                      </td>
+                      <td className="py-3 px-3 font-bold text-emerald-400">+{camp.roi_percent}%</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

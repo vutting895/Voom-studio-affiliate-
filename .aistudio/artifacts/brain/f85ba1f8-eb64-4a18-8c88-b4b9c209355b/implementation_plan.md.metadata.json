@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan for syncing core database state with git repository, initializing git repository, adding git-tracked core database state snapshot persistence, and git sync endpoints.",
-  "updatedAt": "2026-11-02T18:14:05.976853381Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

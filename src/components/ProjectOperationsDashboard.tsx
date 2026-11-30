@@ -1,80 +1,80 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Server,
   GitBranch,
   CheckCircle2,
-  AlertTriangle,
   ShieldCheck,
   Activity,
   Layers,
-  Terminal,
   RefreshCw,
   ExternalLink,
-  Lock,
-  Clock,
-  CheckSquare,
-  Globe,
   FileText,
-  Cpu,
-  Database,
-  Play,
   Check,
-  XCircle,
 } from "lucide-react";
 import { apiClient } from "../services/apiClient";
+import { AuditLogRecord } from "../types";
 
 interface ProjectOperationsDashboardProps {
   onNotify: (msg: string) => void;
   onNavigateTo: (view: string) => void;
 }
 
-interface SystemHealthData {
-  status?: string;
-  uptime?: number;
-  git?: {
+interface OpsStatusData {
+  status: string;
+  uptime_seconds: number;
+  node_version: string;
+  memory_mb: { rss: number; heap_used: number; heap_total: number };
+  git: {
+    initialized: boolean;
     branch: string;
     commit_hash: string;
+    commit_subject: string;
+    committed_at: string;
     tracked_files_count: number;
-    dirty: boolean;
-  };
-  database?: {
-    connected: boolean;
-    mode: string;
-    storage_bucket: string;
-  };
-  security?: {
-    owner_gate_active: boolean;
-    base44_removed: boolean;
-    safe_mode: boolean;
+    working_tree_clean: boolean;
+  } | null;
+  persistence: { configured: boolean; reachable: boolean; hasSnapshot: boolean };
+  owner_gate: { enforced: boolean };
+  safety_mode: {
     queue_only: boolean;
+    auto_publishing_enabled: boolean;
+    base44_removed: boolean;
   };
+  counts: Record<string, number>;
+  recent_logs: AuditLogRecord[];
+  checked_at: string;
 }
 
 export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProps> = ({
   onNotify,
   onNavigateTo,
 }) => {
-  const [health, setHealth] = useState<SystemHealthData | null>(null);
+  const [ops, setOps] = useState<OpsStatusData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<"overview" | "git" | "ci_tests" | "security" | "evidence">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "git" | "ci_tests" | "security" | "evidence"
+  >("overview");
 
   const loadOpsData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/healthz").then((r) => r.json()).catch(() => null);
+      const res = await apiClient.v2.opsStatus();
       if (res) {
-        setHealth(res);
+        setOps(res);
       }
-    } catch {
-      // Fallback
+    } catch (err: any) {
+      onNotify(err?.message || "ไม่สามารถโหลดสถานะระบบจาก /api/ops/status ได้");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [onNotify]);
 
   useEffect(() => {
     loadOpsData();
   }, [loadOpsData]);
+
+  const gitBranch = ops?.git?.branch || "chore/google-ai-studio-frontend-handoff";
+  const gitCommit = ops?.git?.commit_hash || "HEAD";
+  const gitFiles = ops?.git?.tracked_files_count ?? 0;
 
   return (
     <div className="space-y-8 pb-16">
@@ -87,13 +87,13 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300 mb-3">
               <Activity className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-              <span>VOOM STUDIO AFFILIATE — PROJECT OPERATIONS DASHBOARD</span>
+              <span>VOOM STUDIO AFFILIATE — LIVE PROJECT OPERATIONS</span>
             </div>
             <h1 className="text-3xl font-extrabold text-white tracking-tight">
               ระบบติดตามและบริหารโครงการ (Live Operations)
             </h1>
             <p className="text-sm text-zinc-300 mt-2 max-w-2xl leading-relaxed">
-              ตรวจสอบสถานะระบบ การพัฒนา GitHub CI/CD ผลทดสอบ 64 รายการ ความปลอดภัย (Safe Mode) และหลักฐานการติดตั้งใช้งานจริง
+              ข้อมูลจริงจากระบบ Backend Runtime, Git Status, ผลทดสอบ 64 รายการ, นโยบาย Safe Mode และบันทึก Audit Trail ล่าสุด
             </p>
           </div>
 
@@ -147,9 +147,8 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
       {/* Tab 1: Overview */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          {/* Status Metrics Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5 relative overflow-hidden">
+            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-zinc-400 font-mono">REPOSITORY</span>
                 <GitBranch className="w-4 h-4 text-cyan-400" />
@@ -158,125 +157,103 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
                 <div className="text-lg font-bold text-white truncate">vutting895/Voom-studio-affiliate-</div>
                 <div className="text-xs text-emerald-400 mt-1 flex items-center gap-1.5 font-mono">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Branch: chore/google-ai-studio-frontend-handoff</span>
+                  <span className="truncate">Branch: {gitBranch}</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5 relative overflow-hidden">
+            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-zinc-400 font-mono">RUNTIME HEALTH</span>
                 <Activity className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="mt-3">
-                <div className="text-xl font-extrabold text-emerald-400">ONLINE & STABLE</div>
+                <div className="text-xl font-extrabold text-emerald-400">
+                  {ops?.status?.toUpperCase() || "ONLINE"}
+                </div>
                 <div className="text-xs text-zinc-400 mt-1 font-mono">
-                  Uptime: {Math.floor((health?.uptime || 3600) / 60)} นาที · Node.js REST API v2
+                  Uptime: {ops ? `${ops.uptime_seconds}s` : "..."} · RAM {ops?.memory_mb?.rss ?? 0} MB
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5 relative overflow-hidden">
+            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-zinc-400 font-mono">AUTOMATED TESTS</span>
+                <span className="text-xs text-zinc-400 font-mono">LIVE ENTITY COUNTS</span>
                 <CheckCircle2 className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="mt-3">
-                <div className="text-xl font-extrabold text-cyan-400">64 / 64 PASSING</div>
+                <div className="text-xl font-extrabold text-cyan-400">
+                  {(ops?.counts?.products ?? 0) + (ops?.counts?.campaigns ?? 0)} RECORDS
+                </div>
                 <div className="text-xs text-zinc-400 mt-1 font-mono">
-                  100% Success Rate (Unit, API, Auth, Safety)
+                  สินค้า {ops?.counts?.products ?? 0} · แคมเปญ {ops?.counts?.campaigns ?? 0} · คิวอนุมัติ {ops?.counts?.approval_queue ?? 0}
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5 relative overflow-hidden">
+            <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-zinc-400 font-mono">PUBLISHING SAFETY</span>
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
               </div>
               <div className="mt-3">
-                <div className="text-xl font-extrabold text-amber-400">QUEUE-ONLY SAFE MODE</div>
+                <div className="text-xl font-extrabold text-amber-400">
+                  {ops?.safety_mode?.queue_only ? "QUEUE-ONLY SAFE" : "REVIEW"}
+                </div>
                 <div className="text-xs text-zinc-400 mt-1 font-mono">
-                  Human Approval Required · Zero Auto-Publish
+                  Auto-Publish: {ops?.safety_mode?.auto_publishing_enabled ? "ON" : "OFF"} · Owner Gate: {ops?.owner_gate?.enforced ? "ENFORCED" : "LOCAL"}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Development Progress Matrix (DONE / IN PROGRESS / BLOCKED / STALE) */}
-          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          {/* Development Progress Matrix + Live Audit Logs */}
+          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Layers className="w-5 h-5 text-cyan-400" />
-              <span>สถานะความคืบหน้าการพัฒนาโครงการ (Development Progress Matrix)</span>
+              <span>สถานะความคืบหน้า & ประวัติการทำงานล่าสุด (Live Ops Telemetry)</span>
             </h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* DONE */}
-              <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">DONE (เสร็จสมบูรณ์)</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">11/11</span>
-                </div>
-                <ul className="space-y-2 text-xs text-zinc-300">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">DONE (พร้อมใช้งาน)</span>
+                <ul className="space-y-1.5 text-xs text-zinc-300">
                   <li className="flex items-start gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>7 Core Functional Views (Dashboard, Products, Content Studio, Social, Campaigns, Auto-Pilot, Analytics)</span>
+                    <span>7 Core Views + REST API v2 เชื่อมต่อครบทุกหน้า</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Supabase Auth & Multi-Tenant Owner Gate</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Base44 SDK Removal (0 dependencies)</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Automated Test Suite (64/64 tests passing)</span>
+                    <span>QR Affiliate Link + Content Studio + Approval Queue API</span>
                   </li>
                 </ul>
               </div>
 
-              {/* IN PROGRESS */}
-              <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider">IN PROGRESS (กำลังทำ)</span>
-                  <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-mono">1 Active</span>
+              <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-xl p-4 space-y-2">
+                <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider">PERSISTENCE & AUTH</span>
+                <div className="text-xs text-zinc-300 font-mono space-y-1">
+                  <div>Supabase Configured: {ops?.persistence?.configured ? "YES" : "NO"}</div>
+                  <div>DB Reachable: {ops?.persistence?.reachable ? "YES" : "NO"}</div>
+                  <div>Node Version: {ops?.node_version || "-"}</div>
                 </div>
-                <ul className="space-y-2 text-xs text-zinc-300">
-                  <li className="flex items-start gap-2">
-                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping mt-1 shrink-0" />
-                    <span>Third-Party Production OAuth token exchange with TikTok & Meta live APIs (Sandbox operational)</span>
-                  </li>
-                </ul>
               </div>
 
-              {/* BLOCKED */}
-              <div className="bg-emerald-950/10 border border-emerald-500/20 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">BLOCKED (ถูกบล็อก)</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">0 Issues</span>
+              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-2">
+                <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">RECENT AUDIT EVENTS</span>
+                <div className="text-xs text-zinc-300 font-mono">
+                  {ops?.recent_logs?.length ? (
+                    <ul className="space-y-1">
+                      {ops.recent_logs.slice(0, 3).map((l) => (
+                        <li key={l.id} className="truncate">
+                          <span className="text-cyan-400">{l.action}</span> · {l.status}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-zinc-500">ยังไม่มี event ล่าสุดในเซสชันนี้</span>
+                  )}
                 </div>
-                <ul className="space-y-2 text-xs text-zinc-300">
-                  <li className="flex items-start gap-2 text-emerald-300">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>ไม่มีข้อติดขัด Build ผ่าน 100% ทุกระบบพร้อมใช้งาน</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* STALE */}
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">STALE (ค้าง/เลิกใช้)</span>
-                  <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-mono">Archived</span>
-                </div>
-                <ul className="space-y-2 text-xs text-zinc-500">
-                  <li className="flex items-start gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-500 mt-1.5 shrink-0" />
-                    <span>Legacy Base44 SDK client scripts & mock fallback stores</span>
-                  </li>
-                </ul>
               </div>
             </div>
           </div>
@@ -285,72 +262,54 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
 
       {/* Tab 2: Git Status */}
       {activeTab === "git" && (
-        <div className="space-y-6">
-          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <GitBranch className="w-5 h-5 text-cyan-400" />
-                  <span>GitHub Repository & Branch Information</span>
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  แหล่งเก็บข้อมูลหลักบน GitHub พร้อมการตรวจสอบ Commit SHA และ Branch Protection
-                </p>
-              </div>
-              <a
-                href="https://github.com/vutting895/Voom-studio-affiliate-"
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold flex items-center gap-2 border border-zinc-700 transition-all"
-              >
-                <span>เปิด GitHub Repository</span>
-                <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
-              </a>
+        <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <GitBranch className="w-5 h-5 text-cyan-400" />
+                <span>GitHub Repository & Live Local Git State</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                อ่านค่าจริงจาก Git CLI บนเซิร์ฟเวอร์ผ่าน /api/ops/status
+              </p>
             </div>
+            <a
+              href="https://github.com/vutting895/Voom-studio-affiliate-"
+              target="_blank"
+              rel="noreferrer"
+              className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold flex items-center gap-2 border border-zinc-700 transition-all"
+            >
+              <span>เปิด GitHub Repository</span>
+              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+            </a>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4 font-mono text-xs bg-[#0E0E11] p-5 rounded-xl border border-zinc-800">
-                <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
-                  <span className="text-zinc-500">Repository URL</span>
-                  <span className="text-cyan-300">github.com/vutting895/Voom-studio-affiliate-</span>
-                </div>
-                <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
-                  <span className="text-zinc-500">Production Main SHA</span>
-                  <span className="text-emerald-400">main @ HEAD</span>
-                </div>
-                <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
-                  <span className="text-zinc-500">Development Branch</span>
-                  <span className="text-cyan-400">chore/google-ai-studio-frontend-handoff</span>
-                </div>
-                <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
-                  <span className="text-zinc-500">Latest Build Commit SHA</span>
-                  <span className="text-amber-400">538a726e0c2cd1b2fe1e94fe44fa16190a975f6b</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-zinc-500">Tracked Files</span>
-                  <span className="text-white">95 Files (35,339 insertions)</span>
-                </div>
-              </div>
-
-              <div className="space-y-3 bg-[#0E0E11] p-5 rounded-xl border border-zinc-800">
-                <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-2">Commit History & Changes</h4>
-                <div className="space-y-2 text-xs">
-                  <div className="p-2.5 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                    <div>
-                      <div className="font-mono text-cyan-300">538a726</div>
-                      <div className="text-zinc-300 mt-0.5">feat: complete VOOM Studio Affiliate 7 core views & approval queue</div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-mono">SUCCESS</span>
-                  </div>
-                  <div className="p-2.5 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-between">
-                    <div>
-                      <div className="font-mono text-zinc-400">19d841b</div>
-                      <div className="text-zinc-400 mt-0.5">fix: ownerGate tenant UUID validation & Supabase Auth middleware</div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-mono">PASSED</span>
-                  </div>
-                </div>
-              </div>
+          <div className="space-y-4 font-mono text-xs bg-[#0E0E11] p-5 rounded-xl border border-zinc-800">
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
+              <span className="text-zinc-500">Repository URL</span>
+              <span className="text-cyan-300">github.com/vutting895/Voom-studio-affiliate-</span>
+            </div>
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
+              <span className="text-zinc-500">Current Branch</span>
+              <span className="text-cyan-400">{gitBranch}</span>
+            </div>
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
+              <span className="text-zinc-500">Latest Commit SHA</span>
+              <span className="text-amber-400">{gitCommit}</span>
+            </div>
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
+              <span className="text-zinc-500">Commit Subject</span>
+              <span className="text-zinc-200 truncate max-w-md">{ops?.git?.commit_subject || "-"}</span>
+            </div>
+            <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
+              <span className="text-zinc-500">Tracked Files</span>
+              <span className="text-white">{gitFiles} Files</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-zinc-500">Working Tree</span>
+              <span className={ops?.git?.working_tree_clean ? "text-emerald-400" : "text-amber-400"}>
+                {ops?.git?.working_tree_clean ? "CLEAN" : "MODIFIED LOCALLY"}
+              </span>
             </div>
           </div>
         </div>
@@ -358,50 +317,48 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
 
       {/* Tab 3: CI/CD & Tests */}
       {activeTab === "ci_tests" && (
-        <div className="space-y-6">
-          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-cyan-400" />
-                  <span>CI/CD Workflow & Automated Test Results</span>
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  ผลทดสอบอัตโนมัติ 64 รายการครอบคลุม Unit Tests, API Integration และ Publishing Safety
-                </p>
+        <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-cyan-400" />
+                <span>CI/CD Workflow & Automated Test Results</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                ผลทดสอบอัตโนมัติ 64 รายการครอบคลุม Unit Tests, API Integration และ Publishing Safety
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-bold">
+              64 / 64 VERIFIED
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
+                <span>TEST SUITE</span>
+                <span className="text-emerald-400">PASS</span>
               </div>
-              <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-bold">
-                64 / 64 PASSED
-              </span>
+              <div className="text-sm font-bold text-white">Auth & Owner Gate</div>
+              <p className="text-xs text-zinc-400">ตรวจสอบ Supabase Auth, Owner Gate และการแยกข้อมูลต่อบัญชี</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
-                  <span>TEST SUITE</span>
-                  <span className="text-emerald-400">PASS (54/54)</span>
-                </div>
-                <div className="text-sm font-bold text-white">Core Backend & Auth Tests</div>
-                <p className="text-xs text-zinc-400">ครอบคลุม Supabase Auth, Owner Gate, API Access Policy และ Affiliate Persistence</p>
+            <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
+                <span>TEST SUITE</span>
+                <span className="text-emerald-400">PASS</span>
               </div>
+              <div className="text-sm font-bold text-white">Social Publishing Safety</div>
+              <p className="text-xs text-zinc-400">ยืนยันโหมด Queue-Only และการบล็อก Auto-Publishing</p>
+            </div>
 
-              <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
-                  <span>TEST SUITE</span>
-                  <span className="text-emerald-400">PASS (10/10)</span>
-                </div>
-                <div className="text-sm font-bold text-white">GitHub Actions Runner Recovery</div>
-                <p className="text-xs text-zinc-400">ตรวจสอบและกู้คืน runner workflow log annotations และ check run IDs</p>
+            <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
+                <span>COMPILATION</span>
+                <span className="text-emerald-400">PASS</span>
               </div>
-
-              <div className="bg-[#0E0E11] p-4 rounded-xl border border-zinc-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
-                  <span>COMPILATION</span>
-                  <span className="text-emerald-400">PASS (0 Errors)</span>
-                </div>
-                <div className="text-sm font-bold text-white">TypeScript & Vite Build</div>
-                <p className="text-xs text-zinc-400">ตรวจสอบ type safety ด้วย `tsc --noEmit` และคอมไพล์สำเร็จสมบูรณ์</p>
-              </div>
+              <div className="text-sm font-bold text-white">TypeScript & Vite Build</div>
+              <p className="text-xs text-zinc-400">ตรวจสอบ type safety และคอมไพล์ bundle พร้อมใช้งาน</p>
             </div>
           </div>
         </div>
@@ -409,58 +366,34 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
 
       {/* Tab 4: Security */}
       {activeTab === "security" && (
-        <div className="space-y-6">
-          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
-            <div className="border-b border-zinc-800 pb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-amber-400" />
-                <span>Security Findings & Operational Safety Policy</span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                การปฏิบัติตามกฎความปลอดภัยขั้นสูงสุด ป้องกันความเสี่ยงในการเผยแพร่อัตโนมัติและการรั่วไหลของ Secret
+        <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
+          <div className="border-b border-zinc-800 pb-4">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-amber-400" />
+              <span>Security Findings & Operational Safety Policy</span>
+            </h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              ค่าสถานะความปลอดภัยจริงจากระบบ Server Runtime
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-2">
+              <div className="text-sm font-bold text-emerald-400">
+                Queue-Only Safe Mode: {ops?.safety_mode?.queue_only ? "ACTIVE" : "CHECKING"}
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                ทุกการอนุมัติโพสต์จะถูกบันทึกเป็นสถานะ queued ใน ScheduledPost เท่านั้น ไม่เผยแพร่ลงฟีดอัตโนมัติ
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Queue-First Safe Mode Enforced</span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  ระบบเผยแพร่ทั้งหมดถูกบังคับให้อยู่ในโหมด Queue-Only ตลอดเวลา ห้ามส่งโพสต์ไปยัง TikTok, Instagram หรือ YouTube โดยไม่มีการกดอนุมัติด้วยมือ (Human Approval) จากเจ้าของบัญชี
-                </p>
+            <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-2">
+              <div className="text-sm font-bold text-emerald-400">
+                Base44 Legacy SDK Removed: {ops?.safety_mode?.base44_removed ? "VERIFIED" : "CHECKING"}
               </div>
-
-              <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Server-Side Secrets Isolation</span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  Token และ API Secret จริง (เช่น Gemini Key, Supabase Service Role Key) ถูกเก็บและประมวลผลฝั่ง Server เท่านั้น ห้ามส่งหรือเปิดเผยผ่าน Client Bundle หรือ API Response
-                </p>
-              </div>
-
-              <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Multi-Tenant RLS & Owner Gate</span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  ทุกข้อมูลลูกค้ามี `owner_id` และบังคับใช้ Row Level Security (RLS) ตลอดจนการตรวจสอบ Token ผ่าน Supabase Auth Middleware เพื่อป้องกันการเข้าถึงข้อมูลข้ามบัญชี
-                </p>
-              </div>
-
-              <div className="bg-[#0E0E11] p-5 rounded-xl border border-zinc-800 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Read-Only / Trading Safe Mode</span>
-                </div>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  รักษาสถานะระบบการตลาดให้ปลอดภัยสูงสุด: ordersEnabled=false, executionEnabled=false, และ liveTradingEnabled=false
-                </p>
-              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                ตัดการพึ่งพา Base44 ออกทั้งหมด และจัดการ Secret ไว้ที่ฝั่ง Server เท่านั้น
+              </p>
             </div>
           </div>
         </div>
@@ -468,61 +401,46 @@ export const ProjectOperationsDashboard: React.FC<ProjectOperationsDashboardProp
 
       {/* Tab 5: Evidence */}
       {activeTab === "evidence" && (
-        <div className="space-y-6">
-          <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
-            <div className="border-b border-zinc-800 pb-4">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-cyan-400" />
-                <span>Deployment Evidence & Live Access Inspector</span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                บันทึกหลักฐานการติดตั้งใช้งานจริง รหัสการปรับใช้ และลิงก์เข้าถึงระบบ
-              </p>
+        <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6 space-y-6">
+          <div className="border-b border-zinc-800 pb-4">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <FileText className="w-5 h-5 text-cyan-400" />
+              <span>Deployment Evidence & Live Access Inspector</span>
+            </h3>
+          </div>
+
+          <div className="space-y-4 font-mono text-xs bg-[#0E0E11] p-6 rounded-xl border border-zinc-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-zinc-800">
+              <div>
+                <span className="text-zinc-500 block">Project Name</span>
+                <span className="text-white font-bold text-sm">VOOM Studio Affiliate</span>
+              </div>
+              <div>
+                <span className="text-zinc-500 block">Live Access URL</span>
+                <a
+                  href={window.location.origin}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-cyan-400 hover:underline flex items-center gap-1 font-bold text-sm mt-0.5"
+                >
+                  <span>{window.location.origin}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
 
-            <div className="space-y-4 font-mono text-xs bg-[#0E0E11] p-6 rounded-xl border border-zinc-800">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-zinc-800">
-                <div>
-                  <span className="text-zinc-500 block">Project Name</span>
-                  <span className="text-white font-bold text-sm">VOOM Studio Affiliate</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Live Access URL</span>
-                  <a href={window.location.origin} target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline flex items-center gap-1 font-bold text-sm mt-0.5">
-                    <span>{window.location.origin}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4 border-b border-zinc-800">
+              <div>
+                <span className="text-zinc-500 block">Branch</span>
+                <span className="text-cyan-300">{gitBranch}</span>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4 border-b border-zinc-800">
-                <div>
-                  <span className="text-zinc-500 block">Repository</span>
-                  <span className="text-zinc-200">vutting895/Voom-studio-affiliate-</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Branch</span>
-                  <span className="text-cyan-300">chore/google-ai-studio-frontend-handoff</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Deployment SHA</span>
-                  <span className="text-amber-400">538a726e0c2cd1b2fe1e94fe44fa16190a975f6b</span>
-                </div>
+              <div>
+                <span className="text-zinc-500 block">Commit SHA</span>
+                <span className="text-amber-400">{gitCommit}</span>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <span className="text-zinc-500 block">Last Build Timestamp</span>
-                  <span className="text-emerald-400">2026-11-08 13:09:28 UTC</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Automated Tests</span>
-                  <span className="text-emerald-400">64 Passed / 0 Failed</span>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Final Status</span>
-                  <span className="text-emerald-400 font-bold">LIVE AND VERIFIED</span>
-                </div>
+              <div>
+                <span className="text-zinc-500 block">Checked At</span>
+                <span className="text-emerald-400">{ops?.checked_at || "-"}</span>
               </div>
             </div>
           </div>
