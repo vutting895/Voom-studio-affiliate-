@@ -1,15 +1,15 @@
 # Affiliate BU Learning Contract
 
-Status: Proposed BU contract — documentation only
+Status: Approved BU learning contract — runtime integration not yet implemented
 Owner: Affiliate BU
 Canonical repository: `vutting895/Voom-studio-affiliate-`
 Shared control plane: `vutting895/voom-core-brain-`
 
 ## 1. Purpose and boundary
 
-Affiliate participates in the VOOM shared governance lifecycle using the Core Brain's generic provenance, manifest, qualification and quality-gate contracts. Affiliate remains the sole owner of affiliate-specific data semantics, content policies, marketplace constraints, labels and acceptance criteria. Core Brain is not a training runtime. Datacenter currently documents NOVA-only research/training ownership; Affiliate execution through Datacenter is not yet approved or implemented.
+Affiliate participates in the VOOM shared governance lifecycle using Core Brain's generic provenance, manifest, qualification and quality-gate contracts. Affiliate remains the sole owner of Affiliate-specific data semantics, content policies, marketplace constraints, labels and acceptance criteria. Core Brain is not a training runtime. Under approved central Work Order `WO-2026-12-01-007`, Datacenter is the shared Learning Runtime target for Trading and Affiliate; however, BU membership/grants, tenant-plus-BU authorization and Affiliate runtime integration are not yet implemented.
 
-This is not a second AI Brain and does not authorize a live AI provider, marketplace connection, media worker, social OAuth flow, publishing action or training job. Do not create a separate Affiliate trainer. Affiliate Student training/evaluation remains blocked until Datacenter's scope is explicitly extended to multi-BU use and tenant/BU isolation is verified.
+This is not a second AI Brain and does not authorize a live AI provider, marketplace connection, media worker, social OAuth flow, publishing action or training job. Do not create a separate Affiliate trainer. Affiliate Student training/evaluation remains blocked until Datacenter's server-controlled BU grants, tenant/BU isolation, Affiliate-specific validators and audit controls are implemented and verified.
 
 ## 2. In-scope learning tasks
 
@@ -79,7 +79,7 @@ Any critical false product claim, missing mandatory disclosure, fabricated outco
 - Include critical-failure tests for fabricated product facts, unsupported claims, missing disclosure, invented marketplace state and false performance attribution.
 - Passing the Common Exam alone does not qualify a teacher for Affiliate tasks.
 - Affiliate Student distillation must wait for the approved 1,000-question dataset gate to be satisfied and QA-reviewed for the target task/domain. Do not borrow Trading examples to fill Affiliate dataset volume. If the per-task interpretation of the 1,000-example threshold has not been approved, record that as a blocking policy decision rather than silently pooling data.
-- Even after the dataset gate passes, no Affiliate training/evaluation job may run until Datacenter's multi-BU mandate, BU/tenant authorization, data isolation, resource quotas and audit boundaries are explicitly approved and tested.
+- Even after the dataset gate passes, no Affiliate training/evaluation job may run until Datacenter's multi-BU mandate is implemented through server-controlled BU authorization, tenant/BU data isolation, resource quotas and audit boundaries, with positive/negative tests on an exact revision.
 - Evaluate each Affiliate task on held-out, group-isolated data; compare with a documented baseline and retain model, dataset, prompt and evaluation hashes.
 
 ## 7. Outcome metrics
@@ -117,3 +117,8 @@ The repository's historical README contains legacy descriptions of Base44, marke
 ## 11. Explicit non-actions
 
 This document does not merge or deploy code, change databases, extend Datacenter's NOVA-only mandate, enable Base44/Firebase/Supabase integrations, provision credentials, call external AI or marketplace APIs, publish content, or start model training.
+
+
+## Shared runtime approval update
+
+Central Work Order `WO-2026-12-01-007` approves Affiliate as a target participant in the shared Datacenter Learning Runtime. This does not merge Affiliate into NOVA or transfer Affiliate domain ownership. Current Datacenter implementation is user-owner scoped only; Affiliate runtime access remains blocked pending a separately approved authorization implementation, tenant-plus-BU isolation tests, Affiliate-specific data validators and an approved authenticated gateway path.
