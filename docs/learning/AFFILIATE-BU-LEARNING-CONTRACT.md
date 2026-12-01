@@ -7,9 +7,9 @@ Shared control plane: `vutting895/voom-core-brain-`
 
 ## 1. Purpose and boundary
 
-Affiliate participates in the VOOM shared learning lifecycle using the Core Brain's generic provenance, manifest, qualification, quality-gate and evaluation contracts. Affiliate remains the sole owner of affiliate-specific data semantics, content policies, marketplace constraints, labels and acceptance criteria.
+Affiliate participates in the VOOM shared governance lifecycle using the Core Brain's generic provenance, manifest, qualification and quality-gate contracts. Affiliate remains the sole owner of affiliate-specific data semantics, content policies, marketplace constraints, labels and acceptance criteria. Core Brain is not a training runtime. Datacenter currently documents NOVA-only research/training ownership; Affiliate execution through Datacenter is not yet approved or implemented.
 
-This is not a second AI Brain and does not authorize a live AI provider, marketplace connection, media worker, social OAuth flow, publishing action or training job.
+This is not a second AI Brain and does not authorize a live AI provider, marketplace connection, media worker, social OAuth flow, publishing action or training job. Do not create a separate Affiliate trainer. Affiliate Student training/evaluation remains blocked until Datacenter's scope is explicitly extended to multi-BU use and tenant/BU isolation is verified.
 
 ## 2. In-scope learning tasks
 
@@ -79,6 +79,7 @@ Any critical false product claim, missing mandatory disclosure, fabricated outco
 - Include critical-failure tests for fabricated product facts, unsupported claims, missing disclosure, invented marketplace state and false performance attribution.
 - Passing the Common Exam alone does not qualify a teacher for Affiliate tasks.
 - Affiliate Student distillation must wait for the approved 1,000-question dataset gate to be satisfied and QA-reviewed for the target task/domain. Do not borrow Trading examples to fill Affiliate dataset volume. If the per-task interpretation of the 1,000-example threshold has not been approved, record that as a blocking policy decision rather than silently pooling data.
+- Even after the dataset gate passes, no Affiliate training/evaluation job may run until Datacenter's multi-BU mandate, BU/tenant authorization, data isolation, resource quotas and audit boundaries are explicitly approved and tested.
 - Evaluate each Affiliate task on held-out, group-isolated data; compare with a documented baseline and retain model, dataset, prompt and evaluation hashes.
 
 ## 7. Outcome metrics
@@ -105,6 +106,7 @@ The repository's historical README contains legacy descriptions of Base44, marke
 - [ ] Source/rights inventory reviewed for every proposed dataset.
 - [ ] Affiliate-specific schemas and validators implemented and tested.
 - [ ] Generic Core Brain contracts reused through a versioned interface.
+- [ ] Datacenter multi-BU learning-service scope explicitly approved; Affiliate is not permitted to self-provision a parallel trainer.
 - [ ] Tenant and BU isolation tested.
 - [ ] Product factuality, disclosure, claims, platform policy and outcome-integrity rubrics approved.
 - [ ] Representative permitted data collected; synthetic fixtures clearly marked and excluded from ground truth.
@@ -114,4 +116,4 @@ The repository's historical README contains legacy descriptions of Base44, marke
 
 ## 11. Explicit non-actions
 
-This document does not merge or deploy code, change databases, enable Base44/Firebase/Supabase integrations, provision credentials, call external AI or marketplace APIs, publish content, or start model training.
+This document does not merge or deploy code, change databases, extend Datacenter's NOVA-only mandate, enable Base44/Firebase/Supabase integrations, provision credentials, call external AI or marketplace APIs, publish content, or start model training.
