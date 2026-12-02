@@ -123,7 +123,6 @@ export const MarketplaceAffiliateModal: React.FC<
   const [subIdInput, setSubIdInput] = useState(
     MARKETPLACE_CONFIG[initialMarketplace].defaultSubId
   );
-  const [appKeyInput, setAppKeyInput] = useState("");
   const [customLinkInput, setCustomLinkInput] = useState("");
   const [customNameInput, setCustomNameInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -148,16 +147,19 @@ export const MarketplaceAffiliateModal: React.FC<
   useEffect(() => {
     if (!isOpen) return;
     const handleMessage = async (event: MessageEvent) => {
-      if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
+      if (event.origin === window.location.origin && event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
         const mp = event.data.marketplace as MarketplaceType;
         try {
           const resp = await authenticatedFetch("/api/marketplace/accounts");
           const data = await resp.json();
-          if (data.ok) {
+          const verified = data.ok && data.accounts?.some(
+            (account: any) => account.marketplace === mp && account.status === "connected"
+          );
+          if (verified) {
             onUpdated(data.accounts, data.products);
-            onNotify(
-              `ล็อกอิน ${MARKETPLACE_CONFIG[mp]?.shortLabel || mp.toUpperCase()} สำเร็จ! ดึงรายการสินค้าผ่าน Link Affiliate อัตโนมัติเรียบร้อย`
-            );
+            onNotify(`บัญชี ${MARKETPLACE_CONFIG[mp]?.shortLabel || mp.toUpperCase()} ได้รับการยืนยันจาก Backend แล้ว`);
+          } else {
+            onNotify("ยังไม่มีหลักฐานยืนยันการเชื่อมต่อบัญชีจากผู้ให้บริการ");
           }
         } catch {
           // ignore
@@ -186,13 +188,11 @@ export const MarketplaceAffiliateModal: React.FC<
           affiliate_id: affiliateIdInput.trim(),
           sub_id_tag: subIdInput.trim(),
           logged_in_email: emailInput.trim(),
-          app_key: appKeyInput.trim() || undefined,
-        }),
+          }),
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) throw new Error(data.error || "Marketplace login is unavailable");
       if (data.ok) {
-        setAppKeyInput("");
         onUpdated(data.accounts, data.products);
         onNotify(
           `เชื่อมต่อ ${cfg.shortLabel} (ID: ${affiliateIdInput.trim()}) สำเร็จ! ดึงรายการสินค้า Affiliate พร้อมรหัส Sub-ID (${subIdInput.trim()}) อัตโนมัติแล้ว`
@@ -505,20 +505,8 @@ export const MarketplaceAffiliateModal: React.FC<
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Open Platform App Key / API Token (Optional)
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={appKeyInput}
-                    onChange={(e) => setAppKeyInput(e.target.value)}
-                    placeholder="เว้นว่างได้หากล็อกอินผ่านบัญชีนายหน้าปกติ"
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
-                  />
-                </div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200">
+                ยังไม่รองรับการรับ App Key / API Token ในหน้านี้ ห้ามกรอกหรือส่ง Secret ผ่านฟอร์มนี้
               </div>
             </div>
 
