@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ExternalLink,
   ShoppingBag,
-  KeyRound,
   Mail,
   Tag,
   Sparkles,
@@ -649,3 +648,4 @@ export const MarketplaceAffiliateModal: React.FC<
     </div>
   );
 };
+
