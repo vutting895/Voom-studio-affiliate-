@@ -252,15 +252,13 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
-        onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
+      if (!res.ok || typeof data.video_url !== "string" || !data.video_url.trim()) {
+        setGeneratedVideoUrl(null);
+        onNotify(data.message || data.error || "ไม่สามารถสร้างวิดีโอได้: ยังไม่มีไฟล์วิดีโอจาก AI");
         return;
       }
       setGeneratedVideoUrl(data.video_url);
-      onNotify(`สร้างวิดีโอ (${data.aspect_ratio}) ด้วย ${data.model} สำเร็จ!`);
+      onNotify(`ได้รับไฟล์วิดีโอจาก ${data.model || "AI provider"} แล้ว`);
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
