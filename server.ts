@@ -5126,7 +5126,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      // Sync timestamps are set only by a verified provider data-sync operation.
     };
   }
 
@@ -5141,7 +5141,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      // Sync timestamps are set only by a verified provider data-sync operation.
     };
   }
 
