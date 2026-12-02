@@ -119,8 +119,8 @@ test("marketplace HTTP routes never fabricate a connection or sync timestamp", {
       }),
     });
     assert.equal(setupResponse.status, 200);
-    const setup = await setupResponse.json() as { marketplace_accounts: Array<Record<string, unknown>> };
-    for (const account of setup.marketplace_accounts) {
+    const setup = await setupResponse.json() as { marketplace_accounts: Record<string, Record<string, unknown>> };
+    for (const account of Object.values(setup.marketplace_accounts)) {
       assert.equal(account.status, "disconnected");
       assert.equal(account.auto_pull_enabled, false);
       assert.equal(account.last_synced_at, "");
