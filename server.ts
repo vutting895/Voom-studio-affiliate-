@@ -4495,7 +4495,7 @@ app.post("/api/marketplace/logout", (req, res) => {
     ...marketplaceAccounts[mp],
     status: "disconnected",
     auto_pull_enabled: false,
-    last_synced_at: new Date().toISOString(),
+    // Preserve the last verified sync timestamp; logout is not a data sync.
   };
 
   res.json({
