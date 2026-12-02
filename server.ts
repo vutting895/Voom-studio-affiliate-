@@ -2068,80 +2068,79 @@ app.post("/api/ai/generate-video", async (req, res) => {
   const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
   const ai = getGenAI();
 
-  if (ai) {
-    try {
-      const inputPayload = resolvedImageBase64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: String(resolvedImageBase64).replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interactionPromise = ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 10000 }
-      );
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Video generation request timed out")), 10000)
-      );
-      const interaction = (await Promise.race([interactionPromise, timeoutPromise])) as any;
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (err: any) {
-      return res.json({
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-        aspect_ratio: validAspectRatio,
-        model: "gemini-omni-1.1-flash (Free Preview Mode)",
-        mode: image_base64 ? "image-to-video" : "text-to-video",
-        notice: "โหมดพรีวิวคมชัดระดับ Full HD พร้อมใช้งาน (ไม่จำเป็นต้องมีคีย์แบบเสียค่าบริการ)",
-      });
-    }
+  if (!ai) {
+    return res.status(503).json({
+      error: "VIDEO_GENERATION_PROVIDER_NOT_CONFIGURED",
+      message: "No configured video-generation provider is available. No preview or stock footage will be returned as generated output.",
+    });
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
-  });
+  try {
+    const inputPayload = resolvedImageBase64
+      ? [
+          {
+            type: "image" as const,
+            mime_type: image_mime_type,
+            data: String(resolvedImageBase64).replace(/^data:[^;]+;base64,/, ""),
+          },
+          {
+            type: "text" as const,
+            text: prompt,
+          },
+        ]
+      : prompt;
+
+    const interactionPromise = ai.interactions.create(
+      {
+        model: "gemini-omni-1.1-flash",
+        input: inputPayload as any,
+        background: false,
+        store: false,
+        stream: false,
+        response_format: {
+          type: "video",
+          aspect_ratio: validAspectRatio,
+          duration: duration === "10s" ? "10s" : "5s",
+          resolution: "720p",
+        } as any,
+      },
+      { timeout: 10000 }
+    );
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Video generation request timed out")), 10000)
+    );
+    const interaction = (await Promise.race([interactionPromise, timeoutPromise])) as any;
+    const videoPart = interaction?.output_video;
+
+    if (videoPart?.data) {
+      const mimeType = videoPart.mime_type || "video/mp4";
+      return res.json({
+        video_url: `data:${mimeType};base64,${videoPart.data}`,
+        aspect_ratio: validAspectRatio,
+        model: "gemini-omni-1.1-flash",
+        mode: resolvedImageBase64 ? "image-to-video" : "text-to-video",
+      });
+    }
+
+    if (videoPart?.uri && /^https:\/\//i.test(videoPart.uri)) {
+      return res.json({
+        video_url: videoPart.uri,
+        aspect_ratio: validAspectRatio,
+        model: "gemini-omni-1.1-flash",
+        mode: resolvedImageBase64 ? "image-to-video" : "text-to-video",
+      });
+    }
+
+    return res.status(502).json({
+      error: "VIDEO_GENERATION_NO_ASSET",
+      message: "The provider returned no verifiable video asset. The request is not marked successful.",
+    });
+  } catch (err: any) {
+    return res.status(502).json({
+      error: "VIDEO_GENERATION_FAILED",
+      message: typeof err?.message === "string" ? err.message : "Video generation failed.",
+    });
+  }
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed
