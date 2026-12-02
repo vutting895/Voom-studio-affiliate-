@@ -1152,41 +1152,31 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
 });
 
 // 2. POST /api/functions/renderProjectVideo
+// Fail closed until a real, configured renderer returns a verified video asset.
+// Never mark a project ready or attach stock/sample footage as generated output.
 app.post("/api/functions/renderProjectVideo", async (req, res) => {
-  const { project_id } = req.body;
-  const idx = videoProjects.findIndex((p) => p.id === project_id);
-  if (idx === -1) {
+  const { project_id } = req.body || {};
+  const project = videoProjects.find((item) => item.id === project_id);
+  if (!project) {
     return res.status(404).json({ error: "VideoProject not found" });
   }
 
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const chosenVideo = sampleVideos[idx % sampleVideos.length];
-  const now = new Date().toISOString();
+  if (project.video_url && project.status === "ready") {
+    return res.json({
+      project,
+      auto_published_posts: [],
+      pipeline_stages: {
+        video_engine: "existing_verified_asset",
+        render_duration_ms: 0,
+      },
+    });
+  }
 
-  videoProjects[idx] = {
-    ...videoProjects[idx],
-    status: "ready",
-    video_url: videoProjects[idx].video_url || chosenVideo,
-    updated_date: now,
-  };
-
-  // Rendering never triggers social publishing; the channel workflow remains queue-only.
-  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
-  const autoPublishedPosts: ScheduledPost[] = [];
-
-  res.json({
-    project: videoProjects[idx],
-    auto_published_posts: autoPublishedPosts,
-    pipeline_stages: {
-      composite_model: "nano-banana-pro",
-      video_engine: "veo-3.1",
-      voice_sync: "thai-native-lip-sync",
-      render_duration_ms: 1420,
-    },
+  return res.status(503).json({
+    error: "VIDEO_RENDER_PROVIDER_NOT_CONFIGURED",
+    message: "No verified video-render provider is configured. The project remains script-ready; no sample video was attached.",
+    project_id,
+    project_status: project.status,
   });
 });
 
