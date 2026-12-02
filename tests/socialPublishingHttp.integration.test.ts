@@ -110,6 +110,15 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     const setupStatusUnauthenticated = await request("/api/system/setup-status", undefined, null);
     assert.equal(setupStatusUnauthenticated.status, 401);
 
+    const aiVideoGeneration = await request("/api/ai/generate-video", {
+      method: "POST",
+      body: JSON.stringify({ prompt: "Integration test video prompt" }),
+    });
+    assert.equal(aiVideoGeneration.status, 503);
+    const aiVideoGenerationPayload = await aiVideoGeneration.json() as { error?: string; video_url?: string };
+    assert.equal(aiVideoGenerationPayload.error, "VIDEO_GENERATION_PROVIDER_NOT_CONFIGURED");
+    assert.equal(aiVideoGenerationPayload.video_url, undefined);
+
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
       body: JSON.stringify([{
