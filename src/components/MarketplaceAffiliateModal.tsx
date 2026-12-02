@@ -253,7 +253,7 @@ export const MarketplaceAffiliateModal: React.FC<
         body: JSON.stringify({
           action: "connect_both",
           logged_in_email: emailInput.trim(),
-          sub_id_tag: subIdInput.trim() || "voom_nova_suwapat",
+          sub_id_tag: subIdInput.trim(),
         }),
       });
       const data = await resp.json();
