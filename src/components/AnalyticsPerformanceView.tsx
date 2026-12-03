@@ -58,12 +58,12 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
   // Performance data state
   const [totals, setTotals] = useState({
-    total_views: 108420,
-    total_clicks: 6220,
-    average_ctr: 5.74,
-    total_conversions: 694,
-    total_estimated_commission: 30890,
-    overall_conversion_rate: 11.16,
+    total_views: 0,
+    total_clicks: 0,
+    average_ctr: 0,
+    total_conversions: 0,
+    total_estimated_commission: 0,
+    overall_conversion_rate: 0,
   });
   const [dailyTrends, setDailyTrends] = useState<DailyPerformancePoint[]>([]);
   const [platforms, setPlatforms] = useState<PlatformAnalyticsBreakdown[]>([]);
@@ -95,7 +95,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       if (kgJobsRes?.jobs) setKaggleJobs(kgJobsRes.jobs);
       if (kgArtRes?.artifacts) setKaggleArtifacts(kgArtRes.artifacts);
     } catch {
-      // Fallback data is preserved
+      // Keep zero/empty defaults when verified analytics are unavailable.
     } finally {
       setIsLoading(false);
     }
@@ -221,7 +221,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
             </div>
 
             <div className="flex items-center gap-2 text-xs text-zinc-500 font-mono">
-              <span>อัปเดตข้อมูลล่าสุด: เรียลไทม์</span>
+              <span>แสดงเฉพาะข้อมูลที่ระบบบันทึกได้</span>
               <button
                 onClick={loadAnalytics}
                 className="hover:text-zinc-300 transition-colors cursor-pointer"
