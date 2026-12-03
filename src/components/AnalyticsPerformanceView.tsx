@@ -125,7 +125,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
       onNotify(res.message || "ส่งคำสั่งประมวลผล Kaggle Batch สำเร็จ");
       await loadAnalytics();
     } catch {
-      onNotify("ส่งคำสั่งประมวลผล Kaggle Batch เรียบร้อย");
+      onNotify("ส่งคำสั่ง Kaggle Batch ไม่สำเร็จ; กรุณาตรวจสอบการเชื่อมต่อและสถานะ API");
     } finally {
       setIsDispatchingKaggle(false);
     }
