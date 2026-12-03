@@ -189,10 +189,10 @@ export default function App() {
   >(undefined);
   const [navigationPayload, setNavigationPayload] = useState<any>(null);
   const [adminSubTab, setAdminSubTab] = useState<AdminSubTab>("fly_infra");
-  const [projects, setProjects] = useState<VideoProject[]>(INITIAL_DEMO_PROJECTS);
+  const [projects, setProjects] = useState<VideoProject[]>([]);
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
   const [users, setUsers] = useState<UserRecord[]>([]);
-  const [channels, setChannels] = useState<ChannelConnection[]>(INITIAL_DEMO_CHANNELS);
+  const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [autoPilot, setAutoPilot] = useState<AutoPilotStatus>({
     enabled: false,
     interval_seconds: 180,
@@ -252,10 +252,10 @@ export default function App() {
             .then((r) => r.json())
             .catch(() => null),
         ]);
-      if (Array.isArray(projList) && projList.length > 0) setProjects(projList);
+      if (Array.isArray(projList)) setProjects(projList);
       if (Array.isArray(postList)) setPosts(postList);
-      if (Array.isArray(userList) && userList.length > 0) setUsers(userList);
-      if (channelRes?.channels && channelRes.channels.length > 0) setChannels(channelRes.channels);
+      if (Array.isArray(userList)) setUsers(userList);
+      if (Array.isArray(channelRes?.channels)) setChannels(channelRes.channels);
       if (apStatus) setAutoPilot(apStatus);
       if (gitRes?.git) {
         setGitInfo(gitRes.git);
