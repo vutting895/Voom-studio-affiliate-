@@ -18,11 +18,13 @@ import { apiClient } from "../services/apiClient";
 interface ProductManagementViewProps {
   onNavigateTo: (view: string, payload?: any) => void;
   onNotify: (msg: string) => void;
+  onAddToCart?: (product: ProductItem) => void;
 }
 
 export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
   onNavigateTo,
   onNotify,
+  onAddToCart,
 }) => {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -357,6 +359,17 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                     <span>สร้างคลิป 9:16</span>
                   </button>
                 </div>
+
+                <button
+                  onClick={() => {
+                    if (onAddToCart) onAddToCart(product);
+                    else onNotify(`เพิ่ม ${product.product_name} ลงตะกร้าแล้ว`);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-400 hover:to-amber-500 text-white text-xs font-extrabold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>เพิ่มลงตะกร้าสินค้า (Cart)</span>
+                </button>
               </div>
             </div>
           ))}

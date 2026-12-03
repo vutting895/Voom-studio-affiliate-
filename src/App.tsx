@@ -68,6 +68,8 @@ import { CampaignManagementView } from "./components/CampaignManagementView";
 import { AutoPilotWorkflowView } from "./components/AutoPilotWorkflowView";
 import { AnalyticsComprehensiveView } from "./components/AnalyticsComprehensiveView";
 import { ProjectOperationsDashboard } from "./components/ProjectOperationsDashboard";
+import { CartSummaryView } from "./components/CartSummaryView";
+import { CartItem } from "./components/CartItemRow";
 
 type ActiveView =
   | "landing"
@@ -89,7 +91,8 @@ type ActiveView =
   | "fly_infra"
   | "admin"
   | "stage3d"
-  | "media_studio";
+  | "media_studio"
+  | "cart";
 
 type AdminSubTab = "fly_infra" | "fleet" | "api" | "bioscience" | "stage3d";
 
@@ -206,6 +209,67 @@ export default function App() {
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [loginModalPlatform, setLoginModalPlatform] =
     useState<PlatformType>("tiktok");
+
+  const [cartItems, setCartItems] = useState<CartItem[]>([
+    {
+      id: "cart_item_1",
+      product: {
+        id: "prod_01",
+        product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
+        marketplace: "shopee",
+        price: "฿1,990",
+        image_url: "",
+        estimated_commission_thb: 199,
+      },
+      quantity: 1,
+      marketplace: "shopee",
+    },
+  ]);
+
+  const handleAddToCart = useCallback((product: any) => {
+    setCartItems((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          id: `cart_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+          product: {
+            id: product.id || `prod_${Date.now()}`,
+            product_name: product.product_name || product.name || "สินค้า Affiliate",
+            marketplace: product.marketplace || "shopee",
+            price: product.price || "฿990",
+            image_url: product.image_url || product.video_url || "",
+            estimated_commission_thb: product.estimated_commission_thb || 75,
+          },
+          quantity: 1,
+          marketplace: product.marketplace || "shopee",
+        },
+      ];
+    });
+    setToastMessage("เพิ่มสินค้าลงในตะกร้าสำเร็จ!");
+    setTimeout(() => setToastMessage(null), 3000);
+  }, []);
+
+  const handleUpdateCartQuantity = useCallback((id: string, quantity: number) => {
+    setCartItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)));
+  }, []);
+
+  const handleRemoveCartItem = useCallback((id: string) => {
+    setCartItems((prev) => prev.filter((i) => i.id !== id));
+    setToastMessage("ลบสินค้าออกจากตะกร้าแล้ว");
+    setTimeout(() => setToastMessage(null), 3000);
+  }, []);
+
+  const handleClearCart = useCallback(() => {
+    setCartItems([]);
+    setToastMessage("ล้างตะกร้าสินค้าทั้งหมดแล้ว");
+    setTimeout(() => setToastMessage(null), 3000);
+  }, []);
 
   const handleNavigateTo = useCallback((view: string, payload?: any) => {
     if (payload !== undefined) {
@@ -610,6 +674,18 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => setActiveView("cart")}
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "cart"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "bg-zinc-900 text-[#06B6D4] border border-[#06B6D4]/40 hover:border-[#06B6D4]"
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>ตะกร้า ({cartItems.reduce((s, i) => s + i.quantity, 0)})</span>
+              </button>
+
+              <button
                 onClick={() => setActiveView("ai_content_studio")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "ai_content_studio"
@@ -797,7 +873,34 @@ export default function App() {
             <ProductManagementView
               onNavigateTo={handleNavigateTo}
               onNotify={notify}
+              onAddToCart={handleAddToCart}
             />
+          )}
+
+          {/* Cart & Checkout View */}
+          {activeView === "cart" && (
+            <div className="space-y-6">
+              <div className="bg-[#141419] border border-zinc-800 rounded-2xl p-6">
+                <div className="flex items-center justify-between pb-4 mb-6 border-b border-zinc-800">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-white">ตะกร้าสินค้า & ระบบชำระเงิน Affiliate</h2>
+                    <p className="text-xs text-zinc-400 mt-1">
+                      จัดการรายการสินค้า ปรับจำนวนสินค้า ตรวจสอบส่วนลดตาม Marketplace (Shopee / Lazada) และคำนวณค่าคอมมิชชั่น
+                    </p>
+                  </div>
+                </div>
+                <CartSummaryView
+                  items={cartItems}
+                  onUpdateQuantity={handleUpdateCartQuantity}
+                  onRemove={handleRemoveCartItem}
+                  onClearCart={handleClearCart}
+                  onCheckoutComplete={(order) => {
+                    notify(`สั่งซื้อสำเร็จ! หมายเลขคำสั่งซื้อ ${order.order_id}`);
+                  }}
+                  onClose={() => setActiveView("product_catalog")}
+                />
+              </div>
+            </div>
           )}
 
           {/* 3. AI Content Studio View (Multi-angle Scripts, Captions, Scene Breakdown) */}
