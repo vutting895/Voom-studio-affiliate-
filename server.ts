@@ -5029,7 +5029,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: marketplaceAccounts.lazada.last_synced_at,
+      last_synced_at: marketplaceAccounts.shopee.last_synced_at,
     };
   }
 
@@ -5043,7 +5043,7 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: marketplaceAccounts.lazada.last_synced_at,
     };
   }
 
@@ -5066,7 +5066,7 @@ app.post("/api/system/setup-config", (req, res) => {
 
   res.json({
     ok: true,
-    message: "บันทึกการตั้งค่าระบบและรหัส Affiliate Tracking สำเร็จ",
+    message: "บันทึกการตั้งค่าระบบแล้ว; รหัส Affiliate ที่กรอกยังไม่ผ่านการยืนยันและบัญชียังคง disconnected",
     runtime_config: systemRuntimeConfig,
     marketplace_accounts: marketplaceAccounts,
   });
