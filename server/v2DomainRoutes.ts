@@ -1493,7 +1493,7 @@ export function registerV2DomainRoutes(
     requestOwnerId: string
   ): boolean => {
     const norm = typeof recordOwnerId === "string" ? recordOwnerId.trim() : "";
-    if (!norm) return true;
+    if (!norm) return false;
     if (norm === requestOwnerId) return true;
     return (
       norm === "usr_01" &&
