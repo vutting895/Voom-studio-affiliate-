@@ -1194,104 +1194,7 @@ app.post("/api/functions/renderProjectVideo", async (req, res) => {
 app.post("/api/functions/publishPost", rejectAllPublishPost);
 
 // 3.1 POST /api/functions/tiktok/publish (Direct TikTok Publishing Endpoint for Auto-Post Toggle)
-app.post("/api/functions/tiktok/publish", async (req, res) => {
-  const ownerId = resolveRequestOwnerId(req);
-  const { draft_id, caption, video_url, sub_id, auto_post } = req.body || {};
-  if (!draft_id) {
-    return res.status(400).json({ error: "draft_id is required" });
-  }
-
-  const enableAutoPost = Boolean(auto_post);
-  const rawToken = (process.env.TIKTOK_ACCESS_TOKEN || "").trim();
-  const hasToken =
-    Boolean(rawToken) &&
-    rawToken !== "MY_TIKTOK_ACCESS_TOKEN" &&
-    rawToken !== "YOUR_TIKTOK_ACCESS_TOKEN";
-  const cleanVideoUrl = typeof video_url === "string" ? video_url.trim() : "";
-  const isHttpsVideo = /^https:\/\/.+/i.test(cleanVideoUrl);
-
-  let status = enableAutoPost ? "queued_for_tiktok_publishing" : "manual";
-  let publishId: string | undefined;
-  let message = enableAutoPost
-    ? "Auto-Post enabled: Draft queued for TikTok Content Posting API dispatch."
-    : "Auto-Post disabled.";
-  let providerError: string | undefined;
-
-  if (enableAutoPost && hasToken && isHttpsVideo) {
-    try {
-      const apiRes = await fetch(
-        "https://open.tiktokapis.com/v2/post/publish/video/init/",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${rawToken}`,
-            "Content-Type": "application/json; charset=UTF-8",
-          },
-          body: JSON.stringify({
-            post_info: {
-              title: String(caption || `VOOM Affiliate #${sub_id || "tiktok"}`).slice(0, 150),
-              privacy_level: "SELF_ONLY",
-              disable_duet: false,
-              disable_comment: false,
-              disable_stitch: false,
-            },
-            source_info: {
-              source: "PULL_FROM_URL",
-              video_url: cleanVideoUrl,
-            },
-          }),
-          signal: AbortSignal.timeout(8000),
-        }
-      );
-      const apiData = (await apiRes.json().catch(() => ({}))) as any;
-      if (apiRes.ok && apiData?.data?.publish_id) {
-        publishId = String(apiData.data.publish_id);
-        status = "submitted_to_tiktok";
-        message = "Triggered direct API call to TikTok Content Posting endpoint.";
-      } else {
-        providerError =
-          apiData?.error?.message || `TikTok API HTTP ${apiRes.status}`;
-        status = "tiktok_api_error";
-        message = `TikTok API rejected publish init (${providerError}); draft remains queued safely.`;
-      }
-    } catch (err: any) {
-      providerError = err?.message || "TikTok API request timed out";
-      status = "tiktok_api_error";
-      message = `TikTok API unreachable (${providerError}); draft remains queued safely.`;
-    }
-  }
-
-  v2DomainHandle?.syncTiktokPublishState(String(draft_id), enableAutoPost, {
-    status,
-    publish_id: publishId,
-  });
-  v2DomainHandle?.appendAuditLog({
-    owner_id: ownerId,
-    actor_id: ownerId,
-    action: enableAutoPost ? "tiktok.autopost.enabled" : "tiktok.autopost.disabled",
-    resource_type: "approval_queue",
-    resource_id: String(draft_id),
-    status: status === "tiktok_api_error" ? "failed" : "succeeded",
-    metadata: {
-      status,
-      token_configured: hasToken,
-      publish_id: publishId || null,
-      sub_id: sub_id || null,
-    },
-  });
-
-  return res.json({
-    success: true,
-    draft_id,
-    auto_post: enableAutoPost,
-    token_configured: hasToken,
-    status,
-    ...(publishId ? { publish_id: publishId } : {}),
-    ...(providerError ? { provider_error: providerError } : {}),
-    message,
-    timestamp: new Date().toISOString(),
-  });
-});
+app.post("/api/functions/tiktok/publish", rejectAllPublishPost);
 
 // ============================================================================
 // 3b. Backend Function `publishDuePosts` & Scheduled Workflow Engine
@@ -5126,14 +5029,14 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      last_synced_at: marketplaceAccounts.lazada.last_synced_at,
     };
   }
 
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
@@ -5170,43 +5073,10 @@ app.post("/api/system/setup-config", (req, res) => {
 });
 
 // Auto-connect APIs on behalf of workspace owner suwapat787@gmail.com
-app.post("/api/system/connect-apis", (req, res) => {
-  const { email = "suwapat787@gmail.com" } = req.body || {};
-  const targetEmail = String(email || "suwapat787@gmail.com").trim();
-
-  marketplaceAccounts.shopee = {
-    ...marketplaceAccounts.shopee,
-    status: "connected",
-    affiliate_id: "shopee_vip_" + targetEmail.split("@")[0],
-    sub_id_tag: "voom_tiktok_shopee_916",
-    logged_in_email: targetEmail,
-    commission_tier: "VIP Creator (20%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  marketplaceAccounts.lazada = {
-    ...marketplaceAccounts.lazada,
-    status: "connected",
-    affiliate_id: "lazada_vip_" + targetEmail.split("@")[0],
-    sub_id_tag: "voom_tiktok_lazada_916",
-    logged_in_email: targetEmail,
-    commission_tier: "VIP Creator (22%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  systemRuntimeConfig.admin_email = targetEmail;
-
-  res.json({
-    ok: true,
-    connected: true,
-    admin_email: targetEmail,
-    message: `เชื่อมต่อ API ทั้ง Shopee Affiliate, Lazada Affiliate และระบบหลังบ้านในนาม ${targetEmail} สำเร็จเรียบร้อยแล้ว`,
-    marketplace_accounts: marketplaceAccounts,
-    runtime_config: systemRuntimeConfig,
-  });
-});
+app.post("/api/system/connect-apis", (_req, res) => res.status(409).json({
+  error: "Marketplace API connection is disabled until verified provider OAuth and credential storage are implemented.",
+  code: "MARKETPLACE_CONNECT_DISABLED",
+}));
 
 v2DomainHandle = registerV2DomainRoutes(app, {
   getVideoProjects: () => videoProjects,
