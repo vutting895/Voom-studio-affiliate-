@@ -112,6 +112,18 @@ test("unauthorized Supabase credentials (HTTP 401) downgrade gracefully to local
   assert.equal(calls, 1);
 });
 
+test("snapshot writes reject unauthorized Supabase responses instead of reporting success", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ message: "Invalid API key" }), { status: 403 })) as typeof fetch;
+
+  await assert.rejects(
+    saveAffiliateCoreState({ videoProjects: [], scheduledPosts: [], users: [] }),
+    /Supabase state write failed \(HTTP 403\)/
+  );
+  assert.equal(isAffiliatePersistenceConfigured(), false);
+});
+
 test("load reads the persisted core snapshot", async () => {
   configurePersistence();
   const expected = { videoProjects: [{ id: "vp-1" }], scheduledPosts: [], users: [] };
