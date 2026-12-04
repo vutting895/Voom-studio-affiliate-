@@ -1,0 +1,162 @@
+import type { SocialPlatform } from "../functions/socialPublishingGuard.ts";
+
+const ZERNIO_API_BASE = "https://zernio.com/api/v1";
+const DEFAULT_TIMEOUT_MS = 8_000;
+
+export type ZernioAccount = {
+  id: string;
+  platform: SocialPlatform | string;
+  username?: string;
+  displayName?: string;
+  profileUrl?: string;
+  status?: string;
+};
+
+export type ZernioReadResult<T> =
+  | { ok: true; data: T; checkedAt: string }
+  | { ok: false; code: "NOT_CONFIGURED" | "FORBIDDEN" | "UPSTREAM_ERROR" | "INVALID_RESPONSE"; message: string };
+
+export type ZernioReadOnlyConfig = {
+  apiKey?: string;
+  profileId?: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+};
+
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function safeFailure(status?: number): ZernioReadResult<never> {
+  if (status === 401 || status === 403) {
+    return { ok: false, code: "FORBIDDEN", message: "Zernio rejected the read-only credentials or profile scope." };
+  }
+  return { ok: false, code: "UPSTREAM_ERROR", message: "Zernio read request failed. Provider response details were withheld." };
+}
+
+/**
+ * Minimal read-only Zernio client.
+ *
+ * Security invariants:
+ * - Only fixed GET endpoints are exposed; there are no write methods.
+ * - A Zernio profile ID is required and always applied to list operations.
+ * - Account-scoped reads first verify that the account belongs to that profile.
+ * - API keys are read from server configuration and never returned or logged.
+ * - Configure the key in Zernio with permission=read and scope limited to this profile.
+ */
+export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
+  const apiKey = config.apiKey ?? process.env.ZERNIO_API_KEY;
+  const profileId = config.profileId ?? process.env.ZERNIO_PROFILE_ID;
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  async function get(path: string, query: Record<string, string> = {}): Promise<ZernioReadResult<unknown>> {
+    if (!apiKey || !profileId) {
+      return { ok: false, code: "NOT_CONFIGURED", message: "ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be configured server-side." };
+    }
+
+    const url = new URL(path, ZERNIO_API_BASE);
+    url.searchParams.set("profileId", profileId);
+    for (const [key, value] of Object.entries(query)) {
+      if (value) url.searchParams.set(key, value);
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(url.toString(), {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+      });
+      if (!response.ok) return safeFailure(response.status);
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        return { ok: false, code: "INVALID_RESPONSE", message: "Zernio returned invalid JSON." };
+      }
+      return { ok: true, data: payload, checkedAt: new Date().toISOString() };
+    } catch {
+      return { ok: false, code: "UPSTREAM_ERROR", message: "Zernio is unavailable or the read request timed out." };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function listAccounts(): Promise<ZernioReadResult<ZernioAccount[]>> {
+    const result = await get("/accounts");
+    if (!result.ok) return result;
+    const payload = result.data;
+    const rows = Array.isArray(payload)
+      ? payload
+      : isRecord(payload) && Array.isArray(payload.accounts)
+        ? payload.accounts
+        : null;
+    if (!rows) return { ok: false, code: "INVALID_RESPONSE", message: "Zernio account response did not match the expected schema." };
+    const accounts = rows.filter(isRecord).flatMap((row) => {
+      if (typeof row.id !== "string" || typeof row.platform !== "string") return [];
+      return [{
+        id: row.id,
+        platform: row.platform,
+        ...(typeof row.username === "string" ? { username: row.username } : {}),
+        ...(typeof row.displayName === "string" ? { displayName: row.displayName } : {}),
+        ...(typeof row.profileUrl === "string" ? { profileUrl: row.profileUrl } : {}),
+        ...(typeof row.status === "string" ? { status: row.status } : {}),
+      }];
+    });
+    return { ok: true, data: accounts, checkedAt: result.checkedAt };
+  }
+
+  async function listPosts(): Promise<ZernioReadResult<unknown[]>> {
+    const result = await get("/posts");
+    if (!result.ok) return result;
+    const payload = result.data;
+    const rows = Array.isArray(payload)
+      ? payload
+      : isRecord(payload) && Array.isArray(payload.posts)
+        ? payload.posts
+        : null;
+    if (!rows) return { ok: false, code: "INVALID_RESPONSE", message: "Zernio post response did not match the expected schema." };
+    return { ok: true, data: rows, checkedAt: result.checkedAt };
+  }
+
+  async function getAccountHealth(accountId: string): Promise<ZernioReadResult<unknown>> {
+    if (!accountId || accountId.trim() !== accountId) {
+      return { ok: false, code: "INVALID_RESPONSE", message: "A valid account ID is required." };
+    }
+    const accounts = await listAccounts();
+    if (!accounts.ok) return accounts;
+    if (!accounts.data.some((account) => account.id === accountId)) {
+      return { ok: false, code: "FORBIDDEN", message: "Account is outside the configured Zernio profile." };
+    }
+    return get(`/accounts/${encodeURIComponent(accountId)}/health`);
+  }
+
+  async function getAnalytics(range: { fromDate: string; toDate: string }, accountId?: string, platform?: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(range.fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(range.toDate) || range.fromDate > range.toDate) {
+      return { ok: false as const, code: "INVALID_RESPONSE" as const, message: "A valid YYYY-MM-DD date range is required." };
+    }
+    if (accountId) {
+      const accounts = await listAccounts();
+      if (!accounts.ok) return accounts;
+      if (!accounts.data.some((account) => account.id === accountId)) {
+        return { ok: false as const, code: "FORBIDDEN" as const, message: "Account is outside the configured Zernio profile." };
+      }
+    }
+    return get("/analytics", {
+      fromDate: range.fromDate,
+      toDate: range.toDate,
+      ...(accountId ? { accountId } : {}),
+      ...(platform ? { platform } : {}),
+    });
+  }
+
+  return Object.freeze({ listAccounts, listPosts, getAccountHealth, getAnalytics });
+}
