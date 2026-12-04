@@ -1824,8 +1824,14 @@ export function registerV2DomainRoutes(
       );
       if (!hasTerms) return res.status(409).json({ ok: false, error: "Campaign terms evidence is required before verification" });
     }
-    if (nextStatus === "eligible" && mission.eligibility_status !== "eligible") {
-      return res.status(409).json({ ok: false, error: "Provider eligibility evidence must be reviewed before marking eligible" });
+    if (nextStatus === "eligible") {
+      const hasEligibilityEvidence = missionEvidenceStore.some(
+        (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "eligibility"
+      );
+      if (!hasEligibilityEvidence || req.body?.eligibility_status !== "eligible") {
+        return res.status(409).json({ ok: false, error: "Eligibility evidence and explicit owner review are required before marking eligible" });
+      }
+      mission.eligibility_status = "eligible";
     }
     if (nextStatus === "accepted" && !missionEvidenceStore.some(
       (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "provider_decision"
