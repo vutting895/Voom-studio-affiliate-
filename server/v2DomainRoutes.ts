@@ -237,7 +237,7 @@ export interface V2DomainRouteContext {
   getIdeationScheduleState: () => any;
   executeContentIdeationBatch: (opts: any) => Promise<any>;
   getGitStatus?: () => any;
-  onStateChange?: () => void;
+  onStateChange?: () => void | Promise<void>;
 }
 
 export interface V2DomainRoutesHandle {
@@ -1490,12 +1490,8 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const notifyStateChanged = () => {
-    try {
-      ctx.onStateChange?.();
-    } catch {
-      // Avoid breaking HTTP handlers if persistence callback fails asynchronously
-    }
+  const notifyStateChanged = async () => {
+    await ctx.onStateChange?.();
   };
 
   const canAccessRecord = (
@@ -1717,7 +1713,7 @@ export function registerV2DomainRoutes(
     res.json({ ok: true, owner_id: ownerId, missions });
   });
 
-  app.post("/api/v2/missions", (req, res) => {
+  app.post("/api/v2/missions", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const body = req.body || {};
     const validationError = validateMissionInput(body);
@@ -1748,7 +1744,11 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       metadata: { provider: "shopee", status: mission.status },
     });
-    notifyStateChanged();
+    try {
+      await notifyStateChanged();
+    } catch {
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
     return res.status(201).json({ ok: true, mission });
   });
 
@@ -1763,7 +1763,7 @@ export function registerV2DomainRoutes(
     return res.json({ ok: true, mission, evidence });
   });
 
-  app.post("/api/v2/missions/:id/evidence", (req, res) => {
+  app.post("/api/v2/missions/:id/evidence", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const mission = missionsStore.find((item) => item.id === req.params.id);
     if (!mission) return res.status(404).json({ ok: false, error: "Mission not found" });
@@ -1808,11 +1808,15 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       metadata: { mission_id: mission.id, kind: evidence.kind },
     });
-    notifyStateChanged();
+    try {
+      await notifyStateChanged();
+    } catch {
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
     return res.status(201).json({ ok: true, evidence });
   });
 
-  app.post("/api/v2/missions/:id/transition", (req, res) => {
+  app.post("/api/v2/missions/:id/transition", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const mission = missionsStore.find((item) => item.id === req.params.id);
     if (!mission) return res.status(404).json({ ok: false, error: "Mission not found" });
@@ -1859,7 +1863,11 @@ export function registerV2DomainRoutes(
       status: "succeeded",
       metadata: { status: nextStatus },
     });
-    notifyStateChanged();
+    try {
+      await notifyStateChanged();
+    } catch {
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
     return res.json({ ok: true, mission });
   });
 
