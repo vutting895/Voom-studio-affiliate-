@@ -54,7 +54,7 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 function isValidIsoDate(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -109,7 +109,7 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
       return { ok: false, code: "NOT_CONFIGURED", message: "ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be configured server-side." };
     }
 
-    const url = new URL(path.replace(/^\\/+/, ""), `${ZERNIO_API_BASE}/`);
+    const url = new URL(path.replace(/^\/+/, ""), `${ZERNIO_API_BASE}/`);
     url.searchParams.set("profileId", profileId);
     for (const [key, value] of Object.entries(query)) {
       if (key === "profileId") continue;
