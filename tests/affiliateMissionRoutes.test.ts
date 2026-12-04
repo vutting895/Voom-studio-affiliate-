@@ -79,6 +79,14 @@ test("mission API enforces owner isolation, idempotency, evidence gates and snap
     assert.equal(evidenceReplay.status, 200);
     assert.equal(evidenceReplay.data.idempotent_replay, true);
 
+    const foreignStoragePath = await request(
+      `/api/v2/missions/${missionId}/evidence`,
+      { kind: "other", label: "Foreign path", storage_path: "owner-b/evidence/file.png" },
+      ownerA,
+      "foreign-path-key"
+    );
+    assert.equal(foreignStoragePath.status, 400);
+
     const termsVerified = await request(`/api/v2/missions/${missionId}/transition`, { status: "terms_verified" });
     assert.equal(termsVerified.status, 200);
     const eligibleWithoutEvidence = await request(`/api/v2/missions/${missionId}/transition`, { status: "eligible", eligibility_status: "eligible" });
