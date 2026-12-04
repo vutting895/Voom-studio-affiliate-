@@ -4,7 +4,7 @@ import express from "express";
 import { test } from "node:test";
 import { registerV2DomainRoutes } from "../server/v2DomainRoutes.ts";
 
-async function startServer() {
+async function startServer(onStateChange?: () => void | Promise<void>) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -23,6 +23,7 @@ async function startServer() {
     getIdeationScheduleState: () => ({ enabled: false }),
     executeContentIdeationBatch: async () => ({ created_projects: [], created_posts: [] }),
     getGitStatus: () => null,
+    onStateChange,
   });
   const server = createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -152,6 +153,63 @@ test("mission API enforces owner isolation, idempotency, evidence gates and snap
     assert.equal(ctx.handle.getV2StateSnapshot().missions?.length, 0);
     ctx.handle.hydrateV2StateSnapshot(snapshot);
     assert.equal(ctx.handle.getV2StateSnapshot().missions?.length, 1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+
+test("mission mutations roll back in-memory state and audit records when persistence fails", async () => {
+  let failPersistence = false;
+  const ctx = await startServer(async () => {
+    if (failPersistence) throw new Error("simulated persistence failure");
+  });
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const request = async (path: string, body?: unknown, key?: string) => {
+    const response = await fetch(`${ctx.baseUrl}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-tenant": owner,
+        ...(key ? { "idempotency-key": key } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, data: await response.json() as any };
+  };
+
+  try {
+    const created = await request("/api/v2/missions", {
+      campaign_key: "shopee-ig-reels-dec-2026",
+      title: "Persistence rollback test",
+      platform: "instagram",
+      idempotency_key: "rollback-mission",
+    });
+    assert.equal(created.status, 201);
+    const missionId = created.data.mission.id;
+
+    failPersistence = true;
+    const failedEvidence = await request(`/api/v2/missions/${missionId}/evidence`, {
+      kind: "terms", label: "Should roll back",
+    }, "rollback-evidence");
+    assert.equal(failedEvidence.status, 503);
+    const afterEvidenceFailure = await request(`/api/v2/missions/${missionId}`);
+    assert.equal(afterEvidenceFailure.data.evidence.length, 0);
+
+    failPersistence = false;
+    const terms = await request(`/api/v2/missions/${missionId}/evidence`, {
+      kind: "terms", label: "Terms evidence",
+    }, "terms-evidence");
+    assert.equal(terms.status, 201);
+
+    failPersistence = true;
+    const failedTransition = await request(`/api/v2/missions/${missionId}/transition`, {
+      status: "terms_verified",
+    });
+    assert.equal(failedTransition.status, 503);
+    const afterTransitionFailure = await request(`/api/v2/missions/${missionId}`);
+    assert.equal(afterTransitionFailure.data.mission.status, "intake_pending");
+    assert.equal(afterTransitionFailure.data.mission.terms_verified_at, null);
   } finally {
     await ctx.close();
   }
