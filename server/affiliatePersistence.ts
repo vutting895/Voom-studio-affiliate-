@@ -346,7 +346,6 @@ export async function saveAffiliateCoreState(
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
         unauthorizedConfigSignature = config.signature;
-        return;
       }
       throw new Error(
         "Supabase state write failed (HTTP " + response.status + ")"
