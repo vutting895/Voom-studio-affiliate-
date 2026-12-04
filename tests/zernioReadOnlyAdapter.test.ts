@@ -128,3 +128,23 @@ test("provider errors do not expose response bodies or credentials", async () =>
     assert.equal(result.message.includes("invalid token"), false);
   }
 });
+
+test("malformed account and post records fail closed instead of appearing as empty data", async () => {
+  const accountAdapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ accounts: [{ username: "missing-id" }] }),
+  });
+  const accounts = await accountAdapter.listAccounts();
+  assert.equal(accounts.ok, false);
+  if (!accounts.ok) assert.equal(accounts.code, "INVALID_RESPONSE");
+
+  const postAdapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ posts: [null] }),
+  });
+  const posts = await postAdapter.listPosts();
+  assert.equal(posts.ok, false);
+  if (!posts.ok) assert.equal(posts.code, "INVALID_RESPONSE");
+});
