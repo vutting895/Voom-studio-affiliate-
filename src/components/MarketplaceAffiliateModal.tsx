@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ExternalLink,
   ShoppingBag,
-  KeyRound,
   Mail,
   Tag,
   Sparkles,
@@ -79,8 +78,8 @@ const MARKETPLACE_CONFIG: Record<
     label: "Shopee Affiliate Program Thailand",
     shortLabel: "Shopee Affiliate",
     providerName: "Shopee Open Platform / Affiliate GraphQL API v2",
-    defaultAffiliateId: "SHP_TH_9948201",
-    defaultSubId: "voom_nova_suwapat",
+    defaultAffiliateId: "",
+    defaultSubId: "",
     scopes: [
       "affiliate.product_feed.read (ดึงรายการสินค้าค่าคอมสูงอัตโนมัติ)",
       "affiliate.shortlink.generate (แปลงลิงก์ปักตะกร้าพร้อม Sub-ID)",
@@ -92,8 +91,8 @@ const MARKETPLACE_CONFIG: Record<
     label: "Lazada LazAffiliate Thailand",
     shortLabel: "Lazada Affiliate",
     providerName: "Lazada Open Platform / LazAffiliate Open API",
-    defaultAffiliateId: "LAZ_TH_5581920",
-    defaultSubId: "laz_nova_suwapat",
+    defaultAffiliateId: "",
+    defaultSubId: "",
     scopes: [
       "lazaffiliate.offer.list (ดึงสินค้า LazMall Super Commission)",
       "lazaffiliate.tracking_link.create (สร้างลิงก์ s.lazada.co.th อัตโนมัติ)",
@@ -116,14 +115,13 @@ export const MarketplaceAffiliateModal: React.FC<
   onNotify,
 }) => {
   const [activeMp, setActiveMp] = useState<MarketplaceType>(initialMarketplace);
-  const [emailInput, setEmailInput] = useState("suwapat787@gmail.com");
+  const [emailInput, setEmailInput] = useState("");
   const [affiliateIdInput, setAffiliateIdInput] = useState(
     MARKETPLACE_CONFIG[initialMarketplace].defaultAffiliateId
   );
   const [subIdInput, setSubIdInput] = useState(
     MARKETPLACE_CONFIG[initialMarketplace].defaultSubId
   );
-  const [appKeyInput, setAppKeyInput] = useState("");
   const [customLinkInput, setCustomLinkInput] = useState("");
   const [customNameInput, setCustomNameInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -141,23 +139,26 @@ export const MarketplaceAffiliateModal: React.FC<
     setSubIdInput(
       existing?.sub_id_tag || MARKETPLACE_CONFIG[activeMp].defaultSubId
     );
-    setEmailInput(existing?.logged_in_email || "suwapat787@gmail.com");
+    setEmailInput(existing?.logged_in_email || "");
   }, [activeMp, accounts]);
 
   // Listen for OAuth popup completion
   useEffect(() => {
     if (!isOpen) return;
     const handleMessage = async (event: MessageEvent) => {
-      if (event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
+      if (event.origin === window.location.origin && event.data?.type === "OAUTH_AUTH_SUCCESS" && event.data?.marketplace) {
         const mp = event.data.marketplace as MarketplaceType;
         try {
           const resp = await authenticatedFetch("/api/marketplace/accounts");
           const data = await resp.json();
-          if (data.ok) {
+          const verified = data.ok && data.accounts?.some(
+            (account: any) => account.marketplace === mp && account.status === "connected"
+          );
+          if (verified) {
             onUpdated(data.accounts, data.products);
-            onNotify(
-              `ล็อกอิน ${MARKETPLACE_CONFIG[mp]?.shortLabel || mp.toUpperCase()} สำเร็จ! ดึงรายการสินค้าผ่าน Link Affiliate อัตโนมัติเรียบร้อย`
-            );
+            onNotify(`บัญชี ${MARKETPLACE_CONFIG[mp]?.shortLabel || mp.toUpperCase()} ได้รับการยืนยันจาก Backend แล้ว`);
+          } else {
+            onNotify("ยังไม่มีหลักฐานยืนยันการเชื่อมต่อบัญชีจากผู้ให้บริการ");
           }
         } catch {
           // ignore
@@ -186,12 +187,11 @@ export const MarketplaceAffiliateModal: React.FC<
           affiliate_id: affiliateIdInput.trim(),
           sub_id_tag: subIdInput.trim(),
           logged_in_email: emailInput.trim(),
-          app_key: appKeyInput.trim() || undefined,
-        }),
+          }),
       });
       const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "Marketplace login is unavailable");
       if (data.ok) {
-        setAppKeyInput("");
         onUpdated(data.accounts, data.products);
         onNotify(
           `เชื่อมต่อ ${cfg.shortLabel} (ID: ${affiliateIdInput.trim()}) สำเร็จ! ดึงรายการสินค้า Affiliate พร้อมรหัส Sub-ID (${subIdInput.trim()}) อัตโนมัติแล้ว`
@@ -208,8 +208,12 @@ export const MarketplaceAffiliateModal: React.FC<
     try {
       const resp = await authenticatedFetch(`/api/marketplace/oauth/url?marketplace=${mp}`);
       const data = await resp.json();
+      if (!resp.ok || !data.url) {
+        onNotify(data.error || "การเชื่อมต่อ OAuth ยังไม่พร้อมใช้งาน");
+        return;
+      }
       const popup = window.open(
-        data.url || `/auth/marketplace/callback?marketplace=${mp}`,
+        data.url,
         `marketplace_oauth_${mp}`,
         "width=540,height=700"
       );
@@ -248,11 +252,12 @@ export const MarketplaceAffiliateModal: React.FC<
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "connect_both",
-          logged_in_email: emailInput.trim() || "suwapat787@gmail.com",
-          sub_id_tag: subIdInput.trim() || "voom_nova_suwapat",
+          logged_in_email: emailInput.trim(),
+          sub_id_tag: subIdInput.trim(),
         }),
       });
       const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "Marketplace login is unavailable");
       if (data.ok) {
         onUpdated(data.accounts, data.products);
         onNotify(
@@ -300,6 +305,7 @@ export const MarketplaceAffiliateModal: React.FC<
         }),
       });
       const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.error || "Live product retrieval is unavailable");
       if (data.ok) {
         onUpdated(data.accounts, data.products);
         setCustomLinkInput("");
@@ -349,7 +355,7 @@ export const MarketplaceAffiliateModal: React.FC<
             <span className="w-2 h-2 rounded-full bg-[#06B6D4]" />
             <span className="text-zinc-400">บัญชีนายหน้าหลัก:</span>
             <span className="text-white font-bold font-mono-tabular">
-              {emailInput || "suwapat787@gmail.com"}
+              {emailInput || "ยังไม่ได้ตั้งค่าอีเมลบัญชี"}
             </span>
           </div>
 
@@ -409,7 +415,7 @@ export const MarketplaceAffiliateModal: React.FC<
                   </span>
                 </p>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  {acc?.commission_tier || "Extra Commission Ready"}
+                  {acc?.commission_tier || "ยังไม่มีข้อมูลคอมมิชชันที่ยืนยัน"}
                 </p>
               </button>
             );
@@ -459,7 +465,7 @@ export const MarketplaceAffiliateModal: React.FC<
                     required
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="suwapat787@gmail.com"
+                    placeholder="อีเมลบัญชี Affiliate"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
                   />
                 </div>
@@ -474,7 +480,7 @@ export const MarketplaceAffiliateModal: React.FC<
                   required
                   value={affiliateIdInput}
                   onChange={(e) => setAffiliateIdInput(e.target.value)}
-                  placeholder={cfg.defaultAffiliateId}
+                  placeholder="กรอก Affiliate ID จากผู้ให้บริการ"
                   className="w-full px-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white font-mono focus:outline-none focus:border-[#06B6D4]"
                 />
               </div>
@@ -492,26 +498,14 @@ export const MarketplaceAffiliateModal: React.FC<
                     required
                     value={subIdInput}
                     onChange={(e) => setSubIdInput(e.target.value)}
-                    placeholder={cfg.defaultSubId}
+                    placeholder="กำหนด Sub-ID สำหรับติดตามแคมเปญ"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-[#06B6D4] font-mono focus:outline-none focus:border-[#06B6D4]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Open Platform App Key / API Token (Optional)
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={appKeyInput}
-                    onChange={(e) => setAppKeyInput(e.target.value)}
-                    placeholder="เว้นว่างได้หากล็อกอินผ่านบัญชีนายหน้าปกติ"
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141419] border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#06B6D4]"
-                  />
-                </div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] text-amber-200">
+                ยังไม่รองรับการรับ App Key / API Token ในหน้านี้ ห้ามกรอกหรือส่ง Secret ผ่านฟอร์มนี้
               </div>
             </div>
 
@@ -654,3 +648,4 @@ export const MarketplaceAffiliateModal: React.FC<
     </div>
   );
 };
+

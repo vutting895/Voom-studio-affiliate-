@@ -1222,263 +1222,13 @@ export function registerV2DomainRoutes(
   // --------------------------------------------------------------------------
   // 13. /api/v2/products, /api/v2/affiliate-links, /api/v2/campaigns, /api/v2/approval-queue
   // --------------------------------------------------------------------------
-  const productsStore: any[] = [
-    {
-      id: "prod_shopee_brass_pot",
-      owner_id: "usr_01",
-      product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-      marketplace: "shopee",
-      brand: "Siam Brass Craft",
-      price: "฿1,990",
-      original_price: "฿2,450",
-      category: "เครื่องครัว & โฮมคาเฟ่",
-      commission_rate: "15%",
-      commission_rate_num: 15,
-      estimated_commission_thb: 298.5,
-      rating: 4.9,
-      sold_count: "1,240 ชิ้น",
-      product_link: "https://shopee.co.th/brass-artisan-pot-thai-kitchen-i.284910.99412",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-      key_benefits: [
-        "กระจายความร้อนสม่ำเสมอ ร้อนไว ประหยัดไฟ",
-        "งานตีมือช่างไทยแท้ หนาพิเศษ ทนทานนานนับสิบปี",
-        "ทำอาหารคาวและขนมไทยได้หอมอร่อย ไม่ติดก้นหม้อ",
-      ],
-      target_audience: "คนรักการทำอาหารไทย คาเฟ่ขนมไทย และแม่บ้านยุคใหม่",
-      top_video_angle: "Cost-per-Use เทียบความคุ้มค่าใช้งานได้นาน 10 ปี",
-      historical_views: 142000,
-      conversion_rate_percent: 7.8,
-      stock_status: "in_stock",
-    },
-    {
-      id: "prod_lazada_ergo_chair",
-      owner_id: "usr_01",
-      product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-      marketplace: "lazada",
-      brand: "ErgoWork Thailand",
-      price: "฿3,490",
-      original_price: "฿4,990",
-      category: "ของใช้ในบ้าน & คอนโด",
-      commission_rate: "18%",
-      commission_rate_num: 18,
-      estimated_commission_thb: 628.2,
-      rating: 4.85,
-      sold_count: "840 ชิ้น",
-      product_link: "https://www.lazada.co.th/products/ergonomic-mesh-chair-pro-i4910283.html",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-      key_benefits: [
-        "Lumbar Support ปรับระดับดันหลังส่วนล่าง ลดปวดเอว",
-        "ผ้าตาข่าย Korean Mesh ระบายอากาศ นั่งนานไม่ร้อน",
-        "ที่วางแขน 3D และที่พักเท้าพับเก็บได้ในตัว",
-      ],
-      target_audience: "ชาวออฟฟิศ Work From Home สายเขียนโค้ด และเกมเมอร์",
-      top_video_angle: "แก้ปัญหาปวดหลังออฟฟิศซินโดรมตรงจุด",
-      historical_views: 98400,
-      conversion_rate_percent: 6.5,
-      stock_status: "in_stock",
-    },
-    {
-      id: "prod_shopee_collagen_tripeptide",
-      owner_id: "usr_01",
-      product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-      marketplace: "shopee",
-      brand: "Nova Glow Pure",
-      price: "฿790",
-      original_price: "฿1,190",
-      category: "บิวตี้ & สกินแคร์กู้ผิว",
-      commission_rate: "22%",
-      commission_rate_num: 22,
-      estimated_commission_thb: 173.8,
-      rating: 4.95,
-      sold_count: "3,400 ชิ้น",
-      product_link: "https://shopee.co.th/nova-collagen-pure-tripeptide",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-      key_benefits: [
-        "โมเลกุลเล็ก ดูดซึมไวกว่าคอลลาเจนทั่วไป 3 เท่า",
-        "มีวิตามินซีธรรมชาติและซิงค์ เสริมสร้างคอลลาเจนใต้ผิว",
-        "ชงง่าย ไม่คาว กลิ่นผลไม้ธรรมชาติ 0% น้ำตาล",
-      ],
-      target_audience: "วัยทำงาน 25-45 ปี ดูแลผิวพรรณ ข้อต่อ และผมเล็บ",
-      top_video_angle: "ทดสอบการละลายน้ำและดื่มจริงไม่มีกลิ่นคาว",
-      historical_views: 215000,
-      conversion_rate_percent: 9.2,
-      stock_status: "in_stock",
-    },
-    {
-      id: "prod_tiktok_wireless_mic",
-      owner_id: "usr_01",
-      product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
-      marketplace: "shopee",
-      brand: "SoundSync Pro",
-      price: "฿1,290",
-      original_price: "฿1,890",
-      category: "อุปกรณ์ถ่ายคลิป AI",
-      commission_rate: "20%",
-      commission_rate_num: 20,
-      estimated_commission_thb: 258.0,
-      rating: 4.88,
-      sold_count: "2,150 ชิ้น",
-      product_link: "https://shopee.co.th/soundsync-pro-wireless-mic",
-      image_url: "/src/assets/images/tiktok_creator_showcase_1793450028275.jpg",
-      key_benefits: [
-        "AI Noise Cancellation กรองเสียงลมและเสียงรอบข้างชัดเจน",
-        "เชื่อมต่อได้ทั้ง iPhone (Lightning/Type-C) และ Android",
-        "แบตเตอรี่ในตัวใช้งานต่อเนื่อง 8 ชั่วโมง กล่องชาร์จชาร์จซ้ำได้ 3 รอบ",
-      ],
-      target_audience: "ครีเอเตอร์ TikTok, สายรีวิวของ, และพ่อค้าแม่ค้าไลฟ์สด",
-      top_video_angle: "เปรียบเทียบเสียงเปิดพัดลมจ่อไมค์ก่อนและหลังเปิดโหมด AI",
-      historical_views: 180000,
-      conversion_rate_percent: 8.4,
-      stock_status: "in_stock",
-    },
-  ];
+  const productsStore: any[] = [];
 
   const affiliateLinksStore: any[] = [];
 
-  const campaignsStore: any[] = [
-    {
-      id: "camp_1111",
-      owner_id: "usr_01",
-      name: "เทศกาล 11.11 ปักตะกร้าเครื่องครัวทองเหลือง & โฮมคาเฟ่",
-      objective: "affiliate_sales",
-      status: "active",
-      start_date: "2026-11-01",
-      end_date: "2026-11-12",
-      target_platforms: ["tiktok", "youtube", "instagram"],
-      linked_product_ids: ["prod_shopee_brass_pot"],
-      budget_thb: 2500,
-      target_revenue_thb: 50000,
-      actual_commission_thb: 14250,
-      total_impressions: 142000,
-      total_clicks: 9800,
-      total_conversions: 420,
-      roi_percent: 470,
-      created_at: "2026-10-31T10:00:00Z",
-      updated_at: "2026-11-07T12:00:00Z",
-    },
-    {
-      id: "camp_ergo_wfh",
-      owner_id: "usr_01",
-      name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี ลดปวดหลังชาวออฟฟิศ",
-      objective: "affiliate_sales",
-      status: "active",
-      start_date: "2026-11-03",
-      end_date: "2026-11-20",
-      target_platforms: ["tiktok", "facebook"],
-      linked_product_ids: ["prod_lazada_ergo_chair"],
-      budget_thb: 3000,
-      target_revenue_thb: 65000,
-      actual_commission_thb: 18400,
-      total_impressions: 98000,
-      total_clicks: 6400,
-      total_conversions: 280,
-      roi_percent: 513,
-      created_at: "2026-11-02T14:30:00Z",
-      updated_at: "2026-11-07T11:00:00Z",
-    },
-    {
-      id: "camp_skin_glow",
-      owner_id: "usr_01",
-      name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้องสำหรับครีเอเตอร์",
-      objective: "brand_awareness",
-      status: "scheduled",
-      start_date: "2026-11-10",
-      end_date: "2026-11-25",
-      target_platforms: ["tiktok", "instagram"],
-      linked_product_ids: ["prod_shopee_collagen_tripeptide"],
-      budget_thb: 1500,
-      target_revenue_thb: 30000,
-      actual_commission_thb: 0,
-      total_impressions: 0,
-      total_clicks: 0,
-      total_conversions: 0,
-      roi_percent: 0,
-      created_at: "2026-11-06T09:00:00Z",
-      updated_at: "2026-11-06T09:00:00Z",
-    },
-    {
-      id: "camp_wireless_mic",
-      owner_id: "usr_01",
-      name: "ไมค์ไวเลส AI เสียงคมชัด ตัดเสียงลม สำหรับไลฟ์สด",
-      objective: "flash_sale",
-      status: "completed",
-      start_date: "2026-10-20",
-      end_date: "2026-10-31",
-      target_platforms: ["tiktok", "youtube"],
-      linked_product_ids: ["prod_tiktok_wireless_mic"],
-      budget_thb: 2000,
-      target_revenue_thb: 40000,
-      actual_commission_thb: 11200,
-      total_impressions: 88400,
-      total_clicks: 5200,
-      total_conversions: 215,
-      roi_percent: 460,
-      created_at: "2026-10-18T08:00:00Z",
-      updated_at: "2026-10-31T23:59:00Z",
-    },
-  ];
+  const campaignsStore: any[] = [];
 
-  const approvalQueueStore: any[] = [
-    {
-      id: "appr_01",
-      owner_id: "usr_01",
-      project_id: "vp_8849201a",
-      title: "คลิปป้ายยาหม้อทองเหลืองแท้ตีมือ สำหรับทำแกงและขนมไทย",
-      product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
-      marketplace: "shopee",
-      target_platforms: ["tiktok", "youtube", "instagram"],
-      caption:
-        "ไม่ต้องเหนื่อยขัดหม้อดำอีกต่อไป แค่เปลี่ยนมาใช้หม้อทองเหลืองแท้ตีมือใบนี้ ร้อนไว กระจายความร้อนทั่วถึง ต้มแกงก็หอม ทำขนมไทยก็ไม่ติดก้นหม้อ กดสั่งที่ตะกร้าเหลืองซ้ายมือได้เลยวันนี้มีโปรส่งฟรี! #ปักตะกร้า #นายหน้าTikTok #ของใช้ในครัว #Shopeeป้ายยา",
-      hashtags: ["#ปักตะกร้า", "#นายหน้าTikTok", "#ของใช้ในครัว", "#Shopeeป้ายยา"],
-      video_url: "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-      scheduled_time: "18:00 น. (ช่วงเวลาขายดี)",
-      approval_status: "pending_review",
-      compliance_checked: true,
-      created_at: "2026-11-07T08:30:00Z",
-      sub_id: "tiktok_kitchen_nov",
-      auto_post: false,
-    },
-    {
-      id: "appr_02",
-      owner_id: "usr_01",
-      project_id: "vp_7721904b",
-      title: "คลิปรีวิวเก้าอี้สุขภาพ Ergonomic ลดปวดหลังชาว WFH",
-      product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
-      marketplace: "lazada",
-      target_platforms: ["tiktok", "facebook"],
-      caption:
-        "ใครทำงานหน้าคอมทั้งวันแล้วปวดหลังปวดเอว ต้องจัดเก้าอี้สุขภาพตัวนี้เลย นั่งสบายมาก มี Lumbar Support ดันหลังตรงจุด ผ้าตาข่ายระบายอากาศไม่ร้อนหลัง กดตะกร้าซ้ายมือได้เลย! #เก้าอี้เพื่อสุขภาพ #WorkFromHome #ของดีบอกต่อ #Lazadaป้ายยา",
-      hashtags: ["#เก้าอี้เพื่อสุขภาพ", "#WorkFromHome", "#ปักตะกร้า", "#LazadaTH"],
-      video_url: "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-308-large.mp4",
-      scheduled_time: "20:30 น. (Prime Time)",
-      approval_status: "pending_review",
-      compliance_checked: true,
-      created_at: "2026-11-07T09:15:00Z",
-      sub_id: "lazada_ergo_nov",
-      auto_post: false,
-    },
-    {
-      id: "appr_03",
-      owner_id: "usr_01",
-      project_id: "vp_collagen_01",
-      title: "คลิปสาธิตคอลลาเจนไตรเปปไทด์ ละลายไวไม่คาว",
-      product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
-      marketplace: "shopee",
-      target_platforms: ["tiktok", "instagram"],
-      caption:
-        "กู้ผิวโทรมหน้ากล้องด้วยคอลลาเจนเพียวไตรเปปไทด์ ชงง่ายมาก ละลายไว ไม่คาวเลย ปักตะกร้าให้แล้วนะคะ #คอลลาเจน #กู้ผิว #รีวิวบิวตี้",
-      hashtags: ["#คอลลาเจน", "#กู้ผิว", "#รีวิวบิวตี้", "#ปักตะกร้า"],
-      video_url: "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-      scheduled_time: "12:15 น. (พักเที่ยง)",
-      approval_status: "approved",
-      compliance_checked: true,
-      reviewed_by: "suwapat787@gmail.com",
-      reviewed_at: "2026-11-07T10:00:00Z",
-      created_at: "2026-11-06T15:20:00Z",
-      sub_id: "shopee_skin_nov",
-      auto_post: false,
-    },
-  ];
+  const approvalQueueStore: any[] = [];
 
   const notifyStateChanged = () => {
     try {
@@ -1493,7 +1243,7 @@ export function registerV2DomainRoutes(
     requestOwnerId: string
   ): boolean => {
     const norm = typeof recordOwnerId === "string" ? recordOwnerId.trim() : "";
-    if (!norm) return true;
+    if (!norm) return false;
     if (norm === requestOwnerId) return true;
     return (
       norm === "usr_01" &&
@@ -2055,70 +1805,20 @@ export function registerV2DomainRoutes(
     const trackedLinkClicks = visibleLinks.reduce((sum, l) => sum + (Number(l.click_count) || 0), 0);
     const activeCampaignsCount = visibleCampaigns.filter((c) => c.status === "active").length;
 
-    const productAnalytics = visibleProducts.slice(0, 6).map((p, idx) => ({
-      product_id: p.id,
-      product_name: p.product_name,
-      marketplace: p.marketplace,
-      price: p.price,
-      total_views: p.historical_views || (22000 - idx * 3500),
-      total_clicks: Math.round((p.historical_views || 20000) * 0.062),
-      ctr_percent: Number((6.2 - idx * 0.4).toFixed(2)),
-      cart_conversions: Math.round((p.historical_views || 20000) * 0.005),
-      conversion_rate_percent: p.conversion_rate_percent || 7.5,
-      estimated_commission_thb: Math.round((p.historical_views || 20000) * 0.004 * (p.estimated_commission_thb || 150) / 10),
-      top_hook_style: p.top_video_angle,
-      retention_score: Math.max(70, 91 - idx * 3),
-      performance_tier: idx === 0 || idx === 2 ? "viral" : "high_converting",
-    }));
-
-    const dailyPoints7d = [
-      { date: "01 พ.ย.", views: 18200, clicks: 1240, conversions: 84, revenue: 16800, ctr: 6.81, commission: 2520 },
-      { date: "02 พ.ย.", views: 24100, clicks: 1680, conversions: 112, revenue: 22400, ctr: 6.97, commission: 3360 },
-      { date: "03 พ.ย.", views: 31500, clicks: 2310, conversions: 156, revenue: 31200, ctr: 7.33, commission: 4680 },
-      { date: "04 พ.ย.", views: 29000, clicks: 2050, conversions: 139, revenue: 27800, ctr: 7.07, commission: 4170 },
-      { date: "05 พ.ย.", views: 42300, clicks: 3120, conversions: 210, revenue: 42000, ctr: 7.38, commission: 6300 },
-      { date: "06 พ.ย.", views: 51200, clicks: 3890, conversions: 268, revenue: 53600, ctr: 7.60, commission: 8040 },
-      { date: "07 พ.ย.", views: 58900 + queuedPostsCount * 450, clicks: 4520 + queuedPostsCount * 28 + trackedLinkClicks, conversions: 315 + projectsCount * 2, revenue: 63000, ctr: 7.67, commission: 9450 },
-    ];
-
-    const dailyPoints30d = [
-      { date: "สัปดาห์ 1", views: 112000, clicks: 7100, conversions: 440, revenue: 94000, ctr: 6.34, commission: 14100 },
-      { date: "สัปดาห์ 2", views: 148000, clicks: 9650, conversions: 615, revenue: 128000, ctr: 6.52, commission: 19200 },
-      { date: "สัปดาห์ 3", views: 195000, clicks: 13400, conversions: 890, revenue: 179000, ctr: 6.87, commission: 26850 },
-      { date: "สัปดาห์ 4", views: 255200 + queuedPostsCount * 900, clicks: 18810 + queuedPostsCount * 50 + trackedLinkClicks, conversions: 1284 + projectsCount * 4, revenue: 256800, ctr: 7.37, commission: 38520 },
-    ];
-
-    const dailyPoints = range === "30d" ? dailyPoints30d : dailyPoints7d;
-
-    const multiplier = range === "30d" ? 3.2 : 1;
-    const platformBreakdown = [
-      { platform: "tiktok", label: "TikTok", views: Math.round(145000 * multiplier), clicks: Math.round(9840 * multiplier), ctr: 6.79, conversions: Math.round(684 * multiplier), share: "52.3%", growth_rate: "+18.4%" },
-      { platform: "youtube", label: "YouTube Shorts", views: Math.round(61000 * multiplier), clicks: Math.round(4120 * multiplier), ctr: 6.75, conversions: Math.round(280 * multiplier), share: "21.9%", growth_rate: "+12.1%" },
-      { platform: "instagram", label: "Instagram Reels", views: Math.round(49000 * multiplier), clicks: Math.round(3250 * multiplier), ctr: 6.63, conversions: Math.round(195 * multiplier), share: "17.3%", growth_rate: "+9.6%" },
-      { platform: "facebook", label: "Facebook Reels", views: Math.round(26000 * multiplier), clicks: Math.round(1600 * multiplier), ctr: 6.15, conversions: Math.round(125 * multiplier), share: "8.5%", growth_rate: "+5.2%" },
-    ];
-
-    const hourlyDistribution = [
-      { hour: "00:00", clicks: Math.round(310 * multiplier), conversions: Math.round(18 * multiplier) },
-      { hour: "04:00", clicks: Math.round(120 * multiplier), conversions: Math.round(6 * multiplier) },
-      { hour: "08:00", clicks: Math.round(1450 * multiplier), conversions: Math.round(110 * multiplier) },
-      { hour: "12:00", clicks: Math.round(2840 * multiplier), conversions: Math.round(215 * multiplier) },
-      { hour: "16:00", clicks: Math.round(2100 * multiplier), conversions: Math.round(140 * multiplier) },
-      { hour: "18:00", clicks: Math.round(3950 * multiplier), conversions: Math.round(312 * multiplier) },
-      { hour: "20:00", clicks: Math.round(4890 * multiplier), conversions: Math.round(405 * multiplier) },
-      { hour: "22:00", clicks: Math.round(3150 * multiplier), conversions: Math.round(240 * multiplier) },
-    ];
-
-    const totalViews = dailyPoints.reduce((acc, p) => acc + p.views, 0);
-    const totalClicks = dailyPoints.reduce((acc, p) => acc + p.clicks, 0);
-    const totalConversions = dailyPoints.reduce((acc, p) => acc + p.conversions, 0);
-    const totalCommission = dailyPoints.reduce((acc, p) => acc + p.commission, 0);
-    const totalRevenue = dailyPoints.reduce((acc, p) => acc + p.revenue, 0);
-
+    // Report only observed events. Marketplace views, conversions, and commissions
+    // remain unavailable until verified provider/report integrations are implemented.
     res.json({
       ok: true,
       owner_id: ownerId,
       time_range: range,
+      data_status: "partial_verified",
+      metric_availability: {
+        views: "unavailable",
+        clicks: "tracked_link_clicks_only",
+        conversions: "unavailable",
+        revenue: "unavailable",
+        commission: "unavailable",
+      },
       live_counts: {
         video_projects: projectsCount,
         scheduled_posts: queuedPostsCount,
@@ -2127,25 +1827,20 @@ export function registerV2DomainRoutes(
         affiliate_links_generated: visibleLinks.length,
       },
       totals: {
-        total_views: totalViews,
-        total_clicks: totalClicks,
-        total_revenue_gmv: totalRevenue,
-        average_ctr: parseFloat(((totalClicks / Math.max(totalViews, 1)) * 100).toFixed(2)),
-        total_conversions: totalConversions,
-        total_estimated_commission: totalCommission,
-        overall_conversion_rate: parseFloat(((totalConversions / Math.max(totalClicks, 1)) * 100).toFixed(2)),
+        total_views: 0,
+        total_clicks: trackedLinkClicks,
+        total_revenue_gmv: 0,
+        average_ctr: 0,
+        total_conversions: 0,
+        total_estimated_commission: 0,
+        overall_conversion_rate: 0,
       },
-      daily_trends: dailyPoints,
-      hourly_distribution: hourlyDistribution,
-      platform_breakdown: platformBreakdown,
+      daily_trends: [],
+      hourly_distribution: [],
+      platform_breakdown: [],
       campaigns: visibleCampaigns,
-      top_products: productAnalytics,
-      top_performing_hooks: [
-        { hook_style: "แก้ปัญหาตรงจุด (Problem-Solver)", avg_ctr: "7.8%", retention_score: 91, share: "45%" },
-        { hook_style: "ทดสอบจริง/เปรียบเทียบ (Demonstration)", avg_ctr: "6.9%", retention_score: 88, share: "30%" },
-        { hook_style: "จำกัดเวลา/โปรโมชั่น (Urgency & Price)", avg_ctr: "5.4%", retention_score: 82, share: "15%" },
-        { hook_style: "บอกต่อ/สตอรี่ (Storytelling)", avg_ctr: "4.8%", retention_score: 79, share: "10%" },
-      ],
+      top_products: [],
+      top_performing_hooks: [],
       generated_at: new Date().toISOString(),
     });
   });
