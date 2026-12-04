@@ -92,7 +92,7 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
 
   async function listAccounts(): Promise<ZernioReadResult<ZernioAccount[]>> {
     const result = await get("/accounts");
-    if (!result.ok) return result;
+    if (!result.ok) return { ok: false, code: result.code, message: result.message };
     const payload = result.data;
     const rows = Array.isArray(payload)
       ? payload
@@ -116,7 +116,7 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
 
   async function listPosts(): Promise<ZernioReadResult<unknown[]>> {
     const result = await get("/posts");
-    if (!result.ok) return result;
+    if (!result.ok) return { ok: false, code: result.code, message: result.message };
     const payload = result.data;
     const rows = Array.isArray(payload)
       ? payload
