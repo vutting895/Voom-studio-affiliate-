@@ -160,6 +160,44 @@ test("snapshot writes are serialized, preserve invocation-time snapshots, and ne
   assert.equal(fs.existsSync(localStateFile), false);
 });
 
+test("mission and evidence arrays survive the durable core snapshot round-trip", async () => {
+  configurePersistence();
+  let persistedPayload: any = null;
+  globalThis.fetch = (async (_input, init) => {
+    if (init?.method === "POST") {
+      const rows = JSON.parse(String(init.body));
+      persistedPayload = rows[0].payload;
+      return new Response(null, { status: 204 });
+    }
+    return new Response(JSON.stringify([{ payload: persistedPayload }]), { status: 200 });
+  }) as typeof fetch;
+
+  const state = {
+    videoProjects: [],
+    scheduledPosts: [],
+    users: [],
+    v2DomainState: {
+      missions: [{
+        id: "mission-a",
+        owner_id: "owner-a",
+        status: "intake_pending",
+        eligibility_status: "unknown",
+      }],
+      missionEvidence: [{
+        id: "evidence-a",
+        owner_id: "owner-a",
+        mission_id: "mission-a",
+        kind: "campaign_overview",
+      }],
+    },
+  };
+
+  await saveAffiliateCoreState(state);
+  const loaded = await loadAffiliateCoreState();
+  assert.deepEqual(loaded?.v2DomainState?.missions, state.v2DomainState.missions);
+  assert.deepEqual(loaded?.v2DomainState?.missionEvidence, state.v2DomainState.missionEvidence);
+});
+
 test("demo seed state enforces auto_post=false and isolates demo records from database boots", () => {
   const demo = createDemoSeedState();
   assert.ok(demo.videoProjects.length >= 3);
