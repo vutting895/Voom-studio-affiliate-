@@ -2,6 +2,8 @@ export interface V2DomainSnapshot {
   products?: unknown[];
   affiliateLinks?: unknown[];
   campaigns?: unknown[];
+  missions?: unknown[];
+  missionEvidence?: unknown[];
   approvalQueue?: unknown[];
   auditLogs?: unknown[];
 }
