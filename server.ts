@@ -7,6 +7,7 @@ import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
 import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
+import { createBailianChatCompletion, getBailianReadiness } from "./server/bailianProvider.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -2445,6 +2446,52 @@ app.post("/api/ai/transcribe", async (req, res) => {
     res.status(500).json({
       error: err?.message || "Transcription failed",
     });
+  }
+});
+
+// D0. Alibaba Cloud Model Studio (Bailian) OpenAI-compatible provider.
+// These routes inherit the existing authenticated owner-only /api middleware.
+app.get("/api/ai/bailian/status", (_req, res) => {
+  const readiness = getBailianReadiness();
+  res.status(readiness.ready ? 200 : 503).json({
+    provider: "alibaba-cloud-model-studio",
+    ...readiness,
+  });
+});
+
+app.post("/api/ai/bailian/chat", async (req, res) => {
+  const body = req.body || {};
+  const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+  const messages = rawMessages.map((message: any) => ({
+    role: message?.role,
+    content: typeof message?.content === "string" ? message.content : message?.text,
+  }));
+  try {
+    const result = await createBailianChatCompletion(messages, {
+      ...(typeof body.temperature === "number" && body.temperature >= 0 && body.temperature <= 2
+        ? { temperature: body.temperature }
+        : {}),
+      ...(Number.isInteger(body.max_tokens) && body.max_tokens > 0 && body.max_tokens <= 8192
+        ? { maxTokens: body.max_tokens }
+        : {}),
+    });
+    return res.json({ reply: result.reply, model: result.model, provider: "bailian", usage: result.usage });
+  } catch (error: any) {
+    const code = typeof error?.message === "string" ? error.message : "BAILIAN_REQUEST_FAILED";
+    if (code === "BAILIAN_PROVIDER_NOT_CONFIGURED") {
+      return res.status(503).json({ error: "Bailian provider is not configured.", code });
+    }
+    if (code === "INVALID_MESSAGES") {
+      return res.status(400).json({ error: "Invalid messages payload.", code });
+    }
+    if (code === "BAILIAN_REQUEST_TIMEOUT") {
+      return res.status(504).json({ error: "Bailian request timed out.", code });
+    }
+    if (code.startsWith("BAILIAN_UPSTREAM_ERROR_")) {
+      return res.status(502).json({ error: "Bailian upstream request failed.", code });
+    }
+    console.error("Bailian chat error:", code);
+    return res.status(502).json({ error: "Bailian request failed.", code: "BAILIAN_REQUEST_FAILED" });
   }
 });
 
