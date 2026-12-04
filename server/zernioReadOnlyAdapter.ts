@@ -57,7 +57,7 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
       return { ok: false, code: "NOT_CONFIGURED", message: "ZERNIO_API_KEY and ZERNIO_PROFILE_ID must be configured server-side." };
     }
 
-    const url = new URL(path, ZERNIO_API_BASE);
+    const url = new URL(path.replace(/^\/+/, ""), `${ZERNIO_API_BASE}/`);
     url.searchParams.set("profileId", profileId);
     for (const [key, value] of Object.entries(query)) {
       if (value) url.searchParams.set(key, value);
