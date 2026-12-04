@@ -1747,6 +1747,9 @@ export function registerV2DomainRoutes(
     try {
       await notifyStateChanged();
     } catch {
+      missionsStore.splice(missionsStore.indexOf(mission), 1);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === mission.id && entry.action === "mission.created");
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
       return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
     }
     return res.status(201).json({ ok: true, mission });
@@ -1811,6 +1814,9 @@ export function registerV2DomainRoutes(
     try {
       await notifyStateChanged();
     } catch {
+      missionEvidenceStore.splice(missionEvidenceStore.indexOf(evidence), 1);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === evidence.id && entry.action === "mission.evidence_added");
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
       return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
     }
     return res.status(201).json({ ok: true, evidence });
@@ -1851,6 +1857,7 @@ export function registerV2DomainRoutes(
     )) {
       return res.status(409).json({ ok: false, error: "Provider decision evidence is required before recording a provider decision" });
     }
+    const previousMissionState = { ...mission };
     mission.status = nextStatus;
     mission.updated_at = new Date().toISOString();
     if (nextStatus === "terms_verified") mission.terms_verified_at = mission.updated_at;
@@ -1866,6 +1873,9 @@ export function registerV2DomainRoutes(
     try {
       await notifyStateChanged();
     } catch {
+      Object.assign(mission, previousMissionState);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === mission.id && entry.action === "mission.status_changed" && entry.metadata?.status === nextStatus);
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
       return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
     }
     return res.json({ ok: true, mission });
