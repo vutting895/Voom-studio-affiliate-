@@ -1779,6 +1779,10 @@ export function registerV2DomainRoutes(
     );
     if (existing) return res.status(200).json({ ok: true, evidence: existing, idempotent_replay: true });
 
+    if (body.storage_path != null && !String(body.storage_path).startsWith(`${ownerId}/`)) {
+      return res.status(400).json({ ok: false, error: "storage_path must be scoped under the authenticated owner ID" });
+    }
+
     const evidence = {
       ...createMissionEvidenceRecord({
         id: `mev_${crypto.randomUUID()}`,
@@ -1833,10 +1837,15 @@ export function registerV2DomainRoutes(
       }
       mission.eligibility_status = "eligible";
     }
-    if (nextStatus === "accepted" && !missionEvidenceStore.some(
+    if (nextStatus === "submitted" && !missionEvidenceStore.some(
+      (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "submission_receipt"
+    )) {
+      return res.status(409).json({ ok: false, error: "Submission receipt evidence is required before marking submitted" });
+    }
+    if ((nextStatus === "accepted" || nextStatus === "rejected") && !missionEvidenceStore.some(
       (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "provider_decision"
     )) {
-      return res.status(409).json({ ok: false, error: "Provider decision evidence is required before acceptance" });
+      return res.status(409).json({ ok: false, error: "Provider decision evidence is required before recording a provider decision" });
     }
     mission.status = nextStatus;
     mission.updated_at = new Date().toISOString();
