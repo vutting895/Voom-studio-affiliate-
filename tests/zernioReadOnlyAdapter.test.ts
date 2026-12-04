@@ -90,8 +90,15 @@ test("analytics validates dates and checks account membership before querying", 
     },
   });
 
-  const invalid = await adapter.getAnalytics({ fromDate: "2026-12-31", toDate: "2026-01-01" });
-  assert.equal(invalid.ok, false);
+  const invalidRanges = [
+    { fromDate: "2026-12-31", toDate: "2026-01-01" },
+    { fromDate: "2026-02-30", toDate: "2026-03-01" },
+    { fromDate: "2026-13-01", toDate: "2026-13-02" },
+  ];
+  for (const range of invalidRanges) {
+    const invalid = await adapter.getAnalytics(range);
+    assert.equal(invalid.ok, false);
+  }
   assert.equal(requests.length, 0);
 
   const valid = await adapter.getAnalytics(
