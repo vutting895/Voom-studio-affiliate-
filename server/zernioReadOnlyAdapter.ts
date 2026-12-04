@@ -106,16 +106,19 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
         ? payload.accounts
         : null;
     if (!rows) return { ok: false, code: "INVALID_RESPONSE", message: "Zernio account response did not match the expected schema." };
-    const accounts = rows.filter(isRecord).flatMap((row) => {
-      if (typeof row._id !== "string" || typeof row.platform !== "string") return [];
-      return [{
-        id: row._id,
-        platform: row.platform,
-        ...(typeof row.username === "string" ? { username: row.username } : {}),
-        ...(typeof row.displayName === "string" ? { displayName: row.displayName } : {}),
-        ...(typeof row.profileUrl === "string" ? { profileUrl: row.profileUrl } : {}),
-        ...(typeof row.status === "string" ? { status: row.status } : {}),
-      }];
+    if (!rows.every((row) => isRecord(row) && typeof row._id === "string" && row._id.length > 0 && typeof row.platform === "string" && row.platform.length > 0)) {
+      return { ok: false, code: "INVALID_RESPONSE", message: "Zernio account response contained an invalid account record." };
+    }
+    const accounts = rows.map((row) => {
+      const account = row as JsonRecord;
+      return {
+        id: account._id as string,
+        platform: account.platform as string,
+        ...(typeof account.username === "string" ? { username: account.username } : {}),
+        ...(typeof account.displayName === "string" ? { displayName: account.displayName } : {}),
+        ...(typeof account.profileUrl === "string" ? { profileUrl: account.profileUrl } : {}),
+        ...(typeof account.status === "string" ? { status: account.status } : {}),
+      };
     });
     return { ok: true, data: accounts, checkedAt: result.checkedAt };
   }
@@ -129,7 +132,9 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
       : isRecord(payload) && Array.isArray(payload.posts)
         ? payload.posts
         : null;
-    if (!rows) return { ok: false, code: "INVALID_RESPONSE", message: "Zernio post response did not match the expected schema." };
+    if (!rows || !rows.every(isRecord)) {
+      return { ok: false, code: "INVALID_RESPONSE", message: "Zernio post response did not match the expected schema." };
+    }
     return { ok: true, data: rows, checkedAt: result.checkedAt };
   }
 
