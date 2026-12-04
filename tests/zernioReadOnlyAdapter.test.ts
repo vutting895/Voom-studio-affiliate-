@@ -37,7 +37,7 @@ test("account and post reads are GET-only and always scoped to the configured pr
         authorization: new Headers(init?.headers).get("authorization") ?? undefined,
       });
       if (new URL(String(input)).pathname.endsWith("/accounts")) {
-        return jsonResponse({ accounts: [{ id: "acct-1", platform: "tiktok", username: "creator" }] });
+        return jsonResponse({ accounts: [{ _id: "acct-1", platform: "tiktok", username: "creator" }] });
       }
       return jsonResponse({ posts: [{ id: "post-1", status: "published" }] });
     },
@@ -65,7 +65,7 @@ test("account health rejects an account outside the configured profile before re
     profileId: "profile-123",
     fetchImpl: async () => {
       calls += 1;
-      return jsonResponse({ accounts: [{ id: "owned-account", platform: "tiktok" }] });
+      return jsonResponse({ accounts: [{ _id: "owned-account", platform: "tiktok" }] });
     },
   });
 
@@ -84,7 +84,7 @@ test("analytics validates dates and checks account membership before querying", 
       const url = new URL(String(input));
       requests.push(url);
       if (url.pathname.endsWith("/accounts")) {
-        return jsonResponse({ accounts: [{ id: "acct-1", platform: "tiktok" }] });
+        return jsonResponse({ accounts: [{ _id: "acct-1", platform: "tiktok" }] });
       }
       return jsonResponse({ data: [] });
     },
