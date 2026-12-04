@@ -27,6 +27,7 @@ export type ZernioAccount = {
 export type ZernioListOptions = {
   cursor?: string;
   limit?: number;
+  platform?: SocialPlatform;
 };
 
 export type ZernioPostListOptions = ZernioListOptions & {
@@ -143,12 +144,14 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
   }
 
   async function listAccounts(options: ZernioListOptions = {}): Promise<ZernioReadResult<ZernioAccount[]>> {
-    if (!validLimit(options.limit) || (options.cursor !== undefined && options.cursor.length === 0)) {
+    if (!validLimit(options.limit) || (options.cursor !== undefined && options.cursor.length === 0) ||
+        (options.platform !== undefined && !SOCIAL_PLATFORMS.has(options.platform))) {
       return { ok: false, code: "INVALID_RESPONSE", message: "Account pagination options are invalid." };
     }
     const result = await get("/accounts", {
       ...(options.cursor ? { cursor: options.cursor } : {}),
       ...(options.limit !== undefined ? { limit: String(options.limit) } : {}),
+      ...(options.platform ? { platform: options.platform } : {}),
     });
     if (result.ok === false) return { ok: false, code: result.code, message: result.message };
     const payload = result.data;
