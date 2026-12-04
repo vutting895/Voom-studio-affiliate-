@@ -146,7 +146,7 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
   }
 
   async function getAnalytics(range: { fromDate: string; toDate: string }, accountId?: string, platform?: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(range.fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(range.toDate) || range.fromDate > range.toDate) {
+    if (!isValidIsoDate(range.fromDate) || !isValidIsoDate(range.toDate) || range.fromDate > range.toDate) {
       return { ok: false as const, code: "INVALID_RESPONSE" as const, message: "A valid YYYY-MM-DD date range is required." };
     }
     if (accountId) {
