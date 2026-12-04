@@ -68,6 +68,22 @@ test("mission API enforces owner isolation, idempotency, evidence gates and snap
 
     const foreignRead = await request(`/api/v2/missions/${missionId}`, undefined, ownerB);
     assert.equal(foreignRead.status, 403);
+    const foreignList = await request("/api/v2/missions", undefined, ownerB);
+    assert.equal(foreignList.status, 200);
+    assert.deepEqual(foreignList.data.missions, []);
+    const foreignEvidenceWrite = await request(
+      `/api/v2/missions/${missionId}/evidence`,
+      { kind: "other", label: "Cross-tenant attempt" },
+      ownerB,
+      "foreign-evidence-key"
+    );
+    assert.equal(foreignEvidenceWrite.status, 403);
+    const foreignTransition = await request(
+      `/api/v2/missions/${missionId}/transition`,
+      { status: "closed" },
+      ownerB
+    );
+    assert.equal(foreignTransition.status, 403);
 
     const prematureTerms = await request(`/api/v2/missions/${missionId}/transition`, { status: "terms_verified" });
     assert.equal(prematureTerms.status, 409);
