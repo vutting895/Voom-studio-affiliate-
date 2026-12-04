@@ -98,6 +98,24 @@ test("posts pass account, platform, cursor, limit and summary filters without ch
   if (result.ok) assert.equal(result.pagination?.nextCursor, null);
 });
 
+
+test("account list platform filter is allow-listed and passed with stable profile scope", async () => {
+  let request: URL | undefined;
+  const adapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => {
+      request = new URL(String(input));
+      return jsonResponse({ accounts: [account("acct-1")] });
+    },
+  });
+  const result = await adapter.listAccounts({ platform: "instagram", limit: 20 });
+  assert.equal(result.ok, true);
+  assert.equal(request?.searchParams.get("profileId"), "profile-123");
+  assert.equal(request?.searchParams.get("platform"), "instagram");
+  assert.equal(request?.searchParams.get("limit"), "20");
+});
+
 test("account cursor traversal collects every page and preserves profile scope", async () => {
   const requests: URL[] = [];
   const adapter = createZernioReadOnlyAdapter({
@@ -281,6 +299,7 @@ test("invalid query filters and pagination limits are rejected before network ac
     },
   });
   assert.equal((await adapter.listPosts({ platform: "threads" as never })).ok, false);
+  assert.equal((await adapter.listAccounts({ platform: "threads" as never })).ok, false);
   assert.equal((await adapter.listPosts({ limit: 501 })).ok, false);
   assert.equal((await adapter.listPosts({ view: "full" as never })).ok, false);
   assert.equal(calls, 0);
