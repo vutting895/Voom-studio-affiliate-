@@ -9,6 +9,10 @@ function jsonResponse(data: unknown, status = 200) {
   });
 }
 
+function account(id: string) {
+  return { _id: id, platform: "tiktok", username: id };
+}
+
 test("adapter fails closed when server credentials or profile scope are missing", async () => {
   let calls = 0;
   const adapter = createZernioReadOnlyAdapter({
@@ -37,9 +41,9 @@ test("account and post reads are GET-only and always scoped to the configured pr
         authorization: new Headers(init?.headers).get("authorization") ?? undefined,
       });
       if (new URL(String(input)).pathname.endsWith("/accounts")) {
-        return jsonResponse({ accounts: [{ _id: "acct-1", platform: "tiktok", username: "creator" }] });
+        return jsonResponse({ accounts: [account("acct-1")] });
       }
-      return jsonResponse({ posts: [{ id: "post-1", status: "published" }] });
+      return jsonResponse({ posts: [{ _id: "post-1", status: "published" }] });
     },
   });
 
@@ -58,6 +62,161 @@ test("account and post reads are GET-only and always scoped to the configured pr
   assert.equal("schedulePost" in adapter, false);
 });
 
+test("posts pass account, platform, cursor, limit and summary filters without changing the opaque cursor", async () => {
+  const requests: URL[] = [];
+  const adapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.pathname.endsWith("/accounts")) return jsonResponse({ accounts: [account("acct-1")] });
+      return jsonResponse({
+        posts: [{ _id: "post-1", status: "published" }],
+        pagination: { limit: 25, nextCursor: null },
+      });
+    },
+  });
+
+  const opaqueCursor = "opaque.cursor/+==";
+  const result = await adapter.listPosts({
+    accountId: "acct-1",
+    platform: "tiktok",
+    cursor: opaqueCursor,
+    limit: 25,
+    view: "summary",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(requests.length, 2);
+  const postsUrl = requests[1];
+  assert.equal(postsUrl.searchParams.get("profileId"), "profile-123");
+  assert.equal(postsUrl.searchParams.get("accountId"), "acct-1");
+  assert.equal(postsUrl.searchParams.get("platform"), "tiktok");
+  assert.equal(postsUrl.searchParams.get("cursor"), opaqueCursor);
+  assert.equal(postsUrl.searchParams.get("limit"), "25");
+  assert.equal(postsUrl.searchParams.get("view"), "summary");
+  if (result.ok) assert.equal(result.pagination?.nextCursor, null);
+});
+
+
+test("account list platform filter is allow-listed and passed with stable profile scope", async () => {
+  let request: URL | undefined;
+  const adapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => {
+      request = new URL(String(input));
+      return jsonResponse({ accounts: [account("acct-1")] });
+    },
+  });
+  const result = await adapter.listAccounts({ platform: "instagram", limit: 20 });
+  assert.equal(result.ok, true);
+  assert.equal(request?.searchParams.get("profileId"), "profile-123");
+  assert.equal(request?.searchParams.get("platform"), "instagram");
+  assert.equal(request?.searchParams.get("limit"), "20");
+});
+
+test("account cursor traversal collects every page and preserves profile scope", async () => {
+  const requests: URL[] = [];
+  const adapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.searchParams.get("cursor") === "next-page-token") {
+        return jsonResponse({ accounts: [account("acct-2")] });
+      }
+      return jsonResponse({
+        accounts: [account("acct-1")],
+        pagination: { limit: 500, nextCursor: "next-page-token" },
+      });
+    },
+  });
+
+  const result = await adapter.listAllAccounts();
+  assert.equal(result.ok, true);
+  if (result.ok) assert.deepEqual(result.data.map((item) => item.id), ["acct-1", "acct-2"]);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].searchParams.get("limit"), "500");
+  assert.equal(requests[1].searchParams.get("cursor"), "next-page-token");
+  for (const request of requests) assert.equal(request.searchParams.get("profileId"), "profile-123");
+});
+
+test("account membership checks include accounts on later cursor pages", async () => {
+  const requests: URL[] = [];
+  const adapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.pathname.endsWith("/accounts")) {
+        return url.searchParams.get("cursor")
+          ? jsonResponse({ accounts: [account("acct-later")] })
+          : jsonResponse({ accounts: [account("acct-first")], pagination: { nextCursor: "page-2" } });
+      }
+      return jsonResponse({ posts: [{ _id: "post-1" }] });
+    },
+  });
+
+  const result = await adapter.listPosts({ accountId: "acct-later" });
+  assert.equal(result.ok, true);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].pathname, "/api/v1/posts");
+});
+
+test("account pagination rejects duplicate IDs, repeated cursors and page-budget exhaustion", async () => {
+  const duplicateAdapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async (input) => new URL(String(input)).searchParams.get("cursor")
+      ? jsonResponse({ accounts: [account("acct-1")] })
+      : jsonResponse({ accounts: [account("acct-1")], pagination: { nextCursor: "page-2" } }),
+  });
+  const duplicate = await duplicateAdapter.listAllAccounts();
+  assert.equal(duplicate.ok, false);
+  if (!duplicate.ok) assert.equal(duplicate.code, "INVALID_RESPONSE");
+
+  const repeatedCursorAdapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ accounts: [], pagination: { nextCursor: "same-cursor" } }),
+  });
+  const repeated = await repeatedCursorAdapter.listAllAccounts();
+  assert.equal(repeated.ok, false);
+  if (!repeated.ok) assert.match(repeated.message, /page budget|repeated a cursor/);
+
+  const budgetAdapter = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ accounts: [], pagination: { nextCursor: "next" } }),
+  });
+  const budget = await budgetAdapter.listAllAccounts({ maxPages: 1 });
+  assert.equal(budget.ok, false);
+  if (!budget.ok) assert.match(budget.message, /page budget/);
+});
+
+test("malformed pagination and missing post IDs fail closed", async () => {
+  const malformedPagination = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ accounts: [account("acct-1")], pagination: { nextCursor: 42 } }),
+  });
+  const badPage = await malformedPagination.listAccounts();
+  assert.equal(badPage.ok, false);
+  if (!badPage.ok) assert.equal(badPage.code, "INVALID_RESPONSE");
+
+  const missingPostId = createZernioReadOnlyAdapter({
+    apiKey: "sk_test",
+    profileId: "profile-123",
+    fetchImpl: async () => jsonResponse({ posts: [{ status: "published" }] }),
+  });
+  const badPost = await missingPostId.listPosts();
+  assert.equal(badPost.ok, false);
+  if (!badPost.ok) assert.equal(badPost.code, "INVALID_RESPONSE");
+});
+
 test("account health rejects an account outside the configured profile before requesting it", async () => {
   let calls = 0;
   const adapter = createZernioReadOnlyAdapter({
@@ -65,7 +224,7 @@ test("account health rejects an account outside the configured profile before re
     profileId: "profile-123",
     fetchImpl: async () => {
       calls += 1;
-      return jsonResponse({ accounts: [{ _id: "owned-account", platform: "tiktok" }] });
+      return jsonResponse({ accounts: [account("owned-account")] });
     },
   });
 
@@ -84,7 +243,7 @@ test("analytics validates dates and checks account membership before querying", 
       const url = new URL(String(input));
       requests.push(url);
       if (url.pathname.endsWith("/accounts")) {
-        return jsonResponse({ accounts: [{ _id: "acct-1", platform: "tiktok" }] });
+        return jsonResponse({ accounts: [account("acct-1")] });
       }
       return jsonResponse({ data: [] });
     },
@@ -129,22 +288,19 @@ test("provider errors do not expose response bodies or credentials", async () =>
   }
 });
 
-test("malformed account and post records fail closed instead of appearing as empty data", async () => {
-  const accountAdapter = createZernioReadOnlyAdapter({
+test("invalid query filters and pagination limits are rejected before network access", async () => {
+  let calls = 0;
+  const adapter = createZernioReadOnlyAdapter({
     apiKey: "sk_test",
     profileId: "profile-123",
-    fetchImpl: async () => jsonResponse({ accounts: [{ username: "missing-id" }] }),
+    fetchImpl: async () => {
+      calls += 1;
+      return jsonResponse({ posts: [] });
+    },
   });
-  const accounts = await accountAdapter.listAccounts();
-  assert.equal(accounts.ok, false);
-  if (!accounts.ok) assert.equal(accounts.code, "INVALID_RESPONSE");
-
-  const postAdapter = createZernioReadOnlyAdapter({
-    apiKey: "sk_test",
-    profileId: "profile-123",
-    fetchImpl: async () => jsonResponse({ posts: [null] }),
-  });
-  const posts = await postAdapter.listPosts();
-  assert.equal(posts.ok, false);
-  if (!posts.ok) assert.equal(posts.code, "INVALID_RESPONSE");
+  assert.equal((await adapter.listPosts({ platform: "threads" as never })).ok, false);
+  assert.equal((await adapter.listAccounts({ platform: "threads" as never })).ok, false);
+  assert.equal((await adapter.listPosts({ limit: 501 })).ok, false);
+  assert.equal((await adapter.listPosts({ view: "full" as never })).ok, false);
+  assert.equal(calls, 0);
 });
