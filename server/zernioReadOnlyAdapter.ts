@@ -107,9 +107,9 @@ export function createZernioReadOnlyAdapter(config: ZernioReadOnlyConfig = {}) {
         : null;
     if (!rows) return { ok: false, code: "INVALID_RESPONSE", message: "Zernio account response did not match the expected schema." };
     const accounts = rows.filter(isRecord).flatMap((row) => {
-      if (typeof row.id !== "string" || typeof row.platform !== "string") return [];
+      if (typeof row._id !== "string" || typeof row.platform !== "string") return [];
       return [{
-        id: row.id,
+        id: row._id,
         platform: row.platform,
         ...(typeof row.username === "string" ? { username: row.username } : {}),
         ...(typeof row.displayName === "string" ? { displayName: row.displayName } : {}),
