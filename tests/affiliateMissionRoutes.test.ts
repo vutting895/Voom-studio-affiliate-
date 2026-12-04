@@ -120,9 +120,34 @@ test("mission API enforces owner isolation, idempotency, evidence gates and snap
     });
     assert.equal(eligible.status, 200);
 
+    const inProgress = await request(`/api/v2/missions/${missionId}/transition`, { status: "in_progress" });
+    assert.equal(inProgress.status, 200);
+    const submitWithoutReceipt = await request(`/api/v2/missions/${missionId}/transition`, { status: "submitted" });
+    assert.equal(submitWithoutReceipt.status, 409);
+    const receipt = await request(
+      `/api/v2/missions/${missionId}/evidence`,
+      { kind: "submission_receipt", label: "Submission receipt" },
+      ownerA,
+      "receipt-key"
+    );
+    assert.equal(receipt.status, 201);
+    const submitted = await request(`/api/v2/missions/${missionId}/transition`, { status: "submitted" });
+    assert.equal(submitted.status, 200);
+    const acceptWithoutDecision = await request(`/api/v2/missions/${missionId}/transition`, { status: "accepted" });
+    assert.equal(acceptWithoutDecision.status, 409);
+    const decision = await request(
+      `/api/v2/missions/${missionId}/evidence`,
+      { kind: "provider_decision", label: "Provider decision evidence" },
+      ownerA,
+      "decision-key"
+    );
+    assert.equal(decision.status, 201);
+    const accepted = await request(`/api/v2/missions/${missionId}/transition`, { status: "accepted" });
+    assert.equal(accepted.status, 200);
+
     const snapshot = ctx.handle.getV2StateSnapshot();
     assert.equal(snapshot.missions?.length, 1);
-    assert.equal(snapshot.missionEvidence?.length, 2);
+    assert.equal(snapshot.missionEvidence?.length, 4);
     ctx.handle.hydrateV2StateSnapshot(null, { clearDefaultsWhenEmpty: true });
     assert.equal(ctx.handle.getV2StateSnapshot().missions?.length, 0);
     ctx.handle.hydrateV2StateSnapshot(snapshot);
