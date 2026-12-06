@@ -6,7 +6,7 @@ import crypto from "crypto";
 import { execSync } from "child_process";
 import dotenv from "dotenv";
 import { requireSupabaseAuth } from "./server/supabaseAuth.ts";
-import { isConfiguredWorkspaceOwner, isPublicApiRoute } from "./server/apiAccessPolicy.ts";
+import { isConfiguredWorkspaceOwner, isPublicApiRoute, isLocalDevelopmentAuthBypassAllowed } from "./server/apiAccessPolicy.ts";
 import {
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
@@ -55,10 +55,7 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
   if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
   if (!ownerId) {
-    if (req.path.startsWith("/git/")) {
-      return next();
-    }
-    if (process.env.NODE_ENV !== "production") {
+    if (isLocalDevelopmentAuthBypassAllowed(process.env.NODE_ENV)) {
       (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
       (req as any).authUser = { id: "00000000-0000-4000-8000-000000000000", email: "developer@voomstudio.local" };
       return next();
