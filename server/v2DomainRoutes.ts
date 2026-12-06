@@ -12,6 +12,7 @@ import {
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
 import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
+import { canAccessTenantRecord, isLocalDevelopmentAuthBypassAllowed } from "./apiAccessPolicy.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import {
   createQueuedSocialPost,
@@ -1127,7 +1128,7 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
+      (j) => j.owner_id === ownerId || (isLocalDevelopmentAuthBypassAllowed(process.env.NODE_ENV) && j.owner_id === "usr_01")
     );
     res.json({
       ok: true,
@@ -1491,15 +1492,8 @@ export function registerV2DomainRoutes(
   const canAccessRecord = (
     recordOwnerId: unknown,
     requestOwnerId: string
-  ): boolean => {
-    const norm = typeof recordOwnerId === "string" ? recordOwnerId.trim() : "";
-    if (!norm) return true;
-    if (norm === requestOwnerId) return true;
-    return (
-      norm === "usr_01" &&
-      (process.env.NODE_ENV !== "production" || requestOwnerId === "usr_01")
-    );
-  };
+  ): boolean =>
+    canAccessTenantRecord(recordOwnerId, requestOwnerId, process.env.NODE_ENV);
 
   // Products CRUD
   app.get("/api/v2/products", (req, res) => {
