@@ -4438,28 +4438,28 @@ const marketplaceAccounts: Record<"shopee" | "lazada", MarketplaceAffiliateAccou
   shopee: {
     marketplace: "shopee",
     label: "Shopee Affiliate Program Thailand",
-    provider_name: "Shopee Open Platform / Affiliate GraphQL API v2",
-    status: "connected",
-    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "shopee_vip_suwapat787",
-    sub_id_tag: process.env.SHOPEE_SUB_ID || "voom_tiktok_shopee_916",
-    logged_in_email: "suwapat787@gmail.com",
-    app_key_masked: "sh_live_••••8821",
-    commission_tier: "VIP Creator (20%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
+    provider_name: "Shopee Affiliate API (provider authorization required)",
+    status: "disconnected",
+    affiliate_id: process.env.SHOPEE_AFFILIATE_ID || "",
+    sub_id_tag: process.env.SHOPEE_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "",
+    auto_pull_enabled: false,
+    last_synced_at: "",
   },
   lazada: {
     marketplace: "lazada",
-    label: "Lazada LazAffiliate Thailand",
-    provider_name: "Lazada Open Platform / LazAffiliate Open API",
-    status: "connected",
-    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "lazada_vip_suwapat787",
-    sub_id_tag: process.env.LAZADA_SUB_ID || "voom_tiktok_lazada_916",
-    logged_in_email: "suwapat787@gmail.com",
-    app_key_masked: "lz_live_••••9943",
-    commission_tier: "VIP Creator (22%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
+    label: "Lazada Affiliate Program Thailand",
+    provider_name: "Lazada Affiliate API (provider authorization required)",
+    status: "disconnected",
+    affiliate_id: process.env.LAZADA_AFFILIATE_ID || "",
+    sub_id_tag: process.env.LAZADA_SUB_ID || "",
+    logged_in_email: "",
+    app_key_masked: "",
+    commission_tier: "",
+    auto_pull_enabled: false,
+    last_synced_at: "",
   },
 };
 
@@ -4495,7 +4495,7 @@ app.post("/api/marketplace/logout", (req, res) => {
     ...marketplaceAccounts[mp],
     status: "disconnected",
     auto_pull_enabled: false,
-    last_synced_at: new Date().toISOString(),
+    // Preserve the last verified sync timestamp; logout is not a data sync.
   };
 
   res.json({
@@ -5126,21 +5126,22 @@ app.post("/api/system/setup-config", (req, res) => {
       sub_id_tag: String(
         shopee_sub_id || marketplaceAccounts.shopee.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      // Sync timestamps are set only by a verified provider data-sync operation.
     };
   }
 
   if (lazada_affiliate_id || lazada_sub_id) {
     marketplaceAccounts.lazada = {
       ...marketplaceAccounts.lazada,
-      status: "connected",
+      status: "disconnected",
+      auto_pull_enabled: false,
       affiliate_id: String(
         lazada_affiliate_id || marketplaceAccounts.lazada.affiliate_id
       ).trim(),
       sub_id_tag: String(
         lazada_sub_id || marketplaceAccounts.lazada.sub_id_tag
       ).trim(),
-      last_synced_at: new Date().toISOString(),
+      // Sync timestamps are set only by a verified provider data-sync operation.
     };
   }
 
@@ -5169,42 +5170,12 @@ app.post("/api/system/setup-config", (req, res) => {
   });
 });
 
-// Auto-connect APIs on behalf of workspace owner suwapat787@gmail.com
-app.post("/api/system/connect-apis", (req, res) => {
-  const { email = "suwapat787@gmail.com" } = req.body || {};
-  const targetEmail = String(email || "suwapat787@gmail.com").trim();
-
-  marketplaceAccounts.shopee = {
-    ...marketplaceAccounts.shopee,
-    status: "connected",
-    affiliate_id: "shopee_vip_" + targetEmail.split("@")[0],
-    sub_id_tag: "voom_tiktok_shopee_916",
-    logged_in_email: targetEmail,
-    commission_tier: "VIP Creator (20%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  marketplaceAccounts.lazada = {
-    ...marketplaceAccounts.lazada,
-    status: "connected",
-    affiliate_id: "lazada_vip_" + targetEmail.split("@")[0],
-    sub_id_tag: "voom_tiktok_lazada_916",
-    logged_in_email: targetEmail,
-    commission_tier: "VIP Creator (22%)",
-    auto_pull_enabled: true,
-    last_synced_at: new Date().toISOString(),
-  };
-
-  systemRuntimeConfig.admin_email = targetEmail;
-
-  res.json({
-    ok: true,
-    connected: true,
-    admin_email: targetEmail,
-    message: `เชื่อมต่อ API ทั้ง Shopee Affiliate, Lazada Affiliate และระบบหลังบ้านในนาม ${targetEmail} สำเร็จเรียบร้อยแล้ว`,
-    marketplace_accounts: marketplaceAccounts,
-    runtime_config: systemRuntimeConfig,
+// Retired: account identifiers or email input must never simulate provider authorization.
+app.post("/api/system/connect-apis", (_req, res) => {
+  return res.status(409).json({
+    connected: false,
+    code: "PROVIDER_AUTHORIZATION_REQUIRED",
+    error: "Marketplace accounts can only become connected after a verified provider authorization flow.",
   });
 });
 
