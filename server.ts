@@ -55,14 +55,6 @@ const ownerApiGate: express.RequestHandler = (req, res, next) => {
   if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
   const ownerId = process.env.SUPABASE_OWNER_USER_ID;
   if (!ownerId) {
-    if (req.path.startsWith("/git/")) {
-      return next();
-    }
-    if (process.env.NODE_ENV !== "production") {
-      (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
-      (req as any).authUser = { id: "00000000-0000-4000-8000-000000000000", email: "developer@voomstudio.local" };
-      return next();
-    }
     return res.status(503).json({
       error: "SUPABASE_OWNER_USER_ID must be configured before API access is enabled.",
       code: "AUTH_OWNER_NOT_CONFIGURED",
