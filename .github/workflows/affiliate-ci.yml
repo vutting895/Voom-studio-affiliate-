@@ -2,14 +2,27 @@ name: Affiliate CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  runner-provisioning-probe:
+    name: GitHub-hosted runner provisioning probe (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    steps:
+      - name: Confirm runner assignment
+        run: |
+          echo "runner=${{ runner.name }}"
+          echo "os=${{ runner.os }}"
+          echo "arch=${{ runner.arch }}"
+          uname -a
+          git --version
+
   build-and-typecheck:
     runs-on: ubuntu-latest
     steps:
