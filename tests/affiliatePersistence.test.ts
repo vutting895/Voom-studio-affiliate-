@@ -13,6 +13,7 @@ import {
   saveAffiliateCoreState,
   upsertAffiliateEntityRow,
 } from "../server/affiliatePersistence.ts";
+import { persistEntityRowOr503 } from "../server/v2DomainRoutes.ts";
 import {
   createDemoSeedState,
   normalizeUnverifiedScheduledPost,
@@ -336,3 +337,65 @@ test("fly.toml and Frontend enforce safe start/release commands, zero fake ฿45
 });
 
 
+
+
+test("V2 entity persistence returns 503 when Supabase rejects the write", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ message: "Invalid API key" }), { status: 401 })) as typeof fetch;
+
+  let statusCode = 0;
+  let responseBody: any;
+  const response = {
+    status(code: number) {
+      statusCode = code;
+      return this;
+    },
+    json(body: unknown) {
+      responseBody = body;
+      return this;
+    },
+  } as any;
+
+  const persisted = await persistEntityRowOr503(
+    response,
+    "ai_jobs",
+    { id: "job_test", owner_id: "owner_test" },
+    "owner_test"
+  );
+
+  assert.equal(persisted, false);
+  assert.equal(statusCode, 503);
+  assert.equal(responseBody.code, "AFFILIATE_PERSISTENCE_UNAVAILABLE");
+  assert.equal(responseBody.ok, false);
+  assert.equal(JSON.stringify(responseBody).includes("Invalid API key"), false);
+});
+
+test("V2 entity persistence allows success only after Supabase confirms the write", async () => {
+  configurePersistence();
+  globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+
+  let statusCode = 0;
+  let responseBody: any;
+  const response = {
+    status(code: number) {
+      statusCode = code;
+      return this;
+    },
+    json(body: unknown) {
+      responseBody = body;
+      return this;
+    },
+  } as any;
+
+  const persisted = await persistEntityRowOr503(
+    response,
+    "media_assets",
+    { id: "media_test", owner_id: "owner_test" },
+    "owner_test"
+  );
+
+  assert.equal(persisted, true);
+  assert.equal(statusCode, 0);
+  assert.equal(responseBody, undefined);
+});
