@@ -368,52 +368,53 @@ export function registerV2DomainRoutes(
     const ownerGate = getOwnerGateConfig();
     res.json({
       ok: true,
-      status:
-        process.env.NODE_ENV === "production" && !persistence.reachable
-          ? "degraded"
-          : "healthy",
+      status: "not_ready",
+      production_ready: false,
+      release_gate_status: "blocked",
       checked_at: new Date().toISOString(),
       architecture: {
-        owner_id_enforced: true,
-        rls_enabled: true,
-        server_only_tokens: true,
-        local_json_fallback_removed: true,
+        owner_id_enforced: "not_verified",
+        rls_enabled: "not_verified",
+        server_only_tokens: "not_verified",
+        local_json_fallback_removed: "not_verified",
         storage_bucket: SUPABASE_MEDIA_BUCKET,
-        queue_retry_idempotency: true,
+        queue_retry_idempotency: "in_memory_only; durable worker not verified",
         entity_tables: AFFILIATE_ENTITY_TABLES,
       },
       readiness_matrix: {
         api_authentication: {
-          status: ownerGate.enforced ? "enforced" : "owner_gate_ready",
+          status: ownerGate.enforced ? "enforced" : "not_enforced",
           mechanism: "Owner Gate (VOOM_OWNER_API_TOKEN + owner_id)",
         },
         video_project_api: {
-          status: "ready",
+          status: "implemented_unverified",
           endpoints: ["/api/projects", "/api/entities/VideoProject"],
+          note: "Routes exist; production data isolation and end-to-end behavior are not yet verified.",
         },
         persistent_storage: {
           status: persistence.configured
             ? persistence.reachable
-              ? "ready"
+              ? "snapshot_store_reachable"
               : "unreachable"
-            : "unconfigured_dev",
+            : "unconfigured",
           configured: persistence.configured,
           reachable: persistence.reachable,
           has_snapshot: persistence.hasSnapshot,
-          local_json_fallback: false,
+          entity_tables_verified: false,
+          local_json_fallback: "not_verified",
           entity_tables: AFFILIATE_ENTITY_TABLES,
         },
         multi_tenant: {
-          status: "owner_id_rls_schema_ready",
-          note: "ทุกตารางมี owner_id และ RLS Policy ป้องกันข้อมูลข้ามบัญชี",
+          status: "not_verified",
+          note: "Do not infer tenant isolation or RLS policy coverage from route code; verify deployed schema, grants, policies, and cross-owner denial tests.",
         },
         oauth_marketplace: {
           status: "pending_provider_verification",
           note: "เก็บเฉพาะ Metadata ใน marketplace_accounts; Token จริงเก็บฝั่ง Server เท่านั้น",
         },
         video_rendering: {
-          status: "queue_job_ready_unverified_gpu",
-          note: "ทำงานผ่านคิว /api/ai/jobs พร้อม Retry และ Idempotency",
+          status: "in_memory_prototype_only",
+          note: "Current route state is process-local; no durable worker execution is verified. Job completion must not be interpreted as a real AI render.",
         },
         auto_publishing: {
           status: "disabled_for_safety",
@@ -421,7 +422,7 @@ export function registerV2DomainRoutes(
           queue_only: true,
         },
         fly_runtime: {
-          status: "configured_pr19",
+          status: "configured_unverified",
           start_command: "node --import tsx server.ts",
           release_command: "node --import tsx scripts/verifyReleaseRuntime.ts",
         },
