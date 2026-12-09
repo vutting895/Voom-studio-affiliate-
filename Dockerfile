@@ -18,8 +18,10 @@ ENV NODE_OPTIONS="--import tsx"
 
 EXPOSE 3000
 
+# Keep the container probe public and aligned with Fly's /healthz service check.
+# Authenticated /api routes are intentionally not valid anonymous health probes.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/mcp/fly').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["npm", "run", "start"]
 
