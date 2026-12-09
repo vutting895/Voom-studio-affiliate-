@@ -6,8 +6,9 @@ import {
   SUPABASE_MEDIA_BUCKET,
   type V2DomainSnapshot,
   checkAffiliatePersistence,
-  getSupabaseStorageObjectUrl,
+  insertAffiliateEntityRowIfAbsent,
   isAffiliatePersistenceConfigured,
+  queryAffiliateEntityTable,
   sanitizeEntityRowForPersistence,
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
@@ -53,7 +54,7 @@ export interface MediaAssetRecord {
   storage_bucket: string;
   storage_path: string;
   public_url: string;
-  checksum_sha256: string;
+  checksum_sha256: string | null;
   status: "uploading" | "ready" | "failed" | "archived";
   created_date: string;
   updated_date: string;
@@ -260,47 +261,6 @@ export function registerV2DomainRoutes(
   const idempotentScheduleKeys = new Map<string, string>();
 
   const defaultNow = new Date().toISOString();
-  const initialMedia: MediaAssetRecord[] = [
-    {
-      id: "med_brass_pot_video",
-      owner_id: "usr_01",
-      project_id: "vp_8849201a",
-      asset_type: "video",
-      file_name: "brass-pot-demo-916.mp4",
-      mime_type: "video/mp4",
-      size_bytes: 4820190,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
-      checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-    {
-      id: "med_hero_gadget_img",
-      owner_id: "usr_01",
-      project_id: "series_916_ceo_01",
-      asset_type: "image",
-      file_name: "hero_gadget_collage.png",
-      mime_type: "image/png",
-      size_bytes: 1240512,
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      storage_path: "usr_01/series_916_ceo_01/hero_gadget_collage.png",
-      public_url: "/src/assets/hero_gadget_collage.png",
-      checksum_sha256: "8f14e45fceea167a5a36dedd4bea2543",
-      status: "ready",
-      created_date: defaultNow,
-      updated_date: defaultNow,
-    },
-  ];
-  for (const asset of initialMedia) {
-    mediaAssetsById.set(asset.id, asset);
-  }
-
   const automationRules: AutomationRuleRecord[] = [
     {
       id: "rule_default_queue_only",
@@ -358,6 +318,35 @@ export function registerV2DomainRoutes(
       ).catch(() => {});
     }
     return record;
+  }
+
+  function persistenceUnavailable(res: Response) {
+    return res.status(503).json({
+      ok: false,
+      code: "PERSISTENCE_UNAVAILABLE",
+      error: "Durable storage is unavailable; the request was not acknowledged.",
+    });
+  }
+
+  function persistenceFailed(res: Response, action: string, error: unknown) {
+    console.error(
+      `Affiliate ${action} persistence failed:`,
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return persistenceUnavailable(res);
+  }
+
+  async function findPersistentEntity<T>(
+    table: "ai_jobs" | "media_assets",
+    ownerId: string,
+    filter: string
+  ): Promise<T | undefined> {
+    const rows = await queryAffiliateEntityTable<T>(
+      table,
+      ownerId,
+      `${filter}&limit=1`
+    );
+    return rows[0];
   }
 
   // --------------------------------------------------------------------------
@@ -520,38 +509,84 @@ export function registerV2DomainRoutes(
   });
 
   // --------------------------------------------------------------------------
-  // 4. /api/ai/jobs — สร้างและติดตามงาน AI (Queue + Retry + Idempotency)
+  // 4. /api/ai/jobs — durable tenant-scoped jobs (Supabase is source of truth)
   // --------------------------------------------------------------------------
-  app.get("/api/ai/jobs", (req, res) => {
+  app.get("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const jobs = Array.from(aiJobsById.values())
-      .filter((j) => j.owner_id === ownerId)
-      .sort((a, b) => b.created_date.localeCompare(a.created_date));
-    res.json({
-      ok: true,
-      owner_id: ownerId,
-      table: "ai_jobs",
-      jobs,
-    });
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
+    }
+
+    try {
+      const jobs = configured
+        ? await queryAffiliateEntityTable<AiJobRecord>(
+            "ai_jobs",
+            ownerId,
+            "order=created_date.desc"
+          )
+        : Array.from(aiJobsById.values())
+            .filter((job) => job.owner_id === ownerId)
+            .sort((a, b) => b.created_date.localeCompare(a.created_date));
+
+      return res.json({
+        ok: true,
+        owner_id: ownerId,
+        table: "ai_jobs",
+        persistence: configured ? "supabase" : "development_memory",
+        jobs,
+      });
+    } catch (error) {
+      return persistenceFailed(res, "AI jobs read", error);
+    }
   });
 
-  app.get("/api/ai/jobs/:jobId", (req, res) => {
+  app.get("/api/ai/jobs/:jobId", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
-    if (!job || job.owner_id !== ownerId) {
-      return res.status(404).json({ ok: false, error: "AI job not found" });
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
     }
-    res.json({ ok: true, job });
+
+    try {
+      const job = configured
+        ? await findPersistentEntity<AiJobRecord>(
+            "ai_jobs",
+            ownerId,
+            `id=eq.${encodeURIComponent(req.params.jobId)}`
+          )
+        : aiJobsById.get(req.params.jobId);
+
+      if (!job || job.owner_id !== ownerId) {
+        return res.status(404).json({ ok: false, error: "AI job not found" });
+      }
+      return res.json({ ok: true, job });
+    } catch (error) {
+      return persistenceFailed(res, "AI job lookup", error);
+    }
   });
 
   app.post("/api/ai/jobs", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "aijob");
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
+    }
 
-    // Idempotency check: prevent duplicate execution of the same job
-    const existing = aiJobsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
+    let existing: AiJobRecord | undefined;
+    try {
+      existing = configured
+        ? await findPersistentEntity<AiJobRecord>(
+            "ai_jobs",
+            ownerId,
+            `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+          )
+        : aiJobsByIdempotencyKey.get(`${ownerId}:${idempotencyKey}`);
+    } catch (error) {
+      return persistenceFailed(res, "AI job idempotency lookup", error);
+    }
+
     if (existing) {
       return res.status(200).json({
         ok: true,
@@ -562,9 +597,24 @@ export function registerV2DomainRoutes(
 
     const now = new Date().toISOString();
     const jobType = (req.body?.job_type || "analyze_product") as AiJobRecord["job_type"];
+    const supportedJobTypes: AiJobRecord["job_type"][] = [
+      "analyze_product",
+      "render_video",
+      "generate_series",
+      "generate_image",
+      "generate_audio",
+      "ideate_batch",
+    ];
+    if (!supportedJobTypes.includes(jobType)) {
+      return res.status(400).json({
+        ok: false,
+        code: "INVALID_JOB_TYPE",
+        error: "Unsupported AI job type.",
+      });
+    }
+
     const maxAttempts = Math.min(Math.max(Number(req.body?.max_attempts) || 3, 1), 5);
     const simulateFailureOnce = Boolean(req.body?.simulate_transient_error);
-
     const job: AiJobRecord = {
       id: `job_${Date.now().toString(36)}_${Math.random()
         .toString(36)
@@ -598,15 +648,33 @@ export function registerV2DomainRoutes(
       updated_date: now,
     };
 
-    aiJobsById.set(job.id, job);
-    aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
+    if (configured) {
+      try {
+        const saved = await insertAffiliateEntityRowIfAbsent(
+          "ai_jobs",
+          job as unknown as Record<string, unknown>,
+          ownerId
+        );
+        if (!saved) return persistenceUnavailable(res);
+        const canonical = await findPersistentEntity<AiJobRecord>(
+          "ai_jobs",
+          ownerId,
+          `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+        );
+        if (!canonical) return persistenceUnavailable(res);
+        if (canonical.id !== job.id) {
+          return res.status(200).json({
+            ok: true,
+            idempotent_replay: true,
+            job: canonical,
+          });
+        }
+      } catch (error) {
+        return persistenceFailed(res, "AI job write", error);
+      }
+    } else {
+      aiJobsById.set(job.id, job);
+      aiJobsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, job);
     }
 
     appendAuditLog({
@@ -620,7 +688,7 @@ export function registerV2DomainRoutes(
       metadata: { status: job.status, attempts: job.attempts },
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       ok: true,
       idempotent_replay: false,
       job,
@@ -629,13 +697,46 @@ export function registerV2DomainRoutes(
 
   app.post("/api/ai/jobs/:jobId/retry", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const job = aiJobsById.get(req.params.jobId);
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
+    }
+
+    let job: AiJobRecord | undefined;
+    try {
+      job = configured
+        ? await findPersistentEntity<AiJobRecord>(
+            "ai_jobs",
+            ownerId,
+            `id=eq.${encodeURIComponent(req.params.jobId)}`
+          )
+        : aiJobsById.get(req.params.jobId);
+    } catch (error) {
+      return persistenceFailed(res, "AI job retry lookup", error);
+    }
+
     if (!job || job.owner_id !== ownerId) {
       return res.status(404).json({ ok: false, error: "AI job not found" });
     }
+
     if (job.attempts >= job.max_attempts) {
       job.status = "failed";
       job.error = `Max retry attempts (${job.max_attempts}) reached.`;
+      job.updated_date = new Date().toISOString();
+      if (configured) {
+        try {
+          const saved = await upsertAffiliateEntityRow(
+            "ai_jobs",
+            job as unknown as Record<string, unknown>,
+            ownerId
+          );
+          if (!saved) return persistenceUnavailable(res);
+        } catch (error) {
+          return persistenceFailed(res, "AI job terminal retry update", error);
+        }
+      } else {
+        aiJobsById.set(job.id, job);
+      }
       return res.status(409).json({
         ok: false,
         error: job.error,
@@ -655,12 +756,19 @@ export function registerV2DomainRoutes(
     };
     job.updated_date = now;
 
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "ai_jobs",
-        job as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
+    if (configured) {
+      try {
+        const saved = await upsertAffiliateEntityRow(
+          "ai_jobs",
+          job as unknown as Record<string, unknown>,
+          ownerId
+        );
+        if (!saved) return persistenceUnavailable(res);
+      } catch (error) {
+        return persistenceFailed(res, "AI job retry update", error);
+      }
+    } else {
+      aiJobsById.set(job.id, job);
     }
 
     appendAuditLog({
@@ -674,42 +782,77 @@ export function registerV2DomainRoutes(
       metadata: { attempts: job.attempts },
     });
 
-    res.json({ ok: true, job });
+    return res.json({ ok: true, job });
   });
 
   // --------------------------------------------------------------------------
-  // 5. /api/media — จัดการไฟล์ผ่าน Supabase Storage (media_assets)
+  // 5. /api/media — durable metadata registry; binary upload remains unimplemented
   // --------------------------------------------------------------------------
-  app.get("/api/media", (req, res) => {
+  app.get("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
-    const assets = Array.from(mediaAssetsById.values())
-      .filter((m) => m.owner_id === ownerId)
-      .sort((a, b) => b.created_date.localeCompare(a.created_date));
-    res.json({
-      ok: true,
-      owner_id: ownerId,
-      table: "media_assets",
-      storage_bucket: SUPABASE_MEDIA_BUCKET,
-      assets,
-    });
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
+    }
+
+    try {
+      const assets = configured
+        ? await queryAffiliateEntityTable<MediaAssetRecord>(
+            "media_assets",
+            ownerId,
+            "order=created_date.desc"
+          )
+        : Array.from(mediaAssetsById.values())
+            .filter((asset) => asset.owner_id === ownerId)
+            .sort((a, b) => b.created_date.localeCompare(a.created_date));
+
+      return res.json({
+        ok: true,
+        owner_id: ownerId,
+        table: "media_assets",
+        storage_bucket: SUPABASE_MEDIA_BUCKET,
+        persistence: configured ? "supabase" : "development_memory",
+        upload_implemented: false,
+        assets,
+      });
+    } catch (error) {
+      return persistenceFailed(res, "media registry read", error);
+    }
   });
 
   app.post("/api/media", async (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const idempotencyKey = resolveIdempotencyKey(req, "media");
-    const existing = mediaAssetsByIdempotencyKey.get(
-      `${ownerId}:${idempotencyKey}`
-    );
+    const configured = isAffiliatePersistenceConfigured();
+    if (!configured && process.env.NODE_ENV === "production") {
+      return persistenceUnavailable(res);
+    }
+
+    let existing: MediaAssetRecord | undefined;
+    try {
+      existing = configured
+        ? await findPersistentEntity<MediaAssetRecord>(
+            "media_assets",
+            ownerId,
+            `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+          )
+        : mediaAssetsByIdempotencyKey.get(`${ownerId}:${idempotencyKey}`);
+    } catch (error) {
+      return persistenceFailed(res, "media idempotency lookup", error);
+    }
+
     if (existing) {
       return res.status(200).json({
         ok: true,
         idempotent_replay: true,
+        upload_required: true,
+        upload_implemented: false,
         asset: existing,
       });
     }
 
     const now = new Date().toISOString();
-    const fileName = String(req.body?.file_name || "asset-916.mp4")
+    const fileName = String(req.body?.file_name || "asset")
       .replace(/[^a-zA-Z0-9._-]/g, "_");
     const assetId = `med_${Date.now().toString(36)}_${Math.random()
       .toString(36)
@@ -727,32 +870,46 @@ export function registerV2DomainRoutes(
       project_id: projectId,
       asset_type: (req.body?.asset_type || "video") as MediaAssetRecord["asset_type"],
       file_name: fileName,
-      mime_type: String(req.body?.mime_type || "video/mp4"),
+      mime_type: String(req.body?.mime_type || "application/octet-stream"),
       size_bytes: Number(req.body?.size_bytes) || 0,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       storage_path: scopedStoragePath,
-      public_url:
-        req.body?.public_url ||
-        getSupabaseStorageObjectUrl(ownerId, relativePath),
-      checksum_sha256: crypto
-        .createHash("sha256")
-        .update(`${ownerId}:${scopedStoragePath}:${idempotencyKey}`)
-        .digest("hex")
-        .slice(0, 32),
-      status: "ready",
+      public_url: "",
+      checksum_sha256: null,
+      status: "uploading",
       created_date: now,
       updated_date: now,
     };
 
-    mediaAssetsById.set(asset.id, asset);
-    mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
-
-    if (isAffiliatePersistenceConfigured()) {
-      await upsertAffiliateEntityRow(
-        "media_assets",
-        asset as unknown as Record<string, unknown>,
-        ownerId
-      ).catch(() => {});
+    if (configured) {
+      try {
+        const saved = await insertAffiliateEntityRowIfAbsent(
+          "media_assets",
+          asset as unknown as Record<string, unknown>,
+          ownerId
+        );
+        if (!saved) return persistenceUnavailable(res);
+        const canonical = await findPersistentEntity<MediaAssetRecord>(
+          "media_assets",
+          ownerId,
+          `idempotency_key=eq.${encodeURIComponent(idempotencyKey)}`
+        );
+        if (!canonical) return persistenceUnavailable(res);
+        if (canonical.id !== asset.id) {
+          return res.status(200).json({
+            ok: true,
+            idempotent_replay: true,
+            upload_required: true,
+            upload_implemented: false,
+            asset: canonical,
+          });
+        }
+      } catch (error) {
+        return persistenceFailed(res, "media registry write", error);
+      }
+    } else {
+      mediaAssetsById.set(asset.id, asset);
+      mediaAssetsByIdempotencyKey.set(`${ownerId}:${idempotencyKey}`, asset);
     }
 
     appendAuditLog({
@@ -766,12 +923,15 @@ export function registerV2DomainRoutes(
       metadata: {
         bucket: SUPABASE_MEDIA_BUCKET,
         storage_path: asset.storage_path,
+        upload_implemented: false,
       },
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       ok: true,
       idempotent_replay: false,
+      upload_required: true,
+      upload_implemented: false,
       asset,
     });
   });

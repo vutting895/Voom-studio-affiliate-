@@ -100,11 +100,19 @@ export function getEntityTableEndpoint(
   return `${config.restBaseUrl}/${table}`;
 }
 
+function requireOwnerId(ownerId: string): string {
+  const normalized = typeof ownerId === "string" ? ownerId.trim() : "";
+  if (!normalized) {
+    throw new Error("Authenticated owner ID is required for entity persistence.");
+  }
+  return normalized;
+}
+
 export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanOwner = requireOwnerId(ownerId).replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -119,17 +127,12 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  authenticatedOwnerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
-
+  const ownerId = requireOwnerId(authenticatedOwnerId);
   const base: Record<string, unknown> = {
     ...row,
+    // Authenticated request context always wins over caller-supplied row fields.
     owner_id: ownerId,
   };
 
@@ -168,6 +171,37 @@ export function resetAffiliatePersistenceStateForTests(): void {
 export function isAffiliatePersistenceConfigured(): boolean {
   const config = getPersistenceConfig();
   return Boolean(config.endpoint && config.serviceRoleKey);
+}
+
+/**
+ * Verify every table used by the domain API before a release is accepted.
+ * A zero-row projection checks table availability without reading customer data.
+ */
+export async function verifyAffiliateEntityTables(): Promise<void> {
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    throw new Error("Supabase persistence is not configured.");
+  }
+
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    const response = await fetch(
+      `${config.restBaseUrl}/${table}?select=id&limit=0`,
+      {
+        method: "GET",
+        headers: headers(config.serviceRoleKey),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        unauthorizedConfigSignature = config.signature;
+      }
+      throw new Error(
+        `Supabase entity table (${table}) verification failed (HTTP ${response.status})`
+      );
+    }
+  }
 }
 
 function headers(
@@ -251,10 +285,15 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
   }
 }
 
-export async function upsertAffiliateEntityRow(
-  table: AffiliateEntityTableName,
+/**
+ * Atomically insert an idempotent domain record. The existing database unique
+ * constraint on idempotency_key is the concurrency boundary; callers must read
+ * the canonical row after this call to handle a concurrent winner.
+ */
+export async function insertAffiliateEntityRowIfAbsent(
+  table: "ai_jobs" | "media_assets",
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
@@ -262,6 +301,42 @@ export async function upsertAffiliateEntityRow(
   }
 
   const normalizedRow = sanitizeEntityRowForPersistence(table, row, ownerId);
+  const response = await fetch(
+    `${config.restBaseUrl}/${table}?on_conflict=idempotency_key`,
+    {
+      method: "POST",
+      headers: headers(config.serviceRoleKey, {
+        Prefer: "resolution=ignore-duplicates,return=minimal",
+      }),
+      body: JSON.stringify([normalizedRow]),
+    }
+  );
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      unauthorizedConfigSignature = config.signature;
+      return false;
+    }
+    throw new Error(
+      `Supabase entity table (${table}) idempotent insert failed (HTTP ${response.status})`
+    );
+  }
+
+  return true;
+}
+
+export async function upsertAffiliateEntityRow(
+  table: AffiliateEntityTableName,
+  row: Record<string, unknown>,
+  ownerId: string
+): Promise<boolean> {
+  const authenticatedOwnerId = requireOwnerId(ownerId);
+  const config = getPersistenceConfig();
+  if (!config.restBaseUrl || !config.serviceRoleKey) {
+    return false;
+  }
+
+  const normalizedRow = sanitizeEntityRowForPersistence(table, row, authenticatedOwnerId);
 
   const response = await fetch(`${config.restBaseUrl}/${table}?on_conflict=id`, {
     method: "POST",
@@ -286,15 +361,16 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  const authenticatedOwnerId = requireOwnerId(ownerId);
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
   }
 
-  const query = `select=*&owner_id=eq.${encodeURIComponent(ownerId)}&${extraQuery}`;
+  const query = `select=*&owner_id=eq.${encodeURIComponent(authenticatedOwnerId)}&${extraQuery}`;
   const response = await fetch(`${config.restBaseUrl}/${table}?${query}`, {
     method: "GET",
     headers: headers(config.serviceRoleKey),
@@ -304,7 +380,6 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
       unauthorizedConfigSignature = config.signature;
-      return [];
     }
     throw new Error(
       `Supabase entity table (${table}) read failed (HTTP ${response.status})`

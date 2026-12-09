@@ -1,6 +1,8 @@
 import {
+  AFFILIATE_ENTITY_TABLES,
   checkAffiliatePersistence,
   isAffiliatePersistenceConfigured,
+  verifyAffiliateEntityTables,
 } from "../server/affiliatePersistence.ts";
 
 async function verifyReleaseRuntime() {
@@ -26,8 +28,9 @@ async function verifyReleaseRuntime() {
       );
       process.exit(1);
     }
+    await verifyAffiliateEntityTables();
     console.log(
-      `[voom-release-check] OK: Supabase persistence reachable (hasSnapshot=${health.hasSnapshot}, storage=entity_tables+snapshot)`
+      `[voom-release-check] OK: Supabase persistence reachable (hasSnapshot=${health.hasSnapshot}, verifiedEntityTables=${AFFILIATE_ENTITY_TABLES.length})`
     );
   } else {
     console.log(
