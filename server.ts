@@ -2998,6 +2998,19 @@ app.post("/api/ai/live-voice", async (req, res) => {
   });
 });
 
+// Public legal pages used by OAuth provider review.
+// Vite copies files from public/ into dist/ during production builds.
+const legalPagesDir = () =>
+  path.join(process.cwd(), process.env.NODE_ENV === "production" ? "dist" : "public");
+
+app.get(["/terms", "/terms/"], (_req, res) => {
+  res.sendFile(path.join(legalPagesDir(), "terms.html"));
+});
+
+app.get(["/privacy", "/privacy/"], (_req, res) => {
+  res.sendFile(path.join(legalPagesDir(), "privacy.html"));
+});
+
 // ============================================================================
 // Fly.io Read-Only MCP Connector (https://mcp.fly.io) for "voom-studio-affiliate"
 // - Node.js Backend Only (Never called from Browser/Frontend)
