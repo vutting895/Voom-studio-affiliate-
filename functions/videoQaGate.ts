@@ -87,14 +87,41 @@ export function isVideoQaEvidenceValid(
   evidence: VideoQaEvidence | undefined,
   expectedVideoSha256: string | undefined,
 ): evidence is VideoQaEvidence {
-  if (!evidence || !expectedVideoSha256 || !SHA256_PATTERN.test(expectedVideoSha256)) return false;
+  if (!evidence || typeof evidence !== "object") return false;
+  if (!expectedVideoSha256 || !SHA256_PATTERN.test(expectedVideoSha256)) return false;
   if (evidence.schema_version !== "1.0.0" || evidence.status !== "passed") return false;
-  if (evidence.provider !== "gemini" || !evidence.model.trim() || !evidence.interaction_id.trim()) return false;
-  if (!evidence.prompt_version.trim() || !SHA256_PATTERN.test(evidence.video_sha256)) return false;
+  if (evidence.provider !== "gemini") return false;
+  if (typeof evidence.model !== "string" || !evidence.model.trim()) return false;
+  if (typeof evidence.interaction_id !== "string" || !evidence.interaction_id.trim()) return false;
+  if (typeof evidence.prompt_version !== "string" || !evidence.prompt_version.trim()) return false;
+  if (typeof evidence.video_sha256 !== "string" || !SHA256_PATTERN.test(evidence.video_sha256)) return false;
   if (evidence.video_sha256.toLowerCase() !== expectedVideoSha256.toLowerCase()) return false;
-  if (!Number.isFinite(Date.parse(evidence.reviewed_at)) || !evidence.summary.trim()) return false;
+  if (typeof evidence.reviewed_at !== "string" || !Number.isFinite(Date.parse(evidence.reviewed_at))) return false;
+  if (typeof evidence.summary !== "string" || !evidence.summary.trim()) return false;
   if (!Array.isArray(evidence.findings)) return false;
-  return !evidence.findings.some((finding) => SEVERE_FINDING_LEVELS.has(finding.severity));
+  return !evidence.findings.some((finding) =>
+    !finding ||
+    typeof finding !== "object" ||
+    typeof finding.detail !== "string" ||
+    !finding.detail.trim() ||
+    SEVERE_FINDING_LEVELS.has(finding.severity),
+  );
+}
+
+export interface VideoQaEpisodeCandidate {
+  episode_number: number;
+  video_url?: string;
+  video_asset_uri?: string;
+  video_sha256?: string;
+  video_qa?: VideoQaEvidence;
+}
+
+export function getBlockedVideoQaEpisodeNumbers(
+  episodes: readonly VideoQaEpisodeCandidate[],
+): number[] {
+  return episodes
+    .filter((episode) => !isEpisodeReadyForApproval(episode))
+    .map((episode) => episode.episode_number);
 }
 
 export function isEpisodeReadyForApproval(input: {
