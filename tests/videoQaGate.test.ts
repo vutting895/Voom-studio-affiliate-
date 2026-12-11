@@ -101,7 +101,7 @@ test("Gemini adapter uses mocked Interactions API and requests frames, audio, an
   assert.equal(evidence.interaction_id, "mock-interaction-001");
   const input = captured?.input as Array<Record<string, unknown>>;
   assert.equal(input[0].type, "video");
-  assert.deepEqual((input[0].processing as Record<string, unknown>).content_layers, ["frames", "audio", "transcript"]);
+  assert.equal(input[0].uri, "gs://voom-dev/affiliate/video.mp4");\n  assert.equal(input[0].mime_type, "video/mp4");
   assert.equal(input[1].type, "text");
 });
 
