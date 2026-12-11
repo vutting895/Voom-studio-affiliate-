@@ -2041,105 +2041,26 @@ export function registerV2DomainRoutes(
   app.get("/api/analytics/performance", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const range = req.query.range === "30d" ? "30d" : "7d";
-    const projectsCount = ctx.getVideoProjects().length;
-    const queuedPostsCount = ctx.getScheduledPosts().length;
-    const visibleProducts = productsStore.filter((p) => canAccessRecord(p.owner_id, ownerId));
-    const visibleCampaigns = campaignsStore.filter((c) => canAccessRecord(c.owner_id, ownerId));
-    const visibleLinks = affiliateLinksStore.filter((l) => canAccessRecord(l.owner_id, ownerId));
-    const trackedLinkClicks = visibleLinks.reduce((sum, l) => sum + (Number(l.click_count) || 0), 0);
-    const activeCampaignsCount = visibleCampaigns.filter((c) => c.status === "active").length;
 
-    const productAnalytics = visibleProducts.slice(0, 6).map((p, idx) => ({
-      product_id: p.id,
-      product_name: p.product_name,
-      marketplace: p.marketplace,
-      price: p.price,
-      total_views: p.historical_views || (22000 - idx * 3500),
-      total_clicks: Math.round((p.historical_views || 20000) * 0.062),
-      ctr_percent: Number((6.2 - idx * 0.4).toFixed(2)),
-      cart_conversions: Math.round((p.historical_views || 20000) * 0.005),
-      conversion_rate_percent: p.conversion_rate_percent || 7.5,
-      estimated_commission_thb: Math.round((p.historical_views || 20000) * 0.004 * (p.estimated_commission_thb || 150) / 10),
-      top_hook_style: p.top_video_angle,
-      retention_score: Math.max(70, 91 - idx * 3),
-      performance_tier: idx === 0 || idx === 2 ? "viral" : "high_converting",
-    }));
-
-    const dailyPoints7d = [
-      { date: "01 พ.ย.", views: 18200, clicks: 1240, conversions: 84, revenue: 16800, ctr: 6.81, commission: 2520 },
-      { date: "02 พ.ย.", views: 24100, clicks: 1680, conversions: 112, revenue: 22400, ctr: 6.97, commission: 3360 },
-      { date: "03 พ.ย.", views: 31500, clicks: 2310, conversions: 156, revenue: 31200, ctr: 7.33, commission: 4680 },
-      { date: "04 พ.ย.", views: 29000, clicks: 2050, conversions: 139, revenue: 27800, ctr: 7.07, commission: 4170 },
-      { date: "05 พ.ย.", views: 42300, clicks: 3120, conversions: 210, revenue: 42000, ctr: 7.38, commission: 6300 },
-      { date: "06 พ.ย.", views: 51200, clicks: 3890, conversions: 268, revenue: 53600, ctr: 7.60, commission: 8040 },
-      { date: "07 พ.ย.", views: 58900 + queuedPostsCount * 450, clicks: 4520 + queuedPostsCount * 28 + trackedLinkClicks, conversions: 315 + projectsCount * 2, revenue: 63000, ctr: 7.67, commission: 9450 },
-    ];
-
-    const dailyPoints30d = [
-      { date: "สัปดาห์ 1", views: 112000, clicks: 7100, conversions: 440, revenue: 94000, ctr: 6.34, commission: 14100 },
-      { date: "สัปดาห์ 2", views: 148000, clicks: 9650, conversions: 615, revenue: 128000, ctr: 6.52, commission: 19200 },
-      { date: "สัปดาห์ 3", views: 195000, clicks: 13400, conversions: 890, revenue: 179000, ctr: 6.87, commission: 26850 },
-      { date: "สัปดาห์ 4", views: 255200 + queuedPostsCount * 900, clicks: 18810 + queuedPostsCount * 50 + trackedLinkClicks, conversions: 1284 + projectsCount * 4, revenue: 256800, ctr: 7.37, commission: 38520 },
-    ];
-
-    const dailyPoints = range === "30d" ? dailyPoints30d : dailyPoints7d;
-
-    const multiplier = range === "30d" ? 3.2 : 1;
-    const platformBreakdown = [
-      { platform: "tiktok", label: "TikTok", views: Math.round(145000 * multiplier), clicks: Math.round(9840 * multiplier), ctr: 6.79, conversions: Math.round(684 * multiplier), share: "52.3%", growth_rate: "+18.4%" },
-      { platform: "youtube", label: "YouTube Shorts", views: Math.round(61000 * multiplier), clicks: Math.round(4120 * multiplier), ctr: 6.75, conversions: Math.round(280 * multiplier), share: "21.9%", growth_rate: "+12.1%" },
-      { platform: "instagram", label: "Instagram Reels", views: Math.round(49000 * multiplier), clicks: Math.round(3250 * multiplier), ctr: 6.63, conversions: Math.round(195 * multiplier), share: "17.3%", growth_rate: "+9.6%" },
-      { platform: "facebook", label: "Facebook Reels", views: Math.round(26000 * multiplier), clicks: Math.round(1600 * multiplier), ctr: 6.15, conversions: Math.round(125 * multiplier), share: "8.5%", growth_rate: "+5.2%" },
-    ];
-
-    const hourlyDistribution = [
-      { hour: "00:00", clicks: Math.round(310 * multiplier), conversions: Math.round(18 * multiplier) },
-      { hour: "04:00", clicks: Math.round(120 * multiplier), conversions: Math.round(6 * multiplier) },
-      { hour: "08:00", clicks: Math.round(1450 * multiplier), conversions: Math.round(110 * multiplier) },
-      { hour: "12:00", clicks: Math.round(2840 * multiplier), conversions: Math.round(215 * multiplier) },
-      { hour: "16:00", clicks: Math.round(2100 * multiplier), conversions: Math.round(140 * multiplier) },
-      { hour: "18:00", clicks: Math.round(3950 * multiplier), conversions: Math.round(312 * multiplier) },
-      { hour: "20:00", clicks: Math.round(4890 * multiplier), conversions: Math.round(405 * multiplier) },
-      { hour: "22:00", clicks: Math.round(3150 * multiplier), conversions: Math.round(240 * multiplier) },
-    ];
-
-    const totalViews = dailyPoints.reduce((acc, p) => acc + p.views, 0);
-    const totalClicks = dailyPoints.reduce((acc, p) => acc + p.clicks, 0);
-    const totalConversions = dailyPoints.reduce((acc, p) => acc + p.conversions, 0);
-    const totalCommission = dailyPoints.reduce((acc, p) => acc + p.commission, 0);
-    const totalRevenue = dailyPoints.reduce((acc, p) => acc + p.revenue, 0);
-
+    // Do not synthesize business performance from demo seeds or estimates.
+    // This endpoint remains unavailable until verified, persisted provider/event
+    // data is available with owner-scoped aggregation and reconciliation.
     res.json({
       ok: true,
       owner_id: ownerId,
       time_range: range,
-      live_counts: {
-        video_projects: projectsCount,
-        scheduled_posts: queuedPostsCount,
-        active_campaigns: activeCampaignsCount,
-        catalog_products: visibleProducts.length,
-        affiliate_links_generated: visibleLinks.length,
+      data_status: "unavailable",
+      data_quality: {
+        code: "NO_VERIFIED_ANALYTICS_SOURCE",
+        message: "Performance analytics require verified, persisted source events.",
+        demo_data_included: false,
       },
-      totals: {
-        total_views: totalViews,
-        total_clicks: totalClicks,
-        total_revenue_gmv: totalRevenue,
-        average_ctr: parseFloat(((totalClicks / Math.max(totalViews, 1)) * 100).toFixed(2)),
-        total_conversions: totalConversions,
-        total_estimated_commission: totalCommission,
-        overall_conversion_rate: parseFloat(((totalConversions / Math.max(totalClicks, 1)) * 100).toFixed(2)),
-      },
-      daily_trends: dailyPoints,
-      hourly_distribution: hourlyDistribution,
-      platform_breakdown: platformBreakdown,
-      campaigns: visibleCampaigns,
-      top_products: productAnalytics,
-      top_performing_hooks: [
-        { hook_style: "แก้ปัญหาตรงจุด (Problem-Solver)", avg_ctr: "7.8%", retention_score: 91, share: "45%" },
-        { hook_style: "ทดสอบจริง/เปรียบเทียบ (Demonstration)", avg_ctr: "6.9%", retention_score: 88, share: "30%" },
-        { hook_style: "จำกัดเวลา/โปรโมชั่น (Urgency & Price)", avg_ctr: "5.4%", retention_score: 82, share: "15%" },
-        { hook_style: "บอกต่อ/สตอรี่ (Storytelling)", avg_ctr: "4.8%", retention_score: 79, share: "10%" },
-      ],
+      totals: null,
+      daily_trends: [],
+      hourly_distribution: [],
+      platform_breakdown: [],
+      top_products: [],
+      top_performing_hooks: [],
       generated_at: new Date().toISOString(),
     });
   });
