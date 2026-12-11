@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   createGeminiVideoQaAdapter,
   getBlockedVideoQaEpisodeNumbers,
@@ -23,6 +26,24 @@ const baseEvidence: VideoQaEvidence = {
   summary: "ภาพ เสียง และข้อความตรงกับ brief ที่อนุมัติ",
   findings: [],
 };
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const serverSource = fs.readFileSync(path.join(repoRoot, "server.ts"), "utf8");
+
+test("server keeps Gemini QA disabled by default and gates export before mutation", () => {
+  const qaStart = serverSource.indexOf('app.post("/api/series/:seriesId/episodes/:episodeNumber/video-qa"');
+  const exportStart = serverSource.indexOf('app.post("/api/series/:seriesId/export-to-pipeline"');
+  assert.notEqual(qaStart, -1);
+  assert.notEqual(exportStart, -1);
+  const qaRoute = serverSource.slice(qaStart, exportStart);
+  assert.ok(qaRoute.indexOf("VOOM_GEMINI_VIDEO_QA_ENABLED") < qaRoute.indexOf("getGenAI()"));
+  assert.match(qaRoute, /VIDEO_QA_PROVIDER_DISABLED/);
+  const exportRoute = serverSource.slice(exportStart);
+  const gateIndex = exportRoute.indexOf("getBlockedVideoQaEpisodeNumbers");
+  const mutationIndex = exportRoute.indexOf("videoProjects.unshift");
+  assert.ok(gateIndex >= 0 && mutationIndex > gateIndex);
+  assert.match(exportRoute, /VIDEO_QA_REQUIRED/);
+});
 
 test("sample stock footage is never eligible for Approval", () => {
   const sample = "https://assets.mixkit.co/videos/preview/sample.mp4";
@@ -54,6 +75,10 @@ test("failed, review, or severe findings cannot pass the gate", () => {
   assert.equal(isVideoQaEvidenceValid({
     ...baseEvidence,
     findings: [{ category: "claims", severity: "high", detail: "Unsupported product claim" }],
+  }, sha), false);
+  assert.equal(isVideoQaEvidenceValid({
+    ...baseEvidence,
+    findings: [{ category: "claims", severity: "medium", detail: "Unverified durability claim" }],
   }, sha), false);
 });
 
