@@ -4551,6 +4551,8 @@ interface VerticalSeriesEpisode {
   product_placement_cue: string;
   video_prompt_9_16: string;
   video_url: string;
+  /** Server-attested provenance; client-supplied values must never set this field. */
+  video_origin?: "generated" | "uploaded" | "sample" | "demo";
   /** Private, owner-controlled GCS object used for Gemini QA; never accept arbitrary URLs. */
   video_asset_uri?: string;
   video_sha256?: string;
@@ -4931,6 +4933,7 @@ app.post("/api/series/:seriesId/episodes/:episodeNumber/video-qa", async (req, r
 
   const allowedGcsPrefix = process.env.VOOM_VIDEO_QA_GCS_PREFIX || "";
   if (
+    (episode.video_origin !== "generated" && episode.video_origin !== "uploaded") ||
     !episode.video_asset_uri ||
     !isTrustedVideoAssetUri(episode.video_asset_uri) ||
     !allowedGcsPrefix.startsWith("gs://") ||
