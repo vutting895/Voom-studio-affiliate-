@@ -33,6 +33,7 @@ import {
   createGeminiVideoQaAdapter,
   getBlockedVideoQaEpisodeNumbers,
   isEpisodeReadyForApproval,
+  isPlayableVideoUrl,
   isSampleVideoUrl,
   isTrustedVideoAssetUri,
   type VideoQaEvidence,
@@ -4928,11 +4929,16 @@ app.post("/api/series/:seriesId/episodes/:episodeNumber/video-qa", async (req, r
     return res.status(404).json({ ok: false, error: "VIDEO_EPISODE_NOT_FOUND" });
   }
 
+  const allowedGcsPrefix = process.env.VOOM_VIDEO_QA_GCS_PREFIX || "";
   if (
     !episode.video_asset_uri ||
     !isTrustedVideoAssetUri(episode.video_asset_uri) ||
+    !allowedGcsPrefix.startsWith("gs://") ||
+    !allowedGcsPrefix.endsWith("/") ||
+    !episode.video_asset_uri.startsWith(allowedGcsPrefix) ||
     !episode.video_sha256 ||
     !/^[a-f0-9]{64}$/i.test(episode.video_sha256) ||
+    !isPlayableVideoUrl(episode.video_url) ||
     isSampleVideoUrl(episode.video_url)
   ) {
     return res.status(409).json({
@@ -4945,10 +4951,10 @@ app.post("/api/series/:seriesId/episodes/:episodeNumber/video-qa", async (req, r
 
   const productBrief = typeof req.body?.product_brief === "string" ? req.body.product_brief.trim() : "";
   const approvedClaims = Array.isArray(req.body?.approved_claims)
-    ? req.body.approved_claims.filter((item: unknown): item is string => typeof item === "string").slice(0, 30)
+    ? req.body.approved_claims.filter((item: unknown): item is string => typeof item === "string").map((item: string) => item.slice(0, 500)).slice(0, 30)
     : [];
   const prohibitedClaims = Array.isArray(req.body?.prohibited_claims)
-    ? req.body.prohibited_claims.filter((item: unknown): item is string => typeof item === "string").slice(0, 30)
+    ? req.body.prohibited_claims.filter((item: unknown): item is string => typeof item === "string").map((item: string) => item.slice(0, 500)).slice(0, 30)
     : [];
   if (!productBrief || productBrief.length > 4000) {
     return res.status(400).json({ ok: false, error: "VIDEO_QA_PRODUCT_BRIEF_REQUIRED" });
