@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   createGeminiVideoQaAdapter,
+  getBlockedVideoQaEpisodeNumbers,
   isEpisodeReadyForApproval,
   isSampleVideoUrl,
   isTrustedVideoAssetUri,
@@ -60,6 +61,19 @@ test("only Google Cloud Storage asset URIs are accepted; arbitrary URLs are reje
   assert.equal(isTrustedVideoAssetUri("gs://voom-dev/video.mp4"), true);
   assert.equal(isTrustedVideoAssetUri("https://example.com/video.mp4"), false);
   assert.equal(isTrustedVideoAssetUri("file:///tmp/video.mp4"), false);
+});
+
+test("export preflight reports every episode without complete QA evidence", () => {
+  const blocked = getBlockedVideoQaEpisodeNumbers([
+    { episode_number: 1, video_url: "https://assets.mixkit.co/sample.mp4", video_asset_uri: "gs://voom-dev/1.mp4", video_sha256: sha, video_qa: baseEvidence },
+    { episode_number: 2, video_url: "https://storage.googleapis.com/voom-dev/2.mp4", video_asset_uri: "gs://voom-dev/2.mp4", video_sha256: sha, video_qa: baseEvidence },
+    { episode_number: 3, video_url: "https://storage.googleapis.com/voom-dev/3.mp4", video_asset_uri: "gs://voom-dev/3.mp4", video_sha256: sha, video_qa: { ...baseEvidence, video_sha256: "b".repeat(64) } },
+  ]);
+  assert.deepEqual(blocked, [1, 3]);
+});
+
+test("malformed client-supplied QA evidence is rejected without throwing", () => {
+  assert.equal(isVideoQaEvidenceValid({ model: null } as unknown as VideoQaEvidence, sha), false);
 });
 
 test("Gemini adapter uses mocked Interactions API and requests frames, audio, and transcript", async () => {
