@@ -49,6 +49,7 @@ test("sample stock footage is never eligible for Approval", () => {
   const sample = "https://assets.mixkit.co/videos/preview/sample.mp4";
   assert.equal(isSampleVideoUrl(sample), true);
   assert.equal(isEpisodeReadyForApproval({
+    video_origin: "sample",
     video_url: sample,
     video_asset_uri: "gs://voom-dev/video.mp4",
     video_sha256: sha,
@@ -58,11 +59,21 @@ test("sample stock footage is never eligible for Approval", () => {
 
 test("Approval requires a trusted GCS asset, playable non-sample URL, and matching passed evidence", () => {
   assert.equal(isEpisodeReadyForApproval({
+    video_origin: "generated",
     video_url: "https://storage.googleapis.com/voom-dev/video.mp4?signature=test",
     video_asset_uri: "gs://voom-dev/video.mp4",
     video_sha256: sha,
     video_qa: baseEvidence,
   }), true);
+});
+
+test("media without server-attested generated or uploaded provenance is blocked", () => {
+  assert.equal(isEpisodeReadyForApproval({
+    video_url: "https://storage.googleapis.com/voom-dev/unattributed.mp4",
+    video_asset_uri: "gs://voom-dev/unattributed.mp4",
+    video_sha256: sha,
+    video_qa: baseEvidence,
+  }), false);
 });
 
 test("QA evidence is rejected when the video hash does not match", () => {
@@ -90,9 +101,9 @@ test("only Google Cloud Storage asset URIs are accepted; arbitrary URLs are reje
 
 test("export preflight reports every episode without complete QA evidence", () => {
   const blocked = getBlockedVideoQaEpisodeNumbers([
-    { episode_number: 1, video_url: "https://assets.mixkit.co/sample.mp4", video_asset_uri: "gs://voom-dev/1.mp4", video_sha256: sha, video_qa: baseEvidence },
-    { episode_number: 2, video_url: "https://storage.googleapis.com/voom-dev/2.mp4", video_asset_uri: "gs://voom-dev/2.mp4", video_sha256: sha, video_qa: baseEvidence },
-    { episode_number: 3, video_url: "https://storage.googleapis.com/voom-dev/3.mp4", video_asset_uri: "gs://voom-dev/3.mp4", video_sha256: sha, video_qa: { ...baseEvidence, video_sha256: "b".repeat(64) } },
+    { episode_number: 1, video_origin: "sample", video_url: "https://assets.mixkit.co/sample.mp4", video_asset_uri: "gs://voom-dev/1.mp4", video_sha256: sha, video_qa: baseEvidence },
+    { episode_number: 2, video_origin: "generated", video_url: "https://storage.googleapis.com/voom-dev/2.mp4", video_asset_uri: "gs://voom-dev/2.mp4", video_sha256: sha, video_qa: baseEvidence },
+    { episode_number: 3, video_origin: "generated", video_url: "https://storage.googleapis.com/voom-dev/3.mp4", video_asset_uri: "gs://voom-dev/3.mp4", video_sha256: sha, video_qa: { ...baseEvidence, video_sha256: "b".repeat(64) } },
   ]);
   assert.deepEqual(blocked, [1, 3]);
 });
