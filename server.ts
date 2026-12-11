@@ -1677,16 +1677,6 @@ async function executeContentIdeationBatch(options: {
   ).trim();
 
   const generatedIdeas: ContentIdeaRecord[] = [];
-  const blockedEpisodeNumbers = getBlockedVideoQaEpisodeNumbers(targetSeries.episodes);
-  if (blockedEpisodeNumbers.length > 0) {
-    return res.status(409).json({
-      ok: false,
-      error: "VIDEO_QA_REQUIRED",
-      message: "Every episode must have a verified non-sample video asset and matching passed Gemini QA evidence before export.",
-      blocked_episode_numbers: blockedEpisodeNumbers,
-    });
-  }
-
   const createdProjects: VideoProject[] = [];
   const createdPosts: ScheduledPost[] = [];
   const ai = getGenAI();
@@ -5021,6 +5011,16 @@ app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
   const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
   if (!targetSeries) {
     return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
+  }
+
+  const blockedEpisodeNumbers = getBlockedVideoQaEpisodeNumbers(targetSeries.episodes);
+  if (blockedEpisodeNumbers.length > 0) {
+    return res.status(409).json({
+      ok: false,
+      error: "VIDEO_QA_REQUIRED",
+      message: "Every episode must have a verified non-sample video asset and matching passed Gemini QA evidence before export.",
+      blocked_episode_numbers: blockedEpisodeNumbers,
+    });
   }
 
   const createdProjects: VideoProject[] = [];
