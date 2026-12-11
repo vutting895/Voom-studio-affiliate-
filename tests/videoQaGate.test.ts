@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  createGeminiVideoQaAdapter,
+  isEpisodeReadyForApproval,
+  isSampleVideoUrl,
+  isTrustedVideoAssetUri,
+  isVideoQaEvidenceValid,
+  type VideoQaEvidence,
+} from "../functions/videoQaGate.ts";
+
+const sha = "a".repeat(64);
+const baseEvidence: VideoQaEvidence = {
+  schema_version: "1.0.0",
+  status: "passed",
+  provider: "gemini",
+  model: "gemini-3.8-flash",
+  interaction_id: "interaction-test-001",
+  prompt_version: "voom-affiliate-video-qa-1.0.0",
+  video_sha256: sha,
+  reviewed_at: "2026-12-12T00:00:00.000Z",
+  summary: "ภาพ เสียง และข้อความตรงกับ brief ที่อนุมัติ",
+  findings: [],
+};
+
+test("sample stock footage is never eligible for Approval", () => {
+  const sample = "https://assets.mixkit.co/videos/preview/sample.mp4";
+  assert.equal(isSampleVideoUrl(sample), true);
+  assert.equal(isEpisodeReadyForApproval({
+    video_url: sample,
+    video_asset_uri: "gs://voom-dev/video.mp4",
+    video_sha256: sha,
+    video_qa: baseEvidence,
+  }), false);
+});
+
+test("Approval requires a trusted GCS asset, playable non-sample URL, and matching passed evidence", () => {
+  assert.equal(isEpisodeReadyForApproval({
+    video_url: "https://storage.googleapis.com/voom-dev/video.mp4?signature=test",
+    video_asset_uri: "gs://voom-dev/video.mp4",
+    video_sha256: sha,
+    video_qa: baseEvidence,
+  }), true);
+});
+
+test("QA evidence is rejected when the video hash does not match", () => {
+  assert.equal(isVideoQaEvidenceValid(baseEvidence, "b".repeat(64)), false);
+});
+
+test("failed, review, or severe findings cannot pass the gate", () => {
+  assert.equal(isVideoQaEvidenceValid({ ...baseEvidence, status: "failed" }, sha), false);
+  assert.equal(isVideoQaEvidenceValid({ ...baseEvidence, status: "needs_review" }, sha), false);
+  assert.equal(isVideoQaEvidenceValid({
+    ...baseEvidence,
+    findings: [{ category: "claims", severity: "high", detail: "Unsupported product claim" }],
+  }, sha), false);
+});
+
+test("only Google Cloud Storage asset URIs are accepted; arbitrary URLs are rejected", () => {
+  assert.equal(isTrustedVideoAssetUri("gs://voom-dev/video.mp4"), true);
+  assert.equal(isTrustedVideoAssetUri("https://example.com/video.mp4"), false);
+  assert.equal(isTrustedVideoAssetUri("file:///tmp/video.mp4"), false);
+});
+
+test("Gemini adapter uses mocked Interactions API and requests frames, audio, and transcript", async () => {
+  let captured: Record<string, unknown> | undefined;
+  const adapter = createGeminiVideoQaAdapter({
+    model: "gemini-3.8-flash",
+    now: () => new Date("2026-12-12T00:00:00.000Z"),
+    client: {
+      interactions: {
+        async create(input) {
+          captured = input;
+          return {
+            id: "mock-interaction-001",
+            model: "gemini-3.8-flash",
+            output_text: JSON.stringify({
+              verdict: "pass",
+              summary: "ผ่านการตรวจ mock",
+              findings: [],
+            }),
+          };
+        },
+      },
+    },
+  });
+
+  const evidence = await adapter.analyze({
+    uri: "gs://voom-dev/affiliate/video.mp4",
+    mime_type: "video/mp4",
+    sha256: sha,
+  }, {
+    product_name: "น้ำหอมตัวอย่าง",
+    product_brief: "คลิปแสดงขวดและแพ็กเกจตามข้อมูลสินค้า",
+    approved_claims: ["ขนาดบรรจุ 30 ml"],
+    prohibited_claims: ["ติดทนนาน 24 ชั่วโมง หากไม่มีหลักฐาน"],
+  });
+
+  assert.equal(evidence.status, "passed");
+  assert.equal(evidence.video_sha256, sha);
+  assert.equal(evidence.interaction_id, "mock-interaction-001");
+  const input = captured?.input as Array<Record<string, unknown>>;
+  assert.equal(input[0].type, "video");
+  assert.deepEqual((input[0].processing as Record<string, unknown>).content_layers, ["frames", "audio", "transcript"]);
+  assert.equal(input[1].type, "text");
+});
+
+test("Gemini adapter fails closed on malformed model output", async () => {
+  const adapter = createGeminiVideoQaAdapter({
+    model: "gemini-3.8-flash",
+    client: {
+      interactions: {
+        async create() {
+          return { id: "mock-invalid", output_text: "not-json" };
+        },
+      },
+    },
+  });
+
+  await assert.rejects(
+    adapter.analyze({ uri: "gs://voom-dev/video.mp4", mime_type: "video/mp4", sha256: sha }, {
+      product_name: "Product",
+      product_brief: "Brief",
+      approved_claims: [],
+      prohibited_claims: [],
+    }),
+  );
+});
+
+test("Gemini adapter rejects untrusted video URIs before invoking the provider", async () => {
+  let calls = 0;
+  const adapter = createGeminiVideoQaAdapter({
+    model: "gemini-3.8-flash",
+    client: {
+      interactions: {
+        async create() {
+          calls += 1;
+          return { id: "should-not-run", output_text: "{}" };
+        },
+      },
+    },
+  });
+
+  await assert.rejects(
+    adapter.analyze({ uri: "https://attacker.example/video.mp4", mime_type: "video/mp4", sha256: sha }, {
+      product_name: "Product",
+      product_brief: "Brief",
+      approved_claims: [],
+      prohibited_claims: [],
+    }),
+    /VIDEO_QA_UNTRUSTED_ASSET_URI/,
+  );
+  assert.equal(calls, 0);
+});
