@@ -428,6 +428,12 @@ export const apiClient = {
         ok: boolean;
         owner_id: string;
         time_range: string;
+        data_status: "available" | "unavailable";
+        data_quality?: {
+          code: string;
+          message: string;
+          demo_data_included: boolean;
+        };
         live_counts?: {
           video_projects: number;
           scheduled_posts: number;
@@ -442,7 +448,7 @@ export const apiClient = {
           total_conversions: number;
           total_estimated_commission: number;
           overall_conversion_rate: number;
-        };
+        } | null;
         daily_trends: Array<{
           date: string;
           views: number;
