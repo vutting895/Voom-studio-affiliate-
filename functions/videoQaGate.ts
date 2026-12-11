@@ -123,6 +123,7 @@ export function isVideoQaEvidenceValid(
 
 export interface VideoQaEpisodeCandidate {
   episode_number: number;
+  video_origin?: "generated" | "uploaded" | "sample" | "demo";
   video_url?: string;
   video_asset_uri?: string;
   video_sha256?: string;
@@ -138,12 +139,14 @@ export function getBlockedVideoQaEpisodeNumbers(
 }
 
 export function isEpisodeReadyForApproval(input: {
+  video_origin?: "generated" | "uploaded" | "sample" | "demo";
   video_url?: string;
   video_asset_uri?: string;
   video_sha256?: string;
   video_qa?: VideoQaEvidence;
 }): boolean {
   return (
+    (input.video_origin === "generated" || input.video_origin === "uploaded") &&
     isPlayableVideoUrl(input.video_url) &&
     Boolean(input.video_asset_uri && isTrustedVideoAssetUri(input.video_asset_uri)) &&
     isVideoQaEvidenceValid(input.video_qa, input.video_sha256)
