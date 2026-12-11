@@ -58,6 +58,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [boundaryStatus, setBoundaryStatus] = useState<string>("ISOLATED_AND_VERIFIED");
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [analyticsAvailable, setAnalyticsAvailable] = useState<boolean>(false);
   const [trendData, setTrendData] = useState<TrendPoint[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
   const [totals, setTotals] = useState({
@@ -78,6 +79,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         apiClient.v2.campaigns.list().catch(() => null),
         apiClient.system.databaseBoundary().catch(() => null),
       ]);
+
+      setAnalyticsAvailable(perfRes?.data_status === "available" && !!perfRes.totals);
 
       if (boundaryRes?.status) {
         setBoundaryStatus(boundaryRes.status);
@@ -196,7 +199,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              ฿{totals.total_revenue_gmv.toLocaleString()}
+              {analyticsAvailable ? `฿${totals.total_revenue_gmv.toLocaleString()}` : "—"}
             </div>
             <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-1 font-semibold">
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -212,7 +215,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-cyan-300 font-mono">
-              ฿{totals.total_estimated_commission.toLocaleString()}
+              {analyticsAvailable ? `฿${totals.total_estimated_commission.toLocaleString()}` : "—"}
             </div>
             <p className="text-[11px] text-cyan-400 flex items-center gap-1 mt-1 font-semibold">
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -228,10 +231,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              {totals.total_clicks.toLocaleString()}
+              {analyticsAvailable ? totals.total_clicks.toLocaleString() : "—"}
             </div>
             <p className="text-[11px] text-purple-400 flex items-center gap-1 mt-1 font-semibold">
-              <span>CTR เฉลี่ย {totals.average_ctr}%</span>
+              <span>{analyticsAvailable ? `CTR เฉลี่ย ${totals.average_ctr}%` : "ข้อมูลยังไม่พร้อม"}</span>
             </p>
           </div>
         </div>
@@ -243,10 +246,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-white font-mono">
-              {totals.overall_conversion_rate}%
+              {analyticsAvailable ? `${totals.overall_conversion_rate}%` : "—"}
             </div>
             <p className="text-[11px] text-zinc-400 mt-1">
-              {totals.total_conversions.toLocaleString()} ออเดอร์สำเร็จ
+              {analyticsAvailable ? `${totals.total_conversions.toLocaleString()} ออเดอร์สำเร็จ` : "ยังไม่มีข้อมูลยืนยัน"}
             </p>
           </div>
         </div>
@@ -301,7 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="h-64 w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
+            {analyticsAvailable && trendData.length > 0 ? <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
@@ -323,7 +326,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <Area type="monotone" dataKey="revenue" name="ยอดขายรวม (GMV)" stroke="#06B6D4" strokeWidth={2} fillOpacity={1} fill="url(#revenueGrad)" />
                 <Area type="monotone" dataKey="commission" name="คอมมิชชันสุทธิ" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#commGrad)" />
               </AreaChart>
-            </ResponsiveContainer>
+            </ResponsiveContainer> : <div className="h-full flex items-center justify-center text-sm text-zinc-500">ยังไม่มีข้อมูลผลประกอบการที่ตรวจสอบแหล่งที่มาได้</div>}
           </div>
 
           <div className="flex flex-wrap items-center justify-between pt-3 border-t border-zinc-800 text-xs text-zinc-400">
