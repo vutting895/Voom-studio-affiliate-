@@ -31,6 +31,7 @@ import {
 } from "./server/v2DomainRoutes.ts";
 import {
   createGeminiVideoQaAdapter,
+  getBlockedVideoQaEpisodeNumbers,
   isEpisodeReadyForApproval,
   isSampleVideoUrl,
   isTrustedVideoAssetUri,
@@ -1676,15 +1677,13 @@ async function executeContentIdeationBatch(options: {
   ).trim();
 
   const generatedIdeas: ContentIdeaRecord[] = [];
-  const blockedEpisodes = targetSeries.episodes.filter(
-    (episode) => !isEpisodeReadyForApproval(episode),
-  );
-  if (blockedEpisodes.length > 0) {
+  const blockedEpisodeNumbers = getBlockedVideoQaEpisodeNumbers(targetSeries.episodes);
+  if (blockedEpisodeNumbers.length > 0) {
     return res.status(409).json({
       ok: false,
       error: "VIDEO_QA_REQUIRED",
       message: "Every episode must have a verified non-sample video asset and matching passed Gemini QA evidence before export.",
-      blocked_episode_numbers: blockedEpisodes.map((episode) => episode.episode_number),
+      blocked_episode_numbers: blockedEpisodeNumbers,
     });
   }
 
