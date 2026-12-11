@@ -76,7 +76,7 @@ test("malformed client-supplied QA evidence is rejected without throwing", () =>
   assert.equal(isVideoQaEvidenceValid({ model: null } as unknown as VideoQaEvidence, sha), false);
 });
 
-test("Gemini adapter uses mocked Interactions API and requests frames, audio, and transcript", async () => {
+test("Gemini adapter builds a video-understanding request using the mocked Interactions API", async () => {
   let captured: Record<string, unknown> | undefined;
   const adapter = createGeminiVideoQaAdapter({
     model: "gemini-3.8-flash",
@@ -115,7 +115,8 @@ test("Gemini adapter uses mocked Interactions API and requests frames, audio, an
   assert.equal(evidence.interaction_id, "mock-interaction-001");
   const input = captured?.input as Array<Record<string, unknown>>;
   assert.equal(input[0].type, "video");
-  assert.equal(input[0].uri, "gs://voom-dev/affiliate/video.mp4");\n  assert.equal(input[0].mime_type, "video/mp4");
+  assert.equal(input[0].uri, "gs://voom-dev/affiliate/video.mp4");
+  assert.equal(input[0].mime_type, "video/mp4");
   assert.equal(input[1].type, "text");
 });
 
