@@ -166,7 +166,13 @@ test("v2 backend enforces owner isolation, QR affiliate link tracking, queue-onl
     // 5. Analytics & Ops endpoints reflect live counts
     const analytics = await api("/api/analytics/performance?range=30d");
     assert.equal(analytics.status, 200);
-    assert.equal(analytics.data.live_counts.affiliate_links_generated, 1);
+    assert.equal(analytics.data.data_status, "unavailable");
+    assert.equal(analytics.data.data_quality.code, "NO_VERIFIED_ANALYTICS_SOURCE");
+    assert.equal(analytics.data.data_quality.demo_data_included, false);
+    assert.equal(analytics.data.totals, null);
+    assert.deepEqual(analytics.data.daily_trends, []);
+    assert.deepEqual(analytics.data.platform_breakdown, []);
+    assert.deepEqual(analytics.data.top_products, []);
 
     const ops = await api("/api/ops/status");
     assert.equal(ops.status, 200);
