@@ -2,7 +2,20 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import express from "express";
 import { test } from "node:test";
-import { registerV2DomainRoutes } from "../server/v2DomainRoutes.ts";
+import {
+  buildSecretConnectionsMetadata,
+  registerV2DomainRoutes,
+} from "../server/v2DomainRoutes.ts";
+
+test("secret connection metadata requires a verified Supabase owner UUID", () => {
+  assert.throws(
+    () => buildSecretConnectionsMetadata("usr_01"),
+    /Verified Supabase owner UUID is required/
+  );
+  assert.doesNotThrow(() =>
+    buildSecretConnectionsMetadata("11111111-1111-4111-8111-111111111111")
+  );
+});
 
 async function createTestV2Server() {
   const app = express();
