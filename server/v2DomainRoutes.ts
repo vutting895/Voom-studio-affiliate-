@@ -126,8 +126,11 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 export function buildSecretConnectionsMetadata(
   ownerId: string
 ): SecretConnectionMetadata[] {
-  if (typeof ownerId !== "string" || !ownerId.trim()) {
-    throw new Error("Verified owner ID is required for secret metadata");
+  if (
+    typeof ownerId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId.trim())
+  ) {
+    throw new Error("Verified Supabase owner UUID is required for secret metadata");
   }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
