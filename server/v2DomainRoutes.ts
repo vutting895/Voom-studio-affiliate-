@@ -124,8 +124,14 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  if (
+    typeof ownerId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId.trim())
+  ) {
+    throw new Error("Verified Supabase owner UUID is required for secret metadata");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -272,10 +278,7 @@ export function registerV2DomainRoutes(
       size_bytes: 4820190,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
+      public_url: "/storage/voom-media/usr_01/vp_8849201a/brass-pot-demo-916.mp4",
       checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
       status: "ready",
       created_date: defaultNow,
@@ -501,16 +504,23 @@ export function registerV2DomainRoutes(
   app.get("/api/marketplace", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const accountsObj = ctx.getMarketplaceAccounts();
-    const accounts = Object.values(accountsObj).map((acc: any) =>
-      sanitizeEntityRowForPersistence(
-        "marketplace_accounts",
-        {
-          id: `mkt_${ownerId}_${acc.marketplace}`,
-          ...acc,
-        },
-        ownerId
+    const accounts = Object.values(accountsObj)
+      .filter(
+        (acc: any) =>
+          typeof acc.owner_id === "string" &&
+          acc.owner_id.trim().toLowerCase() === ownerId.toLowerCase()
       )
-    );
+      .map((acc: any) =>
+        sanitizeEntityRowForPersistence(
+          "marketplace_accounts",
+          {
+            ...acc,
+            id: `mkt_${ownerId}_${acc.marketplace}`,
+            owner_id: ownerId,
+          },
+          ownerId
+        )
+      );
     res.json({
       ok: true,
       owner_id: ownerId,
