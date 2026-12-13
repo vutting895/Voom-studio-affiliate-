@@ -22,6 +22,7 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
   onNotify,
 }) => {
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
+  const demoCampaignCount = campaigns.filter((c) => c.record_source === "demo_seed").length;
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("all");
@@ -150,6 +151,12 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
         </div>
       </div>
 
+      {demoCampaignCount > 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs text-amber-200">
+          มี {demoCampaignCount} แคมเปญข้อมูลตัวอย่าง ตัวเลขคอมมิชชัน ROI และสถิติของรายการเหล่านี้ไม่ใช่ผลประกอบการจริง
+        </div>
+      )}
+
       {/* Campaign Status Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-3 text-xs">
         {[
@@ -209,11 +216,11 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
                       {camp.start_date} ถึง {camp.end_date}
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-white">{camp.name}</h3>
+                  <div className="flex items-center gap-2"><h3 className="text-base font-bold text-white">{camp.name}</h3>{camp.record_source === "demo_seed" && <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40 text-[10px] font-bold">ข้อมูลตัวอย่าง</span>}</div>
                 </div>
 
                 {/* ROI & Commission Metric */}
-                <div className="flex items-center gap-6 text-right">
+                {camp.record_source === "demo_seed" ? <div className="text-right text-xs text-amber-300">ข้อมูลตัวอย่าง — ไม่ใช่ผลจริง</div> : <div className="flex items-center gap-6 text-right">
                   <div>
                     <div className="text-[11px] text-zinc-400">คอมมิชชันที่ทำได้</div>
                     <div className="text-lg font-black text-emerald-400 font-mono">
@@ -226,11 +233,13 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
                       +{camp.roi_percent}%
                     </div>
                   </div>
-                </div>
+                </div>}
               </div>
 
               {/* Performance Stats Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-zinc-900/90 border border-zinc-800/80 text-xs font-mono">
+              {camp.record_source === "demo_seed" ? (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">สถิติ Impressions, Clicks, Orders และเป้าหมายรายได้เป็นข้อมูลจำลอง ไม่ใช่ผลการดำเนินงานที่ตรวจสอบได้</div>
+              ) : <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-zinc-900/90 border border-zinc-800/80 text-xs font-mono">
                 <div>
                   <span className="text-zinc-500">Impressions:</span>
                   <p className="text-white font-bold">{camp.total_impressions.toLocaleString()}</p>
@@ -247,7 +256,7 @@ export const CampaignManagementView: React.FC<CampaignManagementViewProps> = ({
                   <span className="text-zinc-500">เป้าหมายรายได้:</span>
                   <p className="text-yellow-400 font-bold">฿{camp.target_revenue_thb.toLocaleString()}</p>
                 </div>
-              </div>
+              </div>}
 
               {/* Bottom Controls */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-800 text-xs">
