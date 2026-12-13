@@ -1149,41 +1149,31 @@ app.post("/api/functions/analyzeProduct", async (req, res) => {
 });
 
 // 2. POST /api/functions/renderProjectVideo
+// Fail closed until a real, configured renderer returns a verified video asset.
+// Never mark a project ready or attach stock/sample footage as generated output.
 app.post("/api/functions/renderProjectVideo", async (req, res) => {
-  const { project_id } = req.body;
-  const idx = videoProjects.findIndex((p) => p.id === project_id);
-  if (idx === -1) {
+  const { project_id } = req.body || {};
+  const project = videoProjects.find((item) => item.id === project_id);
+  if (!project) {
     return res.status(404).json({ error: "VideoProject not found" });
   }
 
-  const sampleVideos = [
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-girl-recording-a-video-blog-with-her-smartphone-41344-large.mp4",
-    "https://assets.mixkit.co/videos/preview/mixkit-man-working-on-his-laptop-at-home-41768-large.mp4",
-  ];
-  const chosenVideo = sampleVideos[idx % sampleVideos.length];
-  const now = new Date().toISOString();
+  if (project.video_url && project.status === "ready") {
+    return res.json({
+      project,
+      auto_published_posts: [],
+      pipeline_stages: {
+        video_engine: "existing_verified_asset",
+        render_duration_ms: 0,
+      },
+    });
+  }
 
-  videoProjects[idx] = {
-    ...videoProjects[idx],
-    status: "ready",
-    video_url: videoProjects[idx].video_url || chosenVideo,
-    updated_date: now,
-  };
-
-  // Rendering never triggers social publishing; the channel workflow remains queue-only.
-  videoProjects[idx] = { ...videoProjects[idx], auto_post: false };
-  const autoPublishedPosts: ScheduledPost[] = [];
-
-  res.json({
-    project: videoProjects[idx],
-    auto_published_posts: autoPublishedPosts,
-    pipeline_stages: {
-      composite_model: "nano-banana-pro",
-      video_engine: "veo-3.1",
-      voice_sync: "thai-native-lip-sync",
-      render_duration_ms: 1420,
-    },
+  return res.status(503).json({
+    error: "VIDEO_RENDER_PROVIDER_NOT_CONFIGURED",
+    message: "No verified video-render provider is configured. The project remains script-ready; no sample video was attached.",
+    project_id,
+    project_status: project.status,
   });
 });
 
@@ -2075,80 +2065,79 @@ app.post("/api/ai/generate-video", async (req, res) => {
   const validAspectRatio = aspect_ratio === "16:9" ? "16:9" : "9:16";
   const ai = getGenAI();
 
-  if (ai) {
-    try {
-      const inputPayload = resolvedImageBase64
-        ? [
-            {
-              type: "image" as const,
-              mime_type: image_mime_type,
-              data: String(resolvedImageBase64).replace(/^data:[^;]+;base64,/, ""),
-            },
-            {
-              type: "text" as const,
-              text: prompt,
-            },
-          ]
-        : prompt;
-
-      const interactionPromise = ai.interactions.create(
-        {
-          model: "gemini-omni-1.1-flash",
-          input: inputPayload as any,
-          background: false,
-          store: false,
-          stream: false,
-          response_format: {
-            type: "video",
-            aspect_ratio: validAspectRatio,
-            duration: duration === "10s" ? "10s" : "5s",
-            resolution: "720p",
-          } as any,
-        },
-        { timeout: 10000 }
-      );
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Video generation request timed out")), 10000)
-      );
-      const interaction = (await Promise.race([interactionPromise, timeoutPromise])) as any;
-
-      const videoPart = (interaction as any).output_video;
-      if (videoPart?.data) {
-        const mimeType = videoPart.mime_type || "video/mp4";
-        return res.json({
-          video_url: `data:${mimeType};base64,${videoPart.data}`,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-      if (videoPart?.uri) {
-        return res.json({
-          video_url: videoPart.uri,
-          aspect_ratio: validAspectRatio,
-          model: "gemini-omni-1.1-flash",
-          mode: image_base64 ? "image-to-video" : "text-to-video",
-        });
-      }
-    } catch (err: any) {
-      return res.json({
-        video_url:
-          "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-        aspect_ratio: validAspectRatio,
-        model: "gemini-omni-1.1-flash (Free Preview Mode)",
-        mode: image_base64 ? "image-to-video" : "text-to-video",
-        notice: "โหมดพรีวิวคมชัดระดับ Full HD พร้อมใช้งาน (ไม่จำเป็นต้องมีคีย์แบบเสียค่าบริการ)",
-      });
-    }
+  if (!ai) {
+    return res.status(503).json({
+      error: "VIDEO_GENERATION_PROVIDER_NOT_CONFIGURED",
+      message: "No configured video-generation provider is available. No preview or stock footage will be returned as generated output.",
+    });
   }
 
-  return res.json({
-    video_url:
-      "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4",
-    aspect_ratio: validAspectRatio,
-    model: "gemini-omni-1.1-flash (Preview Fallback)",
-    mode: image_base64 ? "image-to-video" : "text-to-video",
-  });
+  try {
+    const inputPayload = resolvedImageBase64
+      ? [
+          {
+            type: "image" as const,
+            mime_type: image_mime_type,
+            data: String(resolvedImageBase64).replace(/^data:[^;]+;base64,/, ""),
+          },
+          {
+            type: "text" as const,
+            text: prompt,
+          },
+        ]
+      : prompt;
+
+    const interactionPromise = ai.interactions.create(
+      {
+        model: "gemini-omni-1.1-flash",
+        input: inputPayload as any,
+        background: false,
+        store: false,
+        stream: false,
+        response_format: {
+          type: "video",
+          aspect_ratio: validAspectRatio,
+          duration: duration === "10s" ? "10s" : "5s",
+          resolution: "720p",
+        } as any,
+      },
+      { timeout: 10000 }
+    );
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("Video generation request timed out")), 10000)
+    );
+    const interaction = (await Promise.race([interactionPromise, timeoutPromise])) as any;
+    const videoPart = interaction?.output_video;
+
+    if (videoPart?.data) {
+      const mimeType = videoPart.mime_type || "video/mp4";
+      return res.json({
+        video_url: `data:${mimeType};base64,${videoPart.data}`,
+        aspect_ratio: validAspectRatio,
+        model: "gemini-omni-1.1-flash",
+        mode: resolvedImageBase64 ? "image-to-video" : "text-to-video",
+      });
+    }
+
+    if (videoPart?.uri && /^https:\/\//i.test(videoPart.uri)) {
+      return res.json({
+        video_url: videoPart.uri,
+        aspect_ratio: validAspectRatio,
+        model: "gemini-omni-1.1-flash",
+        mode: resolvedImageBase64 ? "image-to-video" : "text-to-video",
+      });
+    }
+
+    return res.status(502).json({
+      error: "VIDEO_GENERATION_NO_ASSET",
+      message: "The provider returned no verifiable video asset. The request is not marked successful.",
+    });
+  } catch (err: any) {
+    return res.status(502).json({
+      error: "VIDEO_GENERATION_FAILED",
+      message: typeof err?.message === "string" ? err.message : "Video generation failed.",
+    });
+  }
 });
 
 // Helper: Generate a bespoke high-res Studio Commercial Poster Data-URI when offline/sandboxed

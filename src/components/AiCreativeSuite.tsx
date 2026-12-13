@@ -91,9 +91,7 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
   const [videoAspectRatio, setVideoAspectRatio] = useState<"9:16" | "16:9">("9:16");
   const [animateImageBase64, setAnimateImageBase64] = useState<string | null>(null);
   const [animateImageMime, setAnimateImageMime] = useState<string>("image/png");
-  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string>(
-    "https://assets.mixkit.co/videos/preview/mixkit-woman-cooking-in-a-bright-kitchen-42425-large.mp4"
-  );
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState<string | null>(null);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
 
   // 3. Microphone Audio Transcription State (gemini-3.5-transcribe)
@@ -254,15 +252,13 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        if (data.fallback_video_url) {
-          setGeneratedVideoUrl(data.fallback_video_url);
-        }
-        onNotify(data.error || "ไม่สามารถสร้างวิดีโอได้");
+      if (!res.ok || typeof data.video_url !== "string" || !data.video_url.trim()) {
+        setGeneratedVideoUrl(null);
+        onNotify(data.message || data.error || "ไม่สามารถสร้างวิดีโอได้: ยังไม่มีไฟล์วิดีโอจาก AI");
         return;
       }
       setGeneratedVideoUrl(data.video_url);
-      onNotify(`สร้างวิดีโอ (${data.aspect_ratio}) ด้วย ${data.model} สำเร็จ!`);
+      onNotify(`ได้รับไฟล์วิดีโอจาก ${data.model || "AI provider"} แล้ว`);
     } catch (err: any) {
       onNotify(`เกิดข้อผิดพลาด: ${err.message}`);
     } finally {
@@ -861,15 +857,21 @@ export const AiCreativeSuite: React.FC<AiCreativeSuiteProps> = ({ onNotify }) =>
                   : "w-full aspect-video"
               }`}
             >
-              <video
-                key={generatedVideoUrl}
-                src={generatedVideoUrl}
-                controls
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover"
-              />
+              {generatedVideoUrl ? (
+                <video
+                  key={generatedVideoUrl}
+                  src={generatedVideoUrl}
+                  controls
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center p-4 text-center text-xs text-zinc-500">
+                  ยังไม่มีวิดีโอที่สร้างสำเร็จจาก AI
+                </div>
+              )}
             </div>
           </div>
         </section>

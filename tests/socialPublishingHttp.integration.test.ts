@@ -110,6 +110,15 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
     const setupStatusUnauthenticated = await request("/api/system/setup-status", undefined, null);
     assert.equal(setupStatusUnauthenticated.status, 401);
 
+    const aiVideoGeneration = await request("/api/ai/generate-video", {
+      method: "POST",
+      body: JSON.stringify({ prompt: "Integration test video prompt" }),
+    });
+    assert.equal(aiVideoGeneration.status, 503);
+    const aiVideoGenerationPayload = await aiVideoGeneration.json() as { error?: string; video_url?: string };
+    assert.equal(aiVideoGenerationPayload.error, "VIDEO_GENERATION_PROVIDER_NOT_CONFIGURED");
+    assert.equal(aiVideoGenerationPayload.video_url, undefined);
+
     const createProject = await request("/api/entities/VideoProject/bulk", {
       method: "POST",
       body: JSON.stringify([{
@@ -130,13 +139,26 @@ test("real HTTP routes require owner auth and keep social publishing fail-closed
       method: "POST",
       body: JSON.stringify({ project_id: "http-integration-render-project" }),
     });
-    assert.equal(renderResponse.status, 200);
+    assert.equal(renderResponse.status, 503);
     const renderResult = await renderResponse.json() as {
-      project: { auto_post?: boolean };
-      auto_published_posts: unknown[];
+      error?: string;
+      project_status?: string;
+      project_id?: string;
     };
-    assert.equal(renderResult.project.auto_post, false);
-    assert.deepEqual(renderResult.auto_published_posts, []);
+    assert.equal(renderResult.error, "VIDEO_RENDER_PROVIDER_NOT_CONFIGURED");
+    assert.equal(renderResult.project_id, "http-integration-render-project");
+    assert.equal(renderResult.project_status, "script_ready");
+
+    const unchangedProjectResponse = await request("/api/entities/VideoProject/http-integration-render-project");
+    assert.equal(unchangedProjectResponse.status, 200);
+    const unchangedProject = await unchangedProjectResponse.json() as {
+      status?: string;
+      video_url?: string;
+      auto_post?: boolean;
+    };
+    assert.equal(unchangedProject.status, "script_ready");
+    assert.equal(unchangedProject.video_url, undefined);
+    assert.equal(unchangedProject.auto_post, true);
 
     const afterRenderPostsResponse = await request("/api/entities/ScheduledPost");
     const afterRenderPosts = await afterRenderPostsResponse.json() as unknown[];
