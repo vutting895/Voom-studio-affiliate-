@@ -48,6 +48,17 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
 
+const VERIFIED_OWNER_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function requireVerifiedOwnerId(ownerId: string, purpose: string): string {
+  const normalized = typeof ownerId === "string" ? ownerId.trim() : "";
+  if (!VERIFIED_OWNER_UUID_PATTERN.test(normalized)) {
+    throw new Error(`Verified Supabase owner UUID is required for ${purpose}`);
+  }
+  return normalized.toLowerCase();
+}
+
 // Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
 // so we fail closed / downgrade without spamming unauthorized requests.
 let unauthorizedConfigSignature: string | null = null;
@@ -104,10 +115,7 @@ export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const verifiedOwnerId = typeof ownerId === "string" ? ownerId.trim() : "";
-  if (!verifiedOwnerId) {
-    throw new Error("Verified owner ID is required for storage paths");
-  }
+  const verifiedOwnerId = requireVerifiedOwnerId(ownerId, "storage paths");
   const cleanOwner = verifiedOwnerId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
@@ -125,10 +133,7 @@ export function sanitizeEntityRowForPersistence(
   row: Record<string, unknown>,
   ownerId: string
 ): Record<string, unknown> {
-  const verifiedOwnerId = typeof ownerId === "string" ? ownerId.trim() : "";
-  if (!verifiedOwnerId) {
-    throw new Error("Verified owner ID is required for persistence");
-  }
+  const verifiedOwnerId = requireVerifiedOwnerId(ownerId, "persistence");
 
   const suppliedOwnerId =
     typeof row.owner_id === "string" ? row.owner_id.trim() : "";
@@ -267,9 +272,7 @@ export async function upsertAffiliateEntityRow(
   row: Record<string, unknown>,
   ownerId: string
 ): Promise<boolean> {
-  if (typeof ownerId !== "string" || !ownerId.trim()) {
-    throw new Error("Verified owner ID is required for persistence");
-  }
+  ownerId = requireVerifiedOwnerId(ownerId, "persistence");
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
@@ -303,9 +306,7 @@ export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
-  if (typeof ownerId !== "string" || !ownerId.trim()) {
-    throw new Error("Verified owner ID is required for persistence queries");
-  }
+  ownerId = requireVerifiedOwnerId(ownerId, "persistence queries");
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
