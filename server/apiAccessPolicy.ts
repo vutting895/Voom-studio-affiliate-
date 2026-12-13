@@ -6,6 +6,14 @@ export function isPublicApiRoute(method: string, path: string): boolean {
   );
 }
 
+/**
+ * Synthetic identity is permitted only in explicitly named non-production
+ * environments. Unknown, missing, staging, and production values fail closed.
+ */
+export function isSyntheticAuthAllowed(nodeEnv: string | undefined): boolean {
+  return nodeEnv === "development" || nodeEnv === "test";
+}
+
 export function isConfiguredWorkspaceOwner(userId: string | undefined, ownerId: string | undefined): boolean {
   return Boolean(
     userId &&
