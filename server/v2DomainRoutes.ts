@@ -1539,6 +1539,7 @@ export function registerV2DomainRoutes(
     const newItem = {
       id: `prod_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       owner_id: ownerId,
+      record_source: "user_created",
       product_name: productName,
       marketplace: body.marketplace === "lazada" ? "lazada" : "shopee",
       brand: String(body.brand || "VOOM Partner Brand").trim(),
@@ -1735,6 +1736,7 @@ export function registerV2DomainRoutes(
     const created = {
       id: `camp_${Date.now().toString(36)}`,
       owner_id: ownerId,
+      record_source: "user_created",
       name,
       objective: body.objective || "affiliate_sales",
       status: body.status || "scheduled",
