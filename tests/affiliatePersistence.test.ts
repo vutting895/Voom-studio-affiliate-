@@ -8,6 +8,7 @@ import {
   getSupabaseStorageObjectUrl,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
+  queryAffiliateEntityTable,
   resetAffiliatePersistenceStateForTests,
   sanitizeEntityRowForPersistence,
   saveAffiliateCoreState,
@@ -287,6 +288,45 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   );
   assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
   assert.equal(sanitizedProject.auto_post, false);
+
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_spoofed", owner_id: "owner_tenant_b" },
+        "owner_tenant_a"
+      ),
+    /Persistence owner mismatch/
+  );
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_missing_owner", created_by_id: "owner_tenant_a" },
+        ""
+      ),
+    /Verified owner ID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /Verified owner ID is required/
+  );
+  await assert.rejects(
+    () =>
+      (upsertAffiliateEntityRow as any)(
+        "marketplace_accounts",
+        { id: "mkt_missing_owner" }
+      ),
+    /Verified owner ID is required/
+  );
+  await assert.rejects(
+    () =>
+      (queryAffiliateEntityTable as any)(
+        "marketplace_accounts",
+        undefined
+      ),
+    /Verified owner ID is required/
+  );
 
   configurePersistence();
   assert.equal(
