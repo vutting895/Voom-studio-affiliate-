@@ -275,10 +275,7 @@ export function registerV2DomainRoutes(
       size_bytes: 4820190,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
+      public_url: "/storage/voom-media/usr_01/vp_8849201a/brass-pot-demo-916.mp4",
       checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
       status: "ready",
       created_date: defaultNow,
