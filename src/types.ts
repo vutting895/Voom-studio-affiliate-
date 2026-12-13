@@ -373,6 +373,7 @@ export interface PlatformAnalyticsBreakdown {
 
 export interface ProductItem {
   id: string;
+  record_source?: "demo_seed" | "user_created" | "provider_verified";
   product_name: string;
   marketplace: MarketplaceType;
   brand: string;
@@ -400,6 +401,7 @@ export type CampaignObjective = 'affiliate_sales' | 'brand_awareness' | 'traffic
 
 export interface CampaignRecord {
   id: string;
+  record_source?: "demo_seed" | "user_created" | "provider_verified";
   name: string;
   objective: CampaignObjective;
   status: CampaignStatus;
