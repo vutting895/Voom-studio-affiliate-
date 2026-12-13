@@ -249,6 +249,23 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(persistenceSource.includes("writeLocalFallbackState"), false);
   assert.equal(persistenceSource.includes("readLocalFallbackState"), false);
 
+  const ownerDefaultsMigration = fs.readFileSync(
+    path.join(
+      process.cwd(),
+      "supabase",
+      "migrations",
+      "20261213100000_affiliate_remove_synthetic_owner_defaults.sql"
+    ),
+    "utf-8"
+  );
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    assert.match(
+      ownerDefaultsMigration,
+      new RegExp(`alter table if exists public\\.${table}[\\s\\S]*?alter column owner_id drop default`, "i")
+    );
+  }
+  assert.match(ownerDefaultsMigration, /alter column actor_id drop default/i);
+
   assert.deepEqual(AFFILIATE_ENTITY_TABLES, [
     "video_projects",
     "scheduled_posts",
