@@ -48,6 +48,17 @@ export const AFFILIATE_ENTITY_TABLES: readonly AffiliateEntityTableName[] = [
 
 export const SUPABASE_MEDIA_BUCKET = "voom-media";
 
+const VERIFIED_OWNER_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function requireVerifiedOwnerId(ownerId: string, purpose: string): string {
+  const normalized = typeof ownerId === "string" ? ownerId.trim() : "";
+  if (!VERIFIED_OWNER_UUID_PATTERN.test(normalized)) {
+    throw new Error(`Verified Supabase owner UUID is required for ${purpose}`);
+  }
+  return normalized.toLowerCase();
+}
+
 // Tracks a (endpoint + serviceRoleKey) signature that returned HTTP 401/403 from Supabase
 // so we fail closed / downgrade without spamming unauthorized requests.
 let unauthorizedConfigSignature: string | null = null;
@@ -104,7 +115,8 @@ export function getSupabaseStorageObjectUrl(
   ownerId: string,
   storagePath: string
 ): string {
-  const cleanOwner = (ownerId || "usr_01").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const verifiedOwnerId = requireVerifiedOwnerId(ownerId, "storage paths");
+  const cleanOwner = verifiedOwnerId.replace(/[^a-zA-Z0-9_-]/g, "_");
   const cleanPath = storagePath.replace(/^\/+/, "");
   const scopedPath = cleanPath.startsWith(`${cleanOwner}/`)
     ? cleanPath
@@ -119,18 +131,22 @@ export function getSupabaseStorageObjectUrl(
 export function sanitizeEntityRowForPersistence(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  defaultOwnerId = "usr_01"
+  ownerId: string
 ): Record<string, unknown> {
-  const ownerId =
-    typeof row.owner_id === "string" && row.owner_id.trim()
-      ? row.owner_id.trim()
-      : typeof row.created_by_id === "string" && row.created_by_id.trim()
-      ? row.created_by_id.trim()
-      : defaultOwnerId;
+  const verifiedOwnerId = requireVerifiedOwnerId(ownerId, "persistence");
+
+  const suppliedOwnerId =
+    typeof row.owner_id === "string" ? row.owner_id.trim() : "";
+  if (
+    suppliedOwnerId &&
+    suppliedOwnerId.toLowerCase() !== verifiedOwnerId.toLowerCase()
+  ) {
+    throw new Error("Persistence owner mismatch");
+  }
 
   const base: Record<string, unknown> = {
     ...row,
-    owner_id: ownerId,
+    owner_id: verifiedOwnerId,
   };
 
   // Never persist raw tokens or secrets in any database table
@@ -254,8 +270,9 @@ export async function loadAffiliateCoreState(): Promise<AffiliateCoreState | nul
 export async function upsertAffiliateEntityRow(
   table: AffiliateEntityTableName,
   row: Record<string, unknown>,
-  ownerId = "usr_01"
+  ownerId: string
 ): Promise<boolean> {
+  ownerId = requireVerifiedOwnerId(ownerId, "persistence");
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return false;
@@ -286,9 +303,10 @@ export async function upsertAffiliateEntityRow(
 
 export async function queryAffiliateEntityTable<T = Record<string, unknown>>(
   table: AffiliateEntityTableName,
-  ownerId = "usr_01",
+  ownerId: string,
   extraQuery = "order=created_date.desc"
 ): Promise<T[]> {
+  ownerId = requireVerifiedOwnerId(ownerId, "persistence queries");
   const config = getPersistenceConfig();
   if (!config.restBaseUrl || !config.serviceRoleKey) {
     return [];
