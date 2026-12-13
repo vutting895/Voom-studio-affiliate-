@@ -288,9 +288,9 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       secret_value: "SUPER_SECRET_RAW_VALUE",
       access_token: "SHOULD_NOT_PERSIST",
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedSecret.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedSecret.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal("secret_value" in sanitizedSecret, false);
   assert.equal("access_token" in sanitizedSecret, false);
 
@@ -301,17 +301,17 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       product_name: "Serum",
       auto_post: true,
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedProject.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal(sanitizedProject.auto_post, false);
 
   assert.throws(
     () =>
       sanitizeEntityRowForPersistence(
         "video_projects",
-        { id: "vp_spoofed", owner_id: "owner_tenant_b" },
-        "owner_tenant_a"
+        { id: "vp_spoofed", owner_id: "22222222-2222-4222-8222-222222222222" },
+        "11111111-1111-4111-8111-111111111111"
       ),
     /Persistence owner mismatch/
   );
@@ -319,14 +319,14 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
     () =>
       sanitizeEntityRowForPersistence(
         "video_projects",
-        { id: "vp_missing_owner", created_by_id: "owner_tenant_a" },
+        { id: "vp_missing_owner", created_by_id: "11111111-1111-4111-8111-111111111111" },
         ""
       ),
-    /Verified owner ID is required/
+    /Verified Supabase owner UUID is required/
   );
   assert.throws(
     () => getSupabaseStorageObjectUrl("", "clip.mp4"),
-    /Verified owner ID is required/
+    /Verified Supabase owner UUID is required/
   );
   await assert.rejects(
     () =>
@@ -334,7 +334,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
         "marketplace_accounts",
         { id: "mkt_missing_owner" }
       ),
-    /Verified owner ID is required/
+    /Verified Supabase owner UUID is required/
   );
   await assert.rejects(
     () =>
@@ -342,13 +342,13 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
         "marketplace_accounts",
         undefined
       ),
-    /Verified owner ID is required/
+    /Verified Supabase owner UUID is required/
   );
 
   configurePersistence();
   assert.equal(
-    getSupabaseStorageObjectUrl("owner_tenant_a", "clip.mp4"),
-    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/owner_tenant_a/clip.mp4"
+    getSupabaseStorageObjectUrl("11111111-1111-4111-8111-111111111111", "clip.mp4"),
+    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/11111111-1111-4111-8111-111111111111/clip.mp4"
   );
 
   let requestedUrl = "";
@@ -360,7 +360,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   const ok = await upsertAffiliateEntityRow(
     "marketplace_accounts",
     { id: "mkt_1", marketplace: "tiktok_shop", account_name: "Shop A" },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
   assert.equal(ok, true);
   assert.match(
