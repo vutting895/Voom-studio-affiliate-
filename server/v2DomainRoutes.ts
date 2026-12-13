@@ -501,16 +501,23 @@ export function registerV2DomainRoutes(
   app.get("/api/marketplace", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const accountsObj = ctx.getMarketplaceAccounts();
-    const accounts = Object.values(accountsObj).map((acc: any) =>
-      sanitizeEntityRowForPersistence(
-        "marketplace_accounts",
-        {
-          id: `mkt_${ownerId}_${acc.marketplace}`,
-          ...acc,
-        },
-        ownerId
+    const accounts = Object.values(accountsObj)
+      .filter(
+        (acc: any) =>
+          typeof acc.owner_id === "string" &&
+          acc.owner_id.trim().toLowerCase() === ownerId.toLowerCase()
       )
-    );
+      .map((acc: any) =>
+        sanitizeEntityRowForPersistence(
+          "marketplace_accounts",
+          {
+            ...acc,
+            id: `mkt_${ownerId}_${acc.marketplace}`,
+            owner_id: ownerId,
+          },
+          ownerId
+        )
+      );
     res.json({
       ok: true,
       owner_id: ownerId,
