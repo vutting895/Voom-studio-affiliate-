@@ -29,6 +29,15 @@ import {
   registerV2DomainRoutes,
   resolveRequestOwnerId,
 } from "./server/v2DomainRoutes.ts";
+import {
+  createGeminiVideoQaAdapter,
+  getBlockedVideoQaEpisodeNumbers,
+  isEpisodeReadyForApproval,
+  isPlayableVideoUrl,
+  isSampleVideoUrl,
+  isTrustedVideoAssetUri,
+  type VideoQaEvidence,
+} from "./functions/videoQaGate.ts";
 
 let v2DomainHandle: V2DomainRoutesHandle | null = null;
 
@@ -4539,6 +4548,12 @@ interface VerticalSeriesEpisode {
   product_placement_cue: string;
   video_prompt_9_16: string;
   video_url: string;
+  /** Server-attested provenance; client-supplied values must never set this field. */
+  video_origin?: "generated" | "uploaded" | "sample" | "demo";
+  /** Private, owner-controlled GCS object used for Gemini QA; never accept arbitrary URLs. */
+  video_asset_uri?: string;
+  video_sha256?: string;
+  video_qa?: VideoQaEvidence;
   keyframe_url: string;
   status: "script_ready" | "rendered" | "queued";
   scheduled_time_slot: string;
@@ -4900,11 +4915,118 @@ app.post("/api/series/generate", async (req, res) => {
   });
 });
 
+app.post("/api/series/:seriesId/episodes/:episodeNumber/video-qa", async (req, res) => {
+  const { seriesId } = req.params;
+  const episodeNumber = Number(req.params.episodeNumber);
+  const targetSeries = verticalSeriesProjects.find((item) => item.id === seriesId);
+  if (!targetSeries) {
+    return res.status(404).json({ ok: false, error: "VIDEO_SERIES_NOT_FOUND" });
+  }
+
+  const episode = targetSeries.episodes.find((item) => item.episode_number === episodeNumber);
+  if (!episode) {
+    return res.status(404).json({ ok: false, error: "VIDEO_EPISODE_NOT_FOUND" });
+  }
+
+  const allowedGcsPrefix = process.env.VOOM_VIDEO_QA_GCS_PREFIX || "";
+  if (
+    (episode.video_origin !== "generated" && episode.video_origin !== "uploaded") ||
+    !episode.video_asset_uri ||
+    !isTrustedVideoAssetUri(episode.video_asset_uri) ||
+    !allowedGcsPrefix.startsWith("gs://") ||
+    !allowedGcsPrefix.endsWith("/") ||
+    !episode.video_asset_uri.startsWith(allowedGcsPrefix) ||
+    !episode.video_sha256 ||
+    !/^[a-f0-9]{64}$/i.test(episode.video_sha256) ||
+    !isPlayableVideoUrl(episode.video_url) ||
+    isSampleVideoUrl(episode.video_url)
+  ) {
+    return res.status(409).json({
+      ok: false,
+      error: "VIDEO_QA_ASSET_NOT_VERIFIED",
+      message: "A registered private GCS video asset, matching SHA-256, and non-sample playback URL are required before QA.",
+      episode_number: episodeNumber,
+    });
+  }
+
+  const productBrief = typeof req.body?.product_brief === "string" ? req.body.product_brief.trim() : "";
+  const approvedClaims = Array.isArray(req.body?.approved_claims)
+    ? req.body.approved_claims.filter((item: unknown): item is string => typeof item === "string").map((item: string) => item.slice(0, 500)).slice(0, 30)
+    : [];
+  const prohibitedClaims = Array.isArray(req.body?.prohibited_claims)
+    ? req.body.prohibited_claims.filter((item: unknown): item is string => typeof item === "string").map((item: string) => item.slice(0, 500)).slice(0, 30)
+    : [];
+  if (!productBrief || productBrief.length > 4000) {
+    return res.status(400).json({ ok: false, error: "VIDEO_QA_PRODUCT_BRIEF_REQUIRED" });
+  }
+
+  // This flag is intentionally OFF by default. Enabling it requires separate owner approval.
+  if (process.env.VOOM_GEMINI_VIDEO_QA_ENABLED !== "true") {
+    return res.status(503).json({
+      ok: false,
+      error: "VIDEO_QA_PROVIDER_DISABLED",
+      message: "Gemini Video QA is not activated. No provider request was sent.",
+    });
+  }
+
+  const ai = getGenAI();
+  if (!ai) {
+    return res.status(503).json({ ok: false, error: "VIDEO_QA_PROVIDER_NOT_CONFIGURED" });
+  }
+
+  try {
+    const adapter = createGeminiVideoQaAdapter({
+      client: ai as any,
+      model: process.env.GEMINI_VIDEO_QA_MODEL || "gemini-3.8-flash",
+    });
+    const evidence = await adapter.analyze(
+      {
+        uri: episode.video_asset_uri,
+        mime_type: "video/mp4",
+        sha256: episode.video_sha256,
+      },
+      {
+        product_name: targetSeries.sponsored_product_name,
+        product_brief: productBrief,
+        approved_claims: approvedClaims,
+        prohibited_claims: prohibitedClaims,
+      },
+    );
+    episode.video_qa = evidence;
+
+    if (!isEpisodeReadyForApproval(episode)) {
+      return res.status(422).json({
+        ok: false,
+        error: "VIDEO_QA_NOT_PASSED",
+        qa: evidence,
+      });
+    }
+
+    return res.json({ ok: true, qa: evidence });
+  } catch {
+    return res.status(502).json({
+      ok: false,
+      error: "VIDEO_QA_ANALYSIS_FAILED",
+      message: "Gemini Video QA did not return valid evidence. The episode remains blocked.",
+    });
+  }
+});
+
 app.post("/api/series/:seriesId/export-to-pipeline", async (req, res) => {
   const { seriesId } = req.params;
   const targetSeries = verticalSeriesProjects.find((s) => s.id === seriesId);
   if (!targetSeries) {
     return res.status(404).json({ ok: false, error: "ไม่พบข้อมูลซีรีส์แนวตั้งนี้" });
+  }
+
+  const blockedEpisodeNumbers = getBlockedVideoQaEpisodeNumbers(targetSeries.episodes);
+  if (blockedEpisodeNumbers.length > 0) {
+    return res.status(409).json({
+      ok: false,
+      error: "VIDEO_QA_REQUIRED",
+      message: "Every episode must have a verified non-sample video asset and matching passed Gemini QA evidence before export.",
+      blocked_episode_numbers: blockedEpisodeNumbers,
+    });
   }
 
   const createdProjects: VideoProject[] = [];
