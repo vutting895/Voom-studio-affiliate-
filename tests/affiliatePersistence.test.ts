@@ -328,6 +328,19 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
     () => getSupabaseStorageObjectUrl("", "clip.mp4"),
     /Verified Supabase owner UUID is required/
   );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("usr_01", "clip.mp4"),
+    /Verified Supabase owner UUID is required/
+  );
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_legacy_owner" },
+        "usr_01"
+      ),
+    /Verified Supabase owner UUID is required/
+  );
   await assert.rejects(
     () =>
       (upsertAffiliateEntityRow as any)(
