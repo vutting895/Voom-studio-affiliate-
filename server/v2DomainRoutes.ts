@@ -1227,6 +1227,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_shopee_brass_pot",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
       marketplace: "shopee",
       brand: "Siam Brass Craft",
@@ -1254,6 +1255,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_lazada_ergo_chair",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
       marketplace: "lazada",
       brand: "ErgoWork Thailand",
@@ -1281,6 +1283,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_shopee_collagen_tripeptide",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
       marketplace: "shopee",
       brand: "Nova Glow Pure",
@@ -1308,6 +1311,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_tiktok_wireless_mic",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
       marketplace: "shopee",
       brand: "SoundSync Pro",
@@ -1340,6 +1344,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_1111",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เทศกาล 11.11 ปักตะกร้าเครื่องครัวทองเหลือง & โฮมคาเฟ่",
       objective: "affiliate_sales",
       status: "active",
@@ -1360,6 +1365,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_ergo_wfh",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี ลดปวดหลังชาวออฟฟิศ",
       objective: "affiliate_sales",
       status: "active",
@@ -1380,6 +1386,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_skin_glow",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้องสำหรับครีเอเตอร์",
       objective: "brand_awareness",
       status: "scheduled",
@@ -1400,6 +1407,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_wireless_mic",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "ไมค์ไวเลส AI เสียงคมชัด ตัดเสียงลม สำหรับไลฟ์สด",
       objective: "flash_sale",
       status: "completed",
@@ -1423,6 +1431,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_01",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_8849201a",
       title: "คลิปป้ายยาหม้อทองเหลืองแท้ตีมือ สำหรับทำแกงและขนมไทย",
       product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
@@ -1442,6 +1451,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_02",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_7721904b",
       title: "คลิปรีวิวเก้าอี้สุขภาพ Ergonomic ลดปวดหลังชาว WFH",
       product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
@@ -1461,6 +1471,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_03",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_collagen_01",
       title: "คลิปสาธิตคอลลาเจนไตรเปปไทด์ ละลายไวไม่คาว",
       product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
