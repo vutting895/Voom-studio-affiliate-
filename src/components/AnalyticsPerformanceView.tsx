@@ -58,13 +58,14 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
   // Performance data state
   const [totals, setTotals] = useState({
-    total_views: 108420,
-    total_clicks: 6220,
-    average_ctr: 5.74,
-    total_conversions: 694,
-    total_estimated_commission: 30890,
-    overall_conversion_rate: 11.16,
+    total_views: 0,
+    total_clicks: 0,
+    average_ctr: 0,
+    total_conversions: 0,
+    total_estimated_commission: 0,
+    overall_conversion_rate: 0,
   });
+  const [analyticsAvailable, setAnalyticsAvailable] = useState(false);
   const [dailyTrends, setDailyTrends] = useState<DailyPerformancePoint[]>([]);
   const [platforms, setPlatforms] = useState<PlatformAnalyticsBreakdown[]>([]);
   const [products, setProducts] = useState<ProductAnalyticsRecord[]>([]);
@@ -84,8 +85,9 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
         apiClient.kaggle.listArtifacts().catch(() => null),
       ]);
 
-      if (perfRes) {
-        if (perfRes.totals) setTotals(perfRes.totals);
+      setAnalyticsAvailable(perfRes?.data_status === "available" && !!perfRes.totals);
+      if (perfRes?.data_status === "available" && perfRes.totals) {
+        setTotals(perfRes.totals);
         if (perfRes.daily_trends) setDailyTrends(perfRes.daily_trends);
         if (perfRes.platform_breakdown) setPlatforms(perfRes.platform_breakdown as any);
         if (perfRes.top_products) setProducts(perfRes.top_products);
@@ -132,6 +134,10 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
   };
 
   const handleExportReport = () => {
+    if (!analyticsAvailable) {
+      onNotify("ยังไม่มีข้อมูล Analytics ที่ตรวจสอบแหล่งที่มาได้ จึงไม่สามารถส่งออกรายงานผลจริง");
+      return;
+    }
     const csvContent =
       "data:text/csv;charset=utf-8," +
       ["Product,Marketplace,Views,Clicks,CTR%,Commission_THB", ...products.map((p) => `"${p.product_name}",${p.marketplace},${p.total_views},${p.total_clicks},${p.ctr_percent}%,฿${p.estimated_commission_thb}`)].join("\n");
@@ -191,7 +197,8 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
           <button
             onClick={handleExportReport}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+            disabled={!analyticsAvailable}
+            className="px-3.5 py-2 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-cyan-400" />
             <span>ส่งออกรายงาน (CSV)</span>
@@ -201,6 +208,7 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
 
       {activeTab === "performance" && (
         <div className="space-y-8">
+          {analyticsAvailable ? <>
           {/* Time Filter Pill Strip */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs">
@@ -518,6 +526,13 @@ export const AnalyticsPerformanceView: React.FC<AnalyticsPerformanceViewProps> =
               )}
             </div>
           </div>
+          </> : (
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-6 text-sm text-amber-200">
+              <div className="font-bold">ยังไม่มีข้อมูลผลประกอบการที่ตรวจสอบแหล่งที่มาได้</div>
+              <p className="mt-2 text-xs text-amber-100/80">ระบบจะไม่แสดงยอดวิว คลิก Conversion คอมมิชชัน กราฟ หรือคำแนะนำที่อ้างอิงข้อมูลตัวอย่าง จนกว่าจะเชื่อมต่อแหล่งข้อมูลจริงและตรวจสอบความถูกต้องได้</p>
+              <button onClick={loadAnalytics} className="mt-4 rounded-lg border border-amber-400/40 px-3 py-2 text-xs font-semibold hover:bg-amber-900/40">ตรวจสอบอีกครั้ง</button>
+            </div>
+          )}
         </div>
       )}
 

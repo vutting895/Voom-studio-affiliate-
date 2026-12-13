@@ -27,6 +27,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
   onAddToCart,
 }) => {
   const [products, setProducts] = useState<ProductItem[]>([]);
+  const demoProductCount = products.filter((p) => p.record_source === "demo_seed").length;
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMarketplace, setSelectedMarketplace] = useState<string>("all");
@@ -190,6 +191,12 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
         </div>
       </div>
 
+      {demoProductCount > 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs text-amber-200">
+          มี {demoProductCount} สินค้าข้อมูลตัวอย่าง ราคา คอมมิชชัน ยอดขาย และ Conversion ของรายการเหล่านี้ไม่ใช่ข้อมูลยืนยันจาก Marketplace
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-zinc-900/80 border border-zinc-800">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
@@ -279,6 +286,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500 text-black">
                       +{product.commission_rate}
                     </span>
+                    {product.record_source === "demo_seed" && <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-300 text-black">ข้อมูลตัวอย่าง</span>}
                   </div>
                   <button
                     onClick={() => handleDeleteProduct(product)}
@@ -300,7 +308,7 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-zinc-400">ราคาขาย:</span>
                     <div className="text-right">
-                      <span className="text-sm font-extrabold text-white font-mono">{product.price}</span>
+                      <span className="text-sm font-extrabold text-white font-mono">{product.record_source === "demo_seed" ? `ตัวอย่าง ${product.price}` : product.price}</span>
                       {product.original_price && (
                         <span className="text-[10px] text-zinc-500 line-through ml-1.5 font-mono">
                           {product.original_price}
@@ -312,15 +320,15 @@ export const ProductManagementView: React.FC<ProductManagementViewProps> = ({
                   <div className="flex items-center justify-between pt-1 border-t border-zinc-800 text-[11px]">
                     <span className="text-emerald-400 font-medium">คอมมิชชันต่อชิ้น:</span>
                     <span className="font-mono font-bold text-emerald-400">
-                      ~฿{Number(product.estimated_commission_thb).toFixed(2)}
+                      {product.record_source === "demo_seed" ? "ตัวอย่าง " : "~"}฿{Number(product.estimated_commission_thb).toFixed(2)}
                     </span>
                   </div>
                 </div>
 
                 {/* Conversion Stats */}
                 <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
-                  <span>ขายแล้ว {product.sold_count}</span>
-                  <span className="text-cyan-400 font-semibold">CVR {product.conversion_rate_percent}%</span>
+                  <span>{product.record_source === "demo_seed" ? "ยอดขายตัวอย่าง " : "ขายแล้ว "}{product.sold_count}</span>
+                  <span className="text-cyan-400 font-semibold">{product.record_source === "demo_seed" ? "CVR ตัวอย่าง " : "CVR "}{product.conversion_rate_percent}%</span>
                 </div>
               </div>
 

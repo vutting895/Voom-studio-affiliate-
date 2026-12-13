@@ -51,6 +51,7 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
 }) => {
   const [timeRange, setTimeRange] = useState<"7d" | "30d">("7d");
   const [isLoading, setIsLoading] = useState(true);
+  const [analyticsAvailable, setAnalyticsAvailable] = useState(false);
   const [hourlyData, setHourlyData] = useState<HourlyPoint[]>([]);
   const [platformData, setPlatformData] = useState<PlatformRow[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
@@ -65,7 +66,8 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
     setIsLoading(true);
     try {
       const res = await apiClient.analytics.getPerformance(range);
-      if (res.totals) {
+      setAnalyticsAvailable(res.data_status === "available" && !!res.totals);
+      if (res.data_status === "available" && res.totals) {
         setTotals({
           total_clicks: res.totals.total_clicks,
           total_estimated_commission: res.totals.total_estimated_commission,
@@ -107,6 +109,10 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
       : "20:00";
 
   const handleExportCSV = () => {
+    if (!analyticsAvailable) {
+      onNotify("ยังไม่มีข้อมูล Analytics ที่ตรวจสอบแหล่งที่มาได้ จึงไม่สามารถส่งออกรายงานผลจริง");
+      return;
+    }
     const lines: string[] = [];
     lines.push("Section,Name/Hour,Clicks,Conversions,Commission(THB),ROI(%)");
     hourlyData.forEach((h) => {
@@ -181,7 +187,8 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
 
           <button
             onClick={handleExportCSV}
-            className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+            disabled={!analyticsAvailable}
+            className="px-4 py-2 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-cyan-400" />
             <span>ส่งออก CSV</span>
@@ -198,6 +205,8 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
         </div>
       </div>
 
+      {analyticsAvailable ? (
+        <>
       {/* 4 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-[#11121A] border border-zinc-800">
@@ -362,6 +371,14 @@ export const AnalyticsComprehensiveView: React.FC<AnalyticsComprehensiveViewProp
           </div>
         </div>
       </div>
+        </>
+      ) : (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-6 text-sm text-amber-200">
+          <div className="font-bold">ยังไม่มีข้อมูลผลประกอบการที่ตรวจสอบแหล่งที่มาได้</div>
+          <p className="mt-2 text-xs text-amber-100/80">ระบบจะไม่แสดงยอดคลิก คอมมิชชัน Conversion, ROI หรือช่วงเวลายอดนิยม จนกว่าจะมีข้อมูลธุรกรรมจริงที่ตรวจสอบแหล่งที่มาและการกระทบยอดได้</p>
+          <button onClick={() => loadAnalytics(timeRange)} disabled={isLoading} className="mt-4 rounded-lg border border-amber-400/40 px-3 py-2 text-xs font-semibold hover:bg-amber-900/40 disabled:opacity-40">ตรวจสอบอีกครั้ง</button>
+        </div>
+      )}
     </div>
   );
 };

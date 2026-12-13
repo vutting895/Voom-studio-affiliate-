@@ -15,3 +15,37 @@ export function isConfiguredWorkspaceOwner(userId: string | undefined, ownerId: 
     userId.toLowerCase() === ownerId.toLowerCase()
   );
 }
+
+
+/**
+ * Permit the synthetic local tenant only in explicit local/test runtimes.
+ * Staging and production must always use verified Supabase Auth.
+ */
+export function isLocalDevelopmentAuthBypassAllowed(
+  nodeEnv: string | undefined
+): boolean {
+  return nodeEnv === "development" || nodeEnv === "test";
+}
+
+/**
+ * Demo seed records are visible only in local/test runtimes. Missing owner
+ * identity is never treated as shared/public access.
+ */
+export function canAccessTenantRecord(
+  recordOwnerId: unknown,
+  requestOwnerId: string,
+  nodeEnv: string | undefined
+): boolean {
+  const normalizedRecordOwner =
+    typeof recordOwnerId === "string" ? recordOwnerId.trim() : "";
+  const normalizedRequestOwner =
+    typeof requestOwnerId === "string" ? requestOwnerId.trim() : "";
+
+  if (!normalizedRecordOwner || !normalizedRequestOwner) return false;
+  if (normalizedRecordOwner === normalizedRequestOwner) return true;
+
+  return (
+    isLocalDevelopmentAuthBypassAllowed(nodeEnv) &&
+    normalizedRecordOwner === "usr_01"
+  );
+}

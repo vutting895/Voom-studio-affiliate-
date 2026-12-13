@@ -88,6 +88,11 @@ test("v2 backend enforces owner isolation, QR affiliate link tracking, queue-onl
     assert.equal(createdProd.status, 201);
     assert.equal(createdProd.data.product.owner_id, ownerA);
     assert.equal(createdProd.data.product.estimated_commission_thb, 118);
+    assert.equal(createdProd.data.product.record_source, "user_created");
+    const productList = await api("/api/v2/products");
+    assert.equal(productList.status, 200);
+    assert.ok(productList.data.products.some((p: any) => p.id === createdProd.data.product.id));
+    assert.ok(productList.data.products.every((p: any) => p.record_source !== "demo_seed"));
 
     const prodId = createdProd.data.product.id;
     const foreignUpdate = await api(
@@ -136,6 +141,11 @@ test("v2 backend enforces owner isolation, QR affiliate link tracking, queue-onl
       body: JSON.stringify({ name: "Flash Sale 12.12", budget_thb: 5000 }),
     });
     assert.equal(createdCamp.status, 201);
+    assert.equal(createdCamp.data.campaign.record_source, "user_created");
+    const campaignList = await api("/api/v2/campaigns");
+    assert.equal(campaignList.status, 200);
+    assert.ok(campaignList.data.campaigns.some((campaign: any) => campaign.id === createdCamp.data.campaign.id));
+    assert.ok(campaignList.data.campaigns.every((campaign: any) => campaign.record_source !== "demo_seed"));
     const campId = createdCamp.data.campaign.id;
 
     const foreignDeleteCamp = await api(`/api/v2/campaigns/${campId}`, { method: "DELETE" }, ownerB);
@@ -166,7 +176,13 @@ test("v2 backend enforces owner isolation, QR affiliate link tracking, queue-onl
     // 5. Analytics & Ops endpoints reflect live counts
     const analytics = await api("/api/analytics/performance?range=30d");
     assert.equal(analytics.status, 200);
-    assert.equal(analytics.data.live_counts.affiliate_links_generated, 1);
+    assert.equal(analytics.data.data_status, "unavailable");
+    assert.equal(analytics.data.data_quality.code, "NO_VERIFIED_ANALYTICS_SOURCE");
+    assert.equal(analytics.data.data_quality.demo_data_included, false);
+    assert.equal(analytics.data.totals, null);
+    assert.deepEqual(analytics.data.daily_trends, []);
+    assert.deepEqual(analytics.data.platform_breakdown, []);
+    assert.deepEqual(analytics.data.top_products, []);
 
     const ops = await api("/api/ops/status");
     assert.equal(ops.status, 200);
