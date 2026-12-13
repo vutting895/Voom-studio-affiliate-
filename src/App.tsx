@@ -65,6 +65,7 @@ import { ProductManagementView } from "./components/ProductManagementView";
 import { AiContentStudioView } from "./components/AiContentStudioView";
 import { SocialMediaManagementView } from "./components/SocialMediaManagementView";
 import { CampaignManagementView } from "./components/CampaignManagementView";
+import { AffiliateMissionView } from "./components/AffiliateMissionView";
 import { AutoPilotWorkflowView } from "./components/AutoPilotWorkflowView";
 import { AnalyticsComprehensiveView } from "./components/AnalyticsComprehensiveView";
 import { ProjectOperationsDashboard } from "./components/ProjectOperationsDashboard";
@@ -78,6 +79,7 @@ type ActiveView =
   | "ai_content_studio"
   | "social_media"
   | "campaigns"
+  | "missions"
   | "autopilot"
   | "analytics"
   | "project_ops"
@@ -493,6 +495,20 @@ export default function App() {
               แคมเปญ
             </a>
             <a
+              href="#missions"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveView("missions");
+              }}
+              className={`hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+                activeView === "missions"
+                  ? "text-[#06B6D4] underline underline-offset-8 decoration-[#06B6D4] font-bold"
+                  : ""
+              }`}
+            >
+              Affiliate Missions
+            </a>
+            <a
               href="#autopilot"
               onClick={(e) => {
                 e.preventDefault();
@@ -722,6 +738,18 @@ export default function App() {
               </button>
 
               <button
+                onClick={() => setActiveView("missions")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeView === "missions"
+                    ? "bg-[#06B6D4] text-[#0E0E11]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <CheckSquare className="w-3.5 h-3.5" />
+                <span>Affiliate Missions</span>
+              </button>
+
+              <button
                 onClick={() => setActiveView("autopilot")}
                 className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeView === "autopilot"
@@ -932,6 +960,8 @@ export default function App() {
               onNotify={notify}
             />
           )}
+
+          {activeView === "missions" && <AffiliateMissionView onNotify={notify} />}
 
           {/* 6. Auto-Pilot Workflow & Approval Queue View (Safety Gate, 9:16 Preview, Execution History) */}
           {activeView === "autopilot" && (

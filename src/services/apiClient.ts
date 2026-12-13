@@ -557,6 +557,23 @@ export const apiClient = {
         }),
     },
 
+    missions: {
+      list: () => request<{ ok: boolean; missions: any[] }>("/api/v2/missions"),
+      get: (id: string) => request<{ ok: boolean; mission: any; evidence: any[] }>(`/api/v2/missions/${encodeURIComponent(id)}`),
+      create: (payload: { campaign_key: string; title: string; platform: string; idempotency_key: string }) =>
+        request<{ ok: boolean; mission: any; idempotent_replay?: boolean }>("/api/v2/missions", {
+          method: "POST", body: JSON.stringify(payload),
+        }),
+      addEvidence: (id: string, payload: { kind: string; label: string; source_url?: string | null; notes?: string | null; idempotency_key: string }) =>
+        request<{ ok: boolean; evidence: any; idempotent_replay?: boolean }>(`/api/v2/missions/${encodeURIComponent(id)}/evidence`, {
+          method: "POST", body: JSON.stringify(payload),
+        }),
+      transition: (id: string, payload: { status: string; eligibility_status?: string }) =>
+        request<{ ok: boolean; mission: any }>(`/api/v2/missions/${encodeURIComponent(id)}/transition`, {
+          method: "POST", body: JSON.stringify(payload),
+        }),
+    },
+
     campaigns: {
       list: () => request<{ ok: boolean; campaigns: CampaignRecord[] }>("/api/v2/campaigns"),
       create: (payload: Partial<CampaignRecord>) =>

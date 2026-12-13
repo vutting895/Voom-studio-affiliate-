@@ -5193,17 +5193,16 @@ v2DomainHandle = registerV2DomainRoutes(app, {
   getIdeationScheduleState: () => ideationScheduleState,
   executeContentIdeationBatch,
   getGitStatus: inspectLocalGitState,
-  onStateChange: () => {
-    if (isAffiliatePersistenceConfigured()) {
-      void saveAffiliateCoreState({
-        videoProjects,
-        scheduledPosts,
-        users,
-        deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
-        deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
-        v2DomainState: v2DomainHandle?.getV2StateSnapshot(),
-      }).catch(() => {});
-    }
+  onStateChange: async () => {
+    if (!isAffiliatePersistenceConfigured()) return;
+    await saveAffiliateCoreState({
+      videoProjects,
+      scheduledPosts,
+      users,
+      deletedVideoProjects: Array.from(deletedVideoProjects.entries()),
+      deletedScheduledPosts: Array.from(deletedScheduledPosts.entries()),
+      v2DomainState: v2DomainHandle?.getV2StateSnapshot(),
+    });
   },
 });
 

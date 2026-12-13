@@ -15,6 +15,14 @@ import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
 import { canAccessTenantRecord, isLocalDevelopmentAuthBypassAllowed } from "./apiAccessPolicy.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import {
+  createMissionEvidenceRecord,
+  createMissionRecord,
+  canTransitionMission,
+  validateMissionEvidenceInput,
+  validateMissionInput,
+  type MissionStatus,
+} from "./affiliateMissions.ts";
+import {
   createQueuedSocialPost,
   socialConnectionDisabled,
 } from "../functions/socialPublishingGuard.ts";
@@ -230,7 +238,7 @@ export interface V2DomainRouteContext {
   getIdeationScheduleState: () => any;
   executeContentIdeationBatch: (opts: any) => Promise<any>;
   getGitStatus?: () => any;
-  onStateChange?: () => void;
+  onStateChange?: () => void | Promise<void>;
 }
 
 export interface V2DomainRoutesHandle {
@@ -1339,6 +1347,8 @@ export function registerV2DomainRoutes(
   ];
 
   const affiliateLinksStore: any[] = [];
+  const missionsStore: any[] = [];
+  const missionEvidenceStore: any[] = [];
 
   const campaignsStore: any[] = [
     {
@@ -1492,12 +1502,8 @@ export function registerV2DomainRoutes(
     },
   ];
 
-  const notifyStateChanged = () => {
-    try {
-      ctx.onStateChange?.();
-    } catch {
-      // Avoid breaking HTTP handlers if persistence callback fails asynchronously
-    }
+  const notifyStateChanged = async () => {
+    await ctx.onStateChange?.();
   };
 
   const canAccessRecord = (
@@ -1704,6 +1710,181 @@ export function registerV2DomainRoutes(
     affiliateLinksStore.splice(idx, 1);
     notifyStateChanged();
     res.json({ ok: true, deleted: true, id: req.params.id });
+  });
+
+  // Affiliate Mission intake and evidence lifecycle (manual/provider-verified only)
+  app.get("/api/v2/missions", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const missions = missionsStore.filter((item) => item.owner_id === ownerId);
+    res.json({ ok: true, owner_id: ownerId, missions });
+  });
+
+  app.post("/api/v2/missions", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const body = req.body || {};
+    const validationError = validateMissionInput(body);
+    if (validationError) {
+      return res.status(400).json({ ok: false, error: validationError });
+    }
+    const idempotencyKey = String(body.idempotency_key).trim();
+    const existing = missionsStore.find(
+      (item) => item.owner_id === ownerId && item.idempotency_key === idempotencyKey
+    );
+    if (existing) return res.status(200).json({ ok: true, mission: existing, idempotent_replay: true });
+
+    const mission = createMissionRecord({
+      id: `mis_${crypto.randomUUID()}`,
+      owner_id: ownerId,
+      campaign_key: String(body.campaign_key),
+      title: String(body.title),
+      platform: body.platform,
+      idempotency_key: idempotencyKey,
+    });
+    missionsStore.unshift(mission);
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "mission.created",
+      resource_type: "affiliate_mission",
+      resource_id: mission.id,
+      status: "succeeded",
+      metadata: { provider: "shopee", status: mission.status },
+    });
+    try {
+      await notifyStateChanged();
+    } catch {
+      missionsStore.splice(missionsStore.indexOf(mission), 1);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === mission.id && entry.action === "mission.created");
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
+    return res.status(201).json({ ok: true, mission });
+  });
+
+  app.get("/api/v2/missions/:id", (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const mission = missionsStore.find((item) => item.id === req.params.id);
+    if (!mission) return res.status(404).json({ ok: false, error: "Mission not found" });
+    if (mission.owner_id !== ownerId) return res.status(403).json({ ok: false, error: "Forbidden: owner mismatch" });
+    const evidence = missionEvidenceStore.filter(
+      (item) => item.owner_id === ownerId && item.mission_id === mission.id
+    );
+    return res.json({ ok: true, mission, evidence });
+  });
+
+  app.post("/api/v2/missions/:id/evidence", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const mission = missionsStore.find((item) => item.id === req.params.id);
+    if (!mission) return res.status(404).json({ ok: false, error: "Mission not found" });
+    if (mission.owner_id !== ownerId) return res.status(403).json({ ok: false, error: "Forbidden: owner mismatch" });
+    const body = req.body || {};
+    const validationError = validateMissionEvidenceInput(body);
+    if (validationError) return res.status(400).json({ ok: false, error: validationError });
+
+    const idempotencyKey = String(req.headers["idempotency-key"] || body.idempotency_key || "").trim();
+    if (!idempotencyKey) return res.status(400).json({ ok: false, error: "Idempotency-Key is required" });
+    const existing = missionEvidenceStore.find(
+      (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.idempotency_key === idempotencyKey
+    );
+    if (existing) return res.status(200).json({ ok: true, evidence: existing, idempotent_replay: true });
+
+    if (body.storage_path != null && !String(body.storage_path).startsWith(`${ownerId}/`)) {
+      return res.status(400).json({ ok: false, error: "storage_path must be scoped under the authenticated owner ID" });
+    }
+
+    const evidence = {
+      ...createMissionEvidenceRecord({
+        id: `mev_${crypto.randomUUID()}`,
+        owner_id: ownerId,
+        mission_id: mission.id,
+        kind: body.kind,
+        label: String(body.label),
+        source_url: body.source_url ?? null,
+        storage_path: body.storage_path ?? null,
+        sha256: body.sha256 ?? null,
+        captured_at: body.captured_at ?? null,
+        notes: body.notes ?? null,
+      }),
+      idempotency_key: idempotencyKey,
+    };
+    missionEvidenceStore.unshift(evidence);
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "mission.evidence_added",
+      resource_type: "affiliate_mission_evidence",
+      resource_id: evidence.id,
+      status: "succeeded",
+      metadata: { mission_id: mission.id, kind: evidence.kind },
+    });
+    try {
+      await notifyStateChanged();
+    } catch {
+      missionEvidenceStore.splice(missionEvidenceStore.indexOf(evidence), 1);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === evidence.id && entry.action === "mission.evidence_added");
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
+    return res.status(201).json({ ok: true, evidence });
+  });
+
+  app.post("/api/v2/missions/:id/transition", async (req, res) => {
+    const ownerId = resolveRequestOwnerId(req);
+    const mission = missionsStore.find((item) => item.id === req.params.id);
+    if (!mission) return res.status(404).json({ ok: false, error: "Mission not found" });
+    if (mission.owner_id !== ownerId) return res.status(403).json({ ok: false, error: "Forbidden: owner mismatch" });
+    const nextStatus = String(req.body?.status || "") as MissionStatus;
+    if (!canTransitionMission(mission.status as MissionStatus, nextStatus)) {
+      return res.status(409).json({ ok: false, error: "Invalid mission status transition", from: mission.status, to: nextStatus });
+    }
+    if (nextStatus === "terms_verified") {
+      const hasTerms = missionEvidenceStore.some(
+        (item) => item.owner_id === ownerId && item.mission_id === mission.id &&
+          (item.kind === "terms" || item.kind === "campaign_overview")
+      );
+      if (!hasTerms) return res.status(409).json({ ok: false, error: "Campaign terms evidence is required before verification" });
+    }
+    if (nextStatus === "eligible") {
+      const hasEligibilityEvidence = missionEvidenceStore.some(
+        (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "eligibility"
+      );
+      if (!hasEligibilityEvidence || req.body?.eligibility_status !== "eligible") {
+        return res.status(409).json({ ok: false, error: "Eligibility evidence and explicit owner review are required before marking eligible" });
+      }
+      mission.eligibility_status = "eligible";
+    }
+    if (nextStatus === "submitted" && !missionEvidenceStore.some(
+      (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "submission_receipt"
+    )) {
+      return res.status(409).json({ ok: false, error: "Submission receipt evidence is required before marking submitted" });
+    }
+    if ((nextStatus === "accepted" || nextStatus === "rejected") && !missionEvidenceStore.some(
+      (item) => item.owner_id === ownerId && item.mission_id === mission.id && item.kind === "provider_decision"
+    )) {
+      return res.status(409).json({ ok: false, error: "Provider decision evidence is required before recording a provider decision" });
+    }
+    const previousMissionState = { ...mission };
+    mission.status = nextStatus;
+    mission.updated_at = new Date().toISOString();
+    if (nextStatus === "terms_verified") mission.terms_verified_at = mission.updated_at;
+    appendAuditLog({
+      owner_id: ownerId,
+      actor_id: ownerId,
+      action: "mission.status_changed",
+      resource_type: "affiliate_mission",
+      resource_id: mission.id,
+      status: "succeeded",
+      metadata: { status: nextStatus },
+    });
+    try {
+      await notifyStateChanged();
+    } catch {
+      Object.assign(mission, previousMissionState);
+      const auditIndex = auditLogs.findIndex((entry) => entry.resource_id === mission.id && entry.action === "mission.status_changed" && entry.metadata?.status === nextStatus);
+      if (auditIndex >= 0) auditLogs.splice(auditIndex, 1);
+      return res.status(503).json({ ok: false, error: "MISSION_PERSISTENCE_FAILED" });
+    }
+    return res.json({ ok: true, mission });
   });
 
   // Campaigns CRUD
@@ -2083,6 +2264,8 @@ export function registerV2DomainRoutes(
       products: [...productsStore],
       affiliateLinks: [...affiliateLinksStore],
       campaigns: [...campaignsStore],
+      missions: [...missionsStore],
+      missionEvidence: [...missionEvidenceStore],
       approvalQueue: [...approvalQueueStore],
       auditLogs: [...auditLogs.slice(0, 100)],
     }),
@@ -2097,6 +2280,12 @@ export function registerV2DomainRoutes(
         if (Array.isArray(snapshot.campaigns)) {
           campaignsStore.splice(0, campaignsStore.length, ...snapshot.campaigns);
         }
+        if (Array.isArray(snapshot.missions)) {
+          missionsStore.splice(0, missionsStore.length, ...snapshot.missions);
+        }
+        if (Array.isArray(snapshot.missionEvidence)) {
+          missionEvidenceStore.splice(0, missionEvidenceStore.length, ...snapshot.missionEvidence);
+        }
         if (Array.isArray(snapshot.approvalQueue)) {
           approvalQueueStore.splice(0, approvalQueueStore.length, ...snapshot.approvalQueue);
         }
@@ -2107,6 +2296,8 @@ export function registerV2DomainRoutes(
         productsStore.splice(0, productsStore.length);
         affiliateLinksStore.splice(0, affiliateLinksStore.length);
         campaignsStore.splice(0, campaignsStore.length);
+        missionsStore.splice(0, missionsStore.length);
+        missionEvidenceStore.splice(0, missionEvidenceStore.length);
         approvalQueueStore.splice(0, approvalQueueStore.length);
       }
     },
