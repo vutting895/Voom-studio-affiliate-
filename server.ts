@@ -53,7 +53,7 @@ app.use(["/entities", "/functions"], (_req, res) => {
 const verifySupabaseUser = requireSupabaseAuth();
 const ownerApiGate: express.RequestHandler = (req, res, next) => {
   if (req.baseUrl === "/api" && isPublicApiRoute(req.method, req.path)) return next();
-  const ownerId = process.env.SUPABASE_OWNER_USER_ID;
+  const ownerId = process.env.SUPABASE_OWNER_USER_ID?.trim();
   if (!ownerId) {
     if (isLocalDevelopmentAuthBypassAllowed(process.env.NODE_ENV)) {
       (req as any).tenantId = "00000000-0000-4000-8000-000000000000";
