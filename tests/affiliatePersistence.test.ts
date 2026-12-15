@@ -8,6 +8,7 @@ import {
   getSupabaseStorageObjectUrl,
   isAffiliatePersistenceConfigured,
   loadAffiliateCoreState,
+  queryAffiliateEntityTable,
   resetAffiliatePersistenceStateForTests,
   sanitizeEntityRowForPersistence,
   saveAffiliateCoreState,
@@ -248,6 +249,23 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   assert.equal(persistenceSource.includes("writeLocalFallbackState"), false);
   assert.equal(persistenceSource.includes("readLocalFallbackState"), false);
 
+  const ownerDefaultsMigration = fs.readFileSync(
+    path.join(
+      process.cwd(),
+      "supabase",
+      "migrations",
+      "20261213100000_affiliate_remove_synthetic_owner_defaults.sql"
+    ),
+    "utf-8"
+  );
+  for (const table of AFFILIATE_ENTITY_TABLES) {
+    assert.match(
+      ownerDefaultsMigration,
+      new RegExp(`alter table if exists public\\.${table}[\\s\\S]*?alter column owner_id drop default`, "i")
+    );
+  }
+  assert.match(ownerDefaultsMigration, /alter column actor_id drop default/i);
+
   assert.deepEqual(AFFILIATE_ENTITY_TABLES, [
     "video_projects",
     "scheduled_posts",
@@ -270,9 +288,9 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       secret_value: "SUPER_SECRET_RAW_VALUE",
       access_token: "SHOULD_NOT_PERSIST",
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedSecret.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedSecret.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal("secret_value" in sanitizedSecret, false);
   assert.equal("access_token" in sanitizedSecret, false);
 
@@ -283,15 +301,67 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
       product_name: "Serum",
       auto_post: true,
     },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
-  assert.equal(sanitizedProject.owner_id, "owner_tenant_a");
+  assert.equal(sanitizedProject.owner_id, "11111111-1111-4111-8111-111111111111");
   assert.equal(sanitizedProject.auto_post, false);
+
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_spoofed", owner_id: "22222222-2222-4222-8222-222222222222" },
+        "11111111-1111-4111-8111-111111111111"
+      ),
+    /Persistence owner mismatch/
+  );
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_missing_owner", created_by_id: "11111111-1111-4111-8111-111111111111" },
+        ""
+      ),
+    /Verified Supabase owner UUID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("", "clip.mp4"),
+    /Verified Supabase owner UUID is required/
+  );
+  assert.throws(
+    () => getSupabaseStorageObjectUrl("usr_01", "clip.mp4"),
+    /Verified Supabase owner UUID is required/
+  );
+  assert.throws(
+    () =>
+      sanitizeEntityRowForPersistence(
+        "video_projects",
+        { id: "vp_legacy_owner" },
+        "usr_01"
+      ),
+    /Verified Supabase owner UUID is required/
+  );
+  await assert.rejects(
+    () =>
+      (upsertAffiliateEntityRow as any)(
+        "marketplace_accounts",
+        { id: "mkt_missing_owner" }
+      ),
+    /Verified Supabase owner UUID is required/
+  );
+  await assert.rejects(
+    () =>
+      (queryAffiliateEntityTable as any)(
+        "marketplace_accounts",
+        undefined
+      ),
+    /Verified Supabase owner UUID is required/
+  );
 
   configurePersistence();
   assert.equal(
-    getSupabaseStorageObjectUrl("owner_tenant_a", "clip.mp4"),
-    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/owner_tenant_a/clip.mp4"
+    getSupabaseStorageObjectUrl("11111111-1111-4111-8111-111111111111", "clip.mp4"),
+    "https://affiliate-test.supabase.co/storage/v1/object/public/voom-media/11111111-1111-4111-8111-111111111111/clip.mp4"
   );
 
   let requestedUrl = "";
@@ -303,7 +373,7 @@ test("persistence permanently removes local JSON fallback and supports 10 entity
   const ok = await upsertAffiliateEntityRow(
     "marketplace_accounts",
     { id: "mkt_1", marketplace: "tiktok_shop", account_name: "Shop A" },
-    "owner_tenant_a"
+    "11111111-1111-4111-8111-111111111111"
   );
   assert.equal(ok, true);
   assert.match(

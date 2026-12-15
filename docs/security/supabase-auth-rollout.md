@@ -22,6 +22,13 @@ Never put a Supabase secret/service_role key in any `VITE_*` variable or browser
 5. During this initial migration phase, the verified UUID must equal `SUPABASE_OWNER_USER_ID`. All other authenticated users receive 403.
 6. The current global in-memory workspace is therefore not exposed to arbitrary authenticated users.
 
+## Local development exception
+
+- The synthetic local tenant bypass is permitted only when `NODE_ENV` is exactly `development` or `test`.
+- Staging and production must configure `SUPABASE_OWNER_USER_ID` and verify every protected request with Supabase Auth.
+- No `/api/git/*` route is exempt from the owner/auth gate.
+- Demo seed records with legacy owner ID `usr_01` are visible only in local/test runtimes; records with missing owner IDs are denied.
+
 ## API route boundary
 
 - All `/api/*` endpoints require verified Supabase Auth and the configured owner UUID.

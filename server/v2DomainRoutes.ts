@@ -12,6 +12,7 @@ import {
   upsertAffiliateEntityRow,
 } from "./affiliatePersistence.ts";
 import { getOwnerGateConfig, verifyOwnerRequest } from "./ownerGate.ts";
+import { canAccessTenantRecord, isLocalDevelopmentAuthBypassAllowed } from "./apiAccessPolicy.ts";
 import { resolveAuthenticatedOwnerId } from "./authenticatedOwner.ts";
 import {
   createQueuedSocialPost,
@@ -123,8 +124,14 @@ function maskEnvFingerprint(val: string | undefined, placeholders: string[] = []
 }
 
 export function buildSecretConnectionsMetadata(
-  ownerId = "usr_01"
+  ownerId: string
 ): SecretConnectionMetadata[] {
+  if (
+    typeof ownerId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId.trim())
+  ) {
+    throw new Error("Verified Supabase owner UUID is required for secret metadata");
+  }
   const now = new Date().toISOString();
   const gemini = maskEnvFingerprint(process.env.GEMINI_API_KEY, [
     "MY_GEMINI_API_KEY",
@@ -271,10 +278,7 @@ export function registerV2DomainRoutes(
       size_bytes: 4820190,
       storage_bucket: SUPABASE_MEDIA_BUCKET,
       storage_path: "usr_01/vp_8849201a/brass-pot-demo-916.mp4",
-      public_url: getSupabaseStorageObjectUrl(
-        "usr_01",
-        "vp_8849201a/brass-pot-demo-916.mp4"
-      ),
+      public_url: "/storage/voom-media/usr_01/vp_8849201a/brass-pot-demo-916.mp4",
       checksum_sha256: "e3b0c44298fc1c149afbf4c8996fb924",
       status: "ready",
       created_date: defaultNow,
@@ -500,16 +504,23 @@ export function registerV2DomainRoutes(
   app.get("/api/marketplace", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const accountsObj = ctx.getMarketplaceAccounts();
-    const accounts = Object.values(accountsObj).map((acc: any) =>
-      sanitizeEntityRowForPersistence(
-        "marketplace_accounts",
-        {
-          id: `mkt_${ownerId}_${acc.marketplace}`,
-          ...acc,
-        },
-        ownerId
+    const accounts = Object.values(accountsObj)
+      .filter(
+        (acc: any) =>
+          typeof acc.owner_id === "string" &&
+          acc.owner_id.trim().toLowerCase() === ownerId.toLowerCase()
       )
-    );
+      .map((acc: any) =>
+        sanitizeEntityRowForPersistence(
+          "marketplace_accounts",
+          {
+            ...acc,
+            id: `mkt_${ownerId}_${acc.marketplace}`,
+            owner_id: ownerId,
+          },
+          ownerId
+        )
+      );
     res.json({
       ok: true,
       owner_id: ownerId,
@@ -1127,7 +1138,7 @@ export function registerV2DomainRoutes(
   app.get("/api/ai/kaggle/jobs", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const jobs = Array.from(kaggleJobsById.values()).filter(
-      (j) => j.owner_id === ownerId || j.owner_id === "usr_01"
+      (j) => j.owner_id === ownerId || (isLocalDevelopmentAuthBypassAllowed(process.env.NODE_ENV) && j.owner_id === "usr_01")
     );
     res.json({
       ok: true,
@@ -1226,6 +1237,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_shopee_brass_pot",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
       marketplace: "shopee",
       brand: "Siam Brass Craft",
@@ -1253,6 +1265,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_lazada_ergo_chair",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
       marketplace: "lazada",
       brand: "ErgoWork Thailand",
@@ -1280,6 +1293,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_shopee_collagen_tripeptide",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
       marketplace: "shopee",
       brand: "Nova Glow Pure",
@@ -1307,6 +1321,7 @@ export function registerV2DomainRoutes(
     {
       id: "prod_tiktok_wireless_mic",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       product_name: "ไมค์ไร้สายคู่ระบบตัดเสียงรบกวน AI พร้อมกล่องชาร์จ สำหรับถ่ายคลิป",
       marketplace: "shopee",
       brand: "SoundSync Pro",
@@ -1339,6 +1354,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_1111",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เทศกาล 11.11 ปักตะกร้าเครื่องครัวทองเหลือง & โฮมคาเฟ่",
       objective: "affiliate_sales",
       status: "active",
@@ -1359,6 +1375,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_ergo_wfh",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เก้าอี้สุขภาพ WFH โปรสิ้นปี ลดปวดหลังชาวออฟฟิศ",
       objective: "affiliate_sales",
       status: "active",
@@ -1379,6 +1396,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_skin_glow",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "เปิดตัวคอลลาเจนเพียว กู้ผิวโทรมหน้ากล้องสำหรับครีเอเตอร์",
       objective: "brand_awareness",
       status: "scheduled",
@@ -1399,6 +1417,7 @@ export function registerV2DomainRoutes(
     {
       id: "camp_wireless_mic",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       name: "ไมค์ไวเลส AI เสียงคมชัด ตัดเสียงลม สำหรับไลฟ์สด",
       objective: "flash_sale",
       status: "completed",
@@ -1422,6 +1441,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_01",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_8849201a",
       title: "คลิปป้ายยาหม้อทองเหลืองแท้ตีมือ สำหรับทำแกงและขนมไทย",
       product_name: "หม้อทองเหลืองแท้ตีมือ 2 หู สำหรับต้มและแกงไทยโบราณ",
@@ -1441,6 +1461,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_02",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_7721904b",
       title: "คลิปรีวิวเก้าอี้สุขภาพ Ergonomic ลดปวดหลังชาว WFH",
       product_name: "เก้าอี้สุขภาพ Ergonomic รองรับสรีระ ปรับเอน 135 องศา ตาข่ายระบายอากาศ",
@@ -1460,6 +1481,7 @@ export function registerV2DomainRoutes(
     {
       id: "appr_03",
       owner_id: "usr_01",
+      record_source: "demo_seed",
       project_id: "vp_collagen_01",
       title: "คลิปสาธิตคอลลาเจนไตรเปปไทด์ ละลายไวไม่คาว",
       product_name: "คอลลาเจนไตรเปปไทด์เข้มข้น ผสมวิตามินซี บำรุงผิวและข้อต่อ",
@@ -1491,15 +1513,8 @@ export function registerV2DomainRoutes(
   const canAccessRecord = (
     recordOwnerId: unknown,
     requestOwnerId: string
-  ): boolean => {
-    const norm = typeof recordOwnerId === "string" ? recordOwnerId.trim() : "";
-    if (!norm) return true;
-    if (norm === requestOwnerId) return true;
-    return (
-      norm === "usr_01" &&
-      (process.env.NODE_ENV !== "production" || requestOwnerId === "usr_01")
-    );
-  };
+  ): boolean =>
+    canAccessTenantRecord(recordOwnerId, requestOwnerId, process.env.NODE_ENV);
 
   // Products CRUD
   app.get("/api/v2/products", (req, res) => {
@@ -1534,6 +1549,7 @@ export function registerV2DomainRoutes(
     const newItem = {
       id: `prod_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       owner_id: ownerId,
+      record_source: "user_created",
       product_name: productName,
       marketplace: body.marketplace === "lazada" ? "lazada" : "shopee",
       brand: String(body.brand || "VOOM Partner Brand").trim(),
@@ -1730,6 +1746,7 @@ export function registerV2DomainRoutes(
     const created = {
       id: `camp_${Date.now().toString(36)}`,
       owner_id: ownerId,
+      record_source: "user_created",
       name,
       objective: body.objective || "affiliate_sales",
       status: body.status || "scheduled",
@@ -2047,105 +2064,26 @@ export function registerV2DomainRoutes(
   app.get("/api/analytics/performance", (req, res) => {
     const ownerId = resolveRequestOwnerId(req);
     const range = req.query.range === "30d" ? "30d" : "7d";
-    const projectsCount = ctx.getVideoProjects().length;
-    const queuedPostsCount = ctx.getScheduledPosts().length;
-    const visibleProducts = productsStore.filter((p) => canAccessRecord(p.owner_id, ownerId));
-    const visibleCampaigns = campaignsStore.filter((c) => canAccessRecord(c.owner_id, ownerId));
-    const visibleLinks = affiliateLinksStore.filter((l) => canAccessRecord(l.owner_id, ownerId));
-    const trackedLinkClicks = visibleLinks.reduce((sum, l) => sum + (Number(l.click_count) || 0), 0);
-    const activeCampaignsCount = visibleCampaigns.filter((c) => c.status === "active").length;
 
-    const productAnalytics = visibleProducts.slice(0, 6).map((p, idx) => ({
-      product_id: p.id,
-      product_name: p.product_name,
-      marketplace: p.marketplace,
-      price: p.price,
-      total_views: p.historical_views || (22000 - idx * 3500),
-      total_clicks: Math.round((p.historical_views || 20000) * 0.062),
-      ctr_percent: Number((6.2 - idx * 0.4).toFixed(2)),
-      cart_conversions: Math.round((p.historical_views || 20000) * 0.005),
-      conversion_rate_percent: p.conversion_rate_percent || 7.5,
-      estimated_commission_thb: Math.round((p.historical_views || 20000) * 0.004 * (p.estimated_commission_thb || 150) / 10),
-      top_hook_style: p.top_video_angle,
-      retention_score: Math.max(70, 91 - idx * 3),
-      performance_tier: idx === 0 || idx === 2 ? "viral" : "high_converting",
-    }));
-
-    const dailyPoints7d = [
-      { date: "01 พ.ย.", views: 18200, clicks: 1240, conversions: 84, revenue: 16800, ctr: 6.81, commission: 2520 },
-      { date: "02 พ.ย.", views: 24100, clicks: 1680, conversions: 112, revenue: 22400, ctr: 6.97, commission: 3360 },
-      { date: "03 พ.ย.", views: 31500, clicks: 2310, conversions: 156, revenue: 31200, ctr: 7.33, commission: 4680 },
-      { date: "04 พ.ย.", views: 29000, clicks: 2050, conversions: 139, revenue: 27800, ctr: 7.07, commission: 4170 },
-      { date: "05 พ.ย.", views: 42300, clicks: 3120, conversions: 210, revenue: 42000, ctr: 7.38, commission: 6300 },
-      { date: "06 พ.ย.", views: 51200, clicks: 3890, conversions: 268, revenue: 53600, ctr: 7.60, commission: 8040 },
-      { date: "07 พ.ย.", views: 58900 + queuedPostsCount * 450, clicks: 4520 + queuedPostsCount * 28 + trackedLinkClicks, conversions: 315 + projectsCount * 2, revenue: 63000, ctr: 7.67, commission: 9450 },
-    ];
-
-    const dailyPoints30d = [
-      { date: "สัปดาห์ 1", views: 112000, clicks: 7100, conversions: 440, revenue: 94000, ctr: 6.34, commission: 14100 },
-      { date: "สัปดาห์ 2", views: 148000, clicks: 9650, conversions: 615, revenue: 128000, ctr: 6.52, commission: 19200 },
-      { date: "สัปดาห์ 3", views: 195000, clicks: 13400, conversions: 890, revenue: 179000, ctr: 6.87, commission: 26850 },
-      { date: "สัปดาห์ 4", views: 255200 + queuedPostsCount * 900, clicks: 18810 + queuedPostsCount * 50 + trackedLinkClicks, conversions: 1284 + projectsCount * 4, revenue: 256800, ctr: 7.37, commission: 38520 },
-    ];
-
-    const dailyPoints = range === "30d" ? dailyPoints30d : dailyPoints7d;
-
-    const multiplier = range === "30d" ? 3.2 : 1;
-    const platformBreakdown = [
-      { platform: "tiktok", label: "TikTok", views: Math.round(145000 * multiplier), clicks: Math.round(9840 * multiplier), ctr: 6.79, conversions: Math.round(684 * multiplier), share: "52.3%", growth_rate: "+18.4%" },
-      { platform: "youtube", label: "YouTube Shorts", views: Math.round(61000 * multiplier), clicks: Math.round(4120 * multiplier), ctr: 6.75, conversions: Math.round(280 * multiplier), share: "21.9%", growth_rate: "+12.1%" },
-      { platform: "instagram", label: "Instagram Reels", views: Math.round(49000 * multiplier), clicks: Math.round(3250 * multiplier), ctr: 6.63, conversions: Math.round(195 * multiplier), share: "17.3%", growth_rate: "+9.6%" },
-      { platform: "facebook", label: "Facebook Reels", views: Math.round(26000 * multiplier), clicks: Math.round(1600 * multiplier), ctr: 6.15, conversions: Math.round(125 * multiplier), share: "8.5%", growth_rate: "+5.2%" },
-    ];
-
-    const hourlyDistribution = [
-      { hour: "00:00", clicks: Math.round(310 * multiplier), conversions: Math.round(18 * multiplier) },
-      { hour: "04:00", clicks: Math.round(120 * multiplier), conversions: Math.round(6 * multiplier) },
-      { hour: "08:00", clicks: Math.round(1450 * multiplier), conversions: Math.round(110 * multiplier) },
-      { hour: "12:00", clicks: Math.round(2840 * multiplier), conversions: Math.round(215 * multiplier) },
-      { hour: "16:00", clicks: Math.round(2100 * multiplier), conversions: Math.round(140 * multiplier) },
-      { hour: "18:00", clicks: Math.round(3950 * multiplier), conversions: Math.round(312 * multiplier) },
-      { hour: "20:00", clicks: Math.round(4890 * multiplier), conversions: Math.round(405 * multiplier) },
-      { hour: "22:00", clicks: Math.round(3150 * multiplier), conversions: Math.round(240 * multiplier) },
-    ];
-
-    const totalViews = dailyPoints.reduce((acc, p) => acc + p.views, 0);
-    const totalClicks = dailyPoints.reduce((acc, p) => acc + p.clicks, 0);
-    const totalConversions = dailyPoints.reduce((acc, p) => acc + p.conversions, 0);
-    const totalCommission = dailyPoints.reduce((acc, p) => acc + p.commission, 0);
-    const totalRevenue = dailyPoints.reduce((acc, p) => acc + p.revenue, 0);
-
+    // Do not synthesize business performance from demo seeds or estimates.
+    // This endpoint remains unavailable until verified, persisted provider/event
+    // data is available with owner-scoped aggregation and reconciliation.
     res.json({
       ok: true,
       owner_id: ownerId,
       time_range: range,
-      live_counts: {
-        video_projects: projectsCount,
-        scheduled_posts: queuedPostsCount,
-        active_campaigns: activeCampaignsCount,
-        catalog_products: visibleProducts.length,
-        affiliate_links_generated: visibleLinks.length,
+      data_status: "unavailable",
+      data_quality: {
+        code: "NO_VERIFIED_ANALYTICS_SOURCE",
+        message: "Performance analytics require verified, persisted source events.",
+        demo_data_included: false,
       },
-      totals: {
-        total_views: totalViews,
-        total_clicks: totalClicks,
-        total_revenue_gmv: totalRevenue,
-        average_ctr: parseFloat(((totalClicks / Math.max(totalViews, 1)) * 100).toFixed(2)),
-        total_conversions: totalConversions,
-        total_estimated_commission: totalCommission,
-        overall_conversion_rate: parseFloat(((totalConversions / Math.max(totalClicks, 1)) * 100).toFixed(2)),
-      },
-      daily_trends: dailyPoints,
-      hourly_distribution: hourlyDistribution,
-      platform_breakdown: platformBreakdown,
-      campaigns: visibleCampaigns,
-      top_products: productAnalytics,
-      top_performing_hooks: [
-        { hook_style: "แก้ปัญหาตรงจุด (Problem-Solver)", avg_ctr: "7.8%", retention_score: 91, share: "45%" },
-        { hook_style: "ทดสอบจริง/เปรียบเทียบ (Demonstration)", avg_ctr: "6.9%", retention_score: 88, share: "30%" },
-        { hook_style: "จำกัดเวลา/โปรโมชั่น (Urgency & Price)", avg_ctr: "5.4%", retention_score: 82, share: "15%" },
-        { hook_style: "บอกต่อ/สตอรี่ (Storytelling)", avg_ctr: "4.8%", retention_score: 79, share: "10%" },
-      ],
+      totals: null,
+      daily_trends: [],
+      hourly_distribution: [],
+      platform_breakdown: [],
+      top_products: [],
+      top_performing_hooks: [],
       generated_at: new Date().toISOString(),
     });
   });
