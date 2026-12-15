@@ -30,6 +30,9 @@ test("synthetic authentication is allowed only in explicit development and test 
   assert.equal(isSyntheticAuthAllowed("test"), true);
   assert.equal(isSyntheticAuthAllowed("production"), false);
   assert.equal(isSyntheticAuthAllowed("staging"), false);
+  assert.equal(isSyntheticAuthAllowed("development "), false);
+  assert.equal(isSyntheticAuthAllowed("TEST"), false);
+  assert.equal(isSyntheticAuthAllowed("unknown"), false);
   assert.equal(isSyntheticAuthAllowed(undefined), false);
   assert.equal(isSyntheticAuthAllowed(""), false);
 });
