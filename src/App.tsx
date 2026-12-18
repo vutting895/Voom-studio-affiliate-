@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { Analytics } from '@vercel/analytics/react';
 import {
   ArrowRight,
   Video,
@@ -1324,6 +1325,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <Analytics />
     </div>
   );
 }
